@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>SC Telemetry Panel</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 12px;
+    background: #05080c; color: #cfe8f5;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  h1 { font-size: 17px; margin: 0; letter-spacing: 2px; color: #7fd4ff; }
+  .sub { font-size: 11px; color: #5f7c8c; letter-spacing: 1px; margin-top: 2px; }
+  .mock-badge {
+    display: inline-block; background: #6b4d00; color: #ffd76a;
+    font-size: 10px; padding: 2px 7px; border-radius: 3px; margin-left: 8px;
+    vertical-align: middle; letter-spacing: 1px;
+  }
+
+  /* ship switcher */
+  .ships { margin: 12px 0 4px 0; }
+  .ship-btn {
+    display: inline-block; padding: 10px 18px; margin-right: 8px;
+    background: #0d1a24; color: #9fb9c9; border: 1px solid #23465c;
+    border-radius: 6px; font-size: 14px; cursor: pointer;
+  }
+  .ship-btn.active { background: #14405e; color: #fff; border-color: #7fd4ff; }
+
+  /* status strip */
+  .status {
+    display: block; margin: 10px 0; padding: 10px;
+    background: #0a141d; border: 1px solid #1d3547; border-radius: 6px;
+    overflow: hidden;
+  }
+  .stat { float: left; width: 14.28%; min-width: 86px; padding: 2px 4px; }
+  .stat .k { font-size: 10px; color: #5f7c8c; letter-spacing: 1px; }
+  .stat .v { font-size: 19px; color: #eaf7ff; font-weight: bold; }
+  .stat .v small { font-size: 11px; color: #5f7c8c; font-weight: normal; }
+  .v.q-active { color: #7fd4ff; }
+  .v.warn { color: #ffd76a; }
+
+  /* action groups + buttons */
+  .group-title {
+    font-size: 12px; letter-spacing: 2px; color: #7fd4ff;
+    margin: 16px 0 8px 0; text-transform: uppercase;
+  }
+  .grid { overflow: hidden; margin-right: -8px; }
+  .btn {
+    float: left; width: 31%; min-height: 64px; margin: 0 8px 8px 0;
+    padding: 10px 6px; background: #0d1f2d; color: #dff2ff;
+    border: 1px solid #2a506b; border-radius: 8px;
+    font-size: 14px; text-align: center; cursor: pointer;
+  }
+  .btn:active { background: #1d5a85; }
+  .btn.fired { background: #14532d; border-color: #4ade80; }
+
+  /* log line */
+  #log {
+    margin-top: 14px; padding: 10px; min-height: 20px;
+    background: #0a141d; border: 1px solid #1d3547; border-radius: 6px;
+    font-size: 13px; color: #9fe8b1;
+  }
+  #conn { font-size: 11px; color: #5f7c8c; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<h1>STAR CITIZEN PANEL <span class="mock-badge" id="mockBadge">MOCK DATA</span></h1>
+<div class="sub">TELEMETRY BRIDGE &middot; TEST RIG</div>
+
+<div class="ships">
+  <span class="ship-btn" id="ship-galaxy" onclick="setShip('galaxy')">RSI Galaxy</span>
+  <span class="ship-btn" id="ship-mole" onclick="setShip('mole')">Argo MOLE</span>
+</div>
+
+<div class="status">
+  <div class="stat"><div class="k">SHIP</div><div class="v" id="s-ship" style="font-size:15px;">—</div></div>
+  <div class="stat"><div class="k">SPEED</div><div class="v"><span id="s-speed">0</span> <small>m/s</small></div></div>
+  <div class="stat"><div class="k">QUANTUM</div><div class="v" id="s-quantum" style="font-size:15px;">—</div></div>
+  <div class="stat"><div class="k">FUEL</div><div class="v"><span id="s-fuel">0</span><small>%</small></div></div>
+  <div class="stat"><div class="k">SHIELDS</div><div class="v"><span id="s-shield">0</span><small>%</small></div></div>
+  <div class="stat"><div class="k">CRIMESTAT</div><div class="v" id="s-crime">0</div></div>
+  <div class="stat"><div class="k">FPS / PING</div><div class="v" style="font-size:15px;"><span id="s-fps">0</span> <small>/</small> <span id="s-ping">0</span><small>ms</small></div></div>
+</div>
+
+<div id="groups"></div>
+
+<div id="log">Waiting for button press&hellip;</div>
+<div id="conn">Telemetry: connecting&hellip;</div>
+
+<script>
+var currentShip = "galaxy";
+
+function post(path, obj, cb) {
+  var xhr = new XMLHttpRequest();
+  xhr.open("POST", path, true);
+  xhr.setRequestHeader("Content-Type", "application/json");
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState === 4 && cb) {
+      var data = null;
+      try { data = JSON.parse(xhr.responseText); } catch (e) {}
+      cb(xhr.status, data);
+    }
+  };
+  xhr.send(JSON.stringify(obj));
+}
+
+function getJSON(path, cb) {
+  var xhr = new XMLHttpRequest();
+  xhr.open("GET", path, true);
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState === 4) {
+      var data = null;
+      try { data = JSON.parse(xhr.responseText); } catch (e) {}
+      cb(xhr.status, data);
+    }
+  };
+  xhr.send();
+}
+
+function logLine(msg) {
+  var el = document.getElementById("log");
+  var now = new Date();
+  var hh = now.getHours(), mm = now.getMinutes(), ss = now.getSeconds();
+  if (mm < 10) mm = "0" + mm;
+  if (ss < 10) ss = "0" + ss;
+  el.innerHTML = hh + ":" + mm + ":" + ss + " &mdash; " + msg;
+}
+
+/* ---- ship switcher ---- */
+function markShip(key) {
+  currentShip = key;
+  document.getElementById("ship-galaxy").className = "ship-btn" + (key === "galaxy" ? " active" : "");
+  document.getElementById("ship-mole").className = "ship-btn" + (key === "mole" ? " active" : "");
+}
+function setShip(key) {
+  post("/api/ship", { ship: key }, function (status, data) {
+    if (status === 200) {
+      markShip(key);
+      logLine("Switched mock ship to " + (key === "galaxy" ? "RSI Galaxy" : "Argo MOLE"));
+    }
+  });
+}
+
+/* ---- action buttons ---- */
+function trigger(id, label, btn) {
+  post("/api/trigger", { id: id }, function (status, data) {
+    if (status === 200 && data && data.ok) {
+      logLine("&#10003; " + data.message + " (mock ack)");
+      btn.className = "btn fired";
+      setTimeout(function () { btn.className = "btn"; }, 900);
+    } else {
+      logLine("&#10007; Trigger failed for " + label);
+    }
+  });
+}
+
+function buildButtons(groups) {
+  var html = "";
+  for (var group in groups) {
+    if (!groups.hasOwnProperty(group)) continue;
+    html += '<div class="group-title">' + group + '</div><div class="grid">';
+    var list = groups[group];
+    for (var i = 0; i < list.length; i++) {
+      html += '<div class="btn" data-id="' + list[i].id + '" data-label="' + list[i].label + '">' + list[i].label + '</div>';
+    }
+    html += '</div>';
+  }
+  var container = document.getElementById("groups");
+  container.innerHTML = html;
+  var btns = container.getElementsByClassName("btn");
+  for (var j = 0; j < btns.length; j++) {
+    (function (btn) {
+      btn.onclick = function () {
+        trigger(btn.getAttribute("data-id"), btn.getAttribute("data-label"), btn);
+      };
+    })(btns[j]);
+  }
+}
+
+/* ---- telemetry stream (SSE) ---- */
+function startStream() {
+  var conn = document.getElementById("conn");
+  var source = new EventSource("/api/telemetry");
+  source.onopen = function () { conn.innerHTML = "Telemetry: live (mock stream)"; };
+  source.onerror = function () { conn.innerHTML = "Telemetry: reconnecting&hellip;"; };
+  source.onmessage = function (ev) {
+    var t;
+    try { t = JSON.parse(ev.data); } catch (e) { return; }
+    document.getElementById("s-ship").innerHTML = t.ship;
+    document.getElementById("s-speed").innerHTML = Math.round(t.speed_ms);
+    var q = document.getElementById("s-quantum");
+    q.innerHTML = t.quantum;
+    q.className = "v" + (t.quantum === "In Quantum" || t.quantum === "Spooling" ? " q-active" : "");
+    document.getElementById("s-fuel").innerHTML = t.fuel_pct;
+    var sh = document.getElementById("s-shield");
+    sh.innerHTML = t.shield_pct;
+    document.getElementById("s-crime").innerHTML = t.crimestat;
+    document.getElementById("s-fps").innerHTML = t.fps;
+    document.getElementById("s-ping").innerHTML = t.ping_ms;
+    if (t.ship_key && t.ship_key !== currentShip) markShip(t.ship_key);
+    if (!t.mock) document.getElementById("mockBadge").style.display = "none";
+  };
+}
+
+/* ---- boot ---- */
+markShip("galaxy");
+getJSON("/api/actions", function (status, data) {
+  if (status === 200 && data && data.groups) buildButtons(data.groups);
+  else logLine("Could not load action list from bridge.");
+});
+startStream();
+</script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+# Star Citizen iPad Telemetry Panel — test rig
+#
+# Run:  docker compose up --build
+# Open: http://localhost:8420            (this PC)
+#       http://<this-PC-LAN-IP>:8420     (iPad / any device on the LAN)
+
+services:
+  bridge:
+    build: .
+    container_name: sc-telemetry-bridge
+    ports:
+      - "8420:8420"
+    environment:
+      # Mock mode: the bridge fakes the telemetry stream and action list.
+      # No connection to the game is made while this is "true".
+      MOCK_MODE: "true"
+      BRIDGE_PORT: "8420"
+      # --- Live mode (FUTURE, config only for now) -------------------------
+      # The game's telemetry service listens on the HOST at 127.0.0.1:2942.
+      # A container cannot see the host's localhost directly, so the bridge
+      # will reach it via host.docker.internal (mapped below via extra_hosts
+      # on Linux; Docker Desktop on Windows/Mac provides it natively).
+      # When live mode is implemented, the bridge will open a gRPC connection
+      # to ${TELEMETRY_HOST}:${TELEMETRY_PORT} and present the passphrase
+      # from the game's Options -> FOIP / Game Telemetry settings.
+      TELEMETRY_HOST: "host.docker.internal"
+      TELEMETRY_PORT: "2942"
+      TELEMETRY_PASSPHRASE: ""   # fill in from the game settings when going live
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
