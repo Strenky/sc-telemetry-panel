@@ -1,0 +1,3 @@
+# Local config — holds the game telemetry passphrase. Never commit.
+.env
+__pycache__/

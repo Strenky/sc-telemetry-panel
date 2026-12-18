@@ -1,8 +1,15 @@
 # Star Citizen iPad Telemetry Panel — test rig
 #
 # Run:  docker compose up --build
-# Open: http://localhost:8420            (this PC)
-#       http://<this-PC-LAN-IP>:8420     (iPad / any device on the LAN)
+# Open: http://localhost:8420            (the machine running Docker)
+#       http://<docker-host-LAN-IP>:8420 (iPad / any device on the LAN)
+#
+# The bridge can run on ANY machine with Docker — the gaming PC, a Mac mini,
+# an Omarchy/Linux laptop. In mock mode it makes no difference at all.
+# For live mode (future), copy .env.example to .env and set TELEMETRY_HOST:
+#   - bridge on the gaming PC itself:  host.docker.internal  (default)
+#   - bridge on another machine:       the gaming PC's LAN IP, e.g. 192.168.1.50
+# .env is gitignored, so the telemetry passphrase never gets committed.
 
 services:
   bridge:
@@ -13,19 +20,23 @@ services:
     environment:
       # Mock mode: the bridge fakes the telemetry stream and action list.
       # No connection to the game is made while this is "true".
-      MOCK_MODE: "true"
+      MOCK_MODE: "${MOCK_MODE:-true}"
       BRIDGE_PORT: "8420"
       # --- Live mode (FUTURE, config only for now) -------------------------
-      # The game's telemetry service listens on the HOST at 127.0.0.1:2942.
-      # A container cannot see the host's localhost directly, so the bridge
-      # will reach it via host.docker.internal (mapped below via extra_hosts
-      # on Linux; Docker Desktop on Windows/Mac provides it natively).
-      # When live mode is implemented, the bridge will open a gRPC connection
-      # to ${TELEMETRY_HOST}:${TELEMETRY_PORT} and present the passphrase
-      # from the game's Options -> FOIP / Game Telemetry settings.
-      TELEMETRY_HOST: "host.docker.internal"
-      TELEMETRY_PORT: "2942"
-      TELEMETRY_PASSPHRASE: ""   # fill in from the game settings when going live
+      # The game's telemetry service is a gRPC server on the GAMING PC,
+      # port 2942. Where the bridge dials depends on where it runs:
+      #   same PC:      host.docker.internal (a container cannot see the
+      #                 host's localhost directly; extra_hosts below maps
+      #                 this name on Linux, Docker Desktop provides it
+      #                 natively on Windows/Mac)
+      #   another host: the gaming PC's LAN IP. The game must have network
+      #                 connections allowed in its telemetry settings, and
+      #                 Windows Firewall must allow inbound TCP 2942.
+      # Set these in a local .env file (see .env.example), not here, so the
+      # passphrase stays out of git.
+      TELEMETRY_HOST: "${TELEMETRY_HOST:-host.docker.internal}"
+      TELEMETRY_PORT: "${TELEMETRY_PORT:-2942}"
+      TELEMETRY_PASSPHRASE: "${TELEMETRY_PASSPHRASE:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
