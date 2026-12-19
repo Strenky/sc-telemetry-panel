@@ -170,6 +170,57 @@
   .ship-btn.active { background: #14405e; color: #fff; border-color: #7fd4ff; }
   .ship-btn.danger { color: #ff9d6a; border-color: #6b3410; }
 
+  /* ---- MFD slide-over (read-only ship displays) ---- */
+  #mfdBtn { font-size: 12px; letter-spacing: 1px; }
+  #mfd {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 620px; max-width: 96%;
+    z-index: 47; background: #060d12; border-left: 1px solid #1d3547;
+    padding: 10px 12px 20px 12px; overflow-y: auto; overflow-x: hidden;
+    -webkit-transform: translateX(105%); transform: translateX(105%);
+    -webkit-transition: -webkit-transform 0.25s; transition: transform 0.25s;
+  }
+  #mfd.open { -webkit-transform: translateX(0); transform: translateX(0); }
+  #mfd-conn { font-size: 11px; letter-spacing: 1px; color: #5f7c8c; margin: 2px 0 10px 0; }
+  #mfd-conn.live { color: #4ade80; }
+  #mfd-conn.mock { color: #ffd76a; }
+  #mfd-conn.stale { color: #ff6a6a; }
+  .mfd-grid { overflow: hidden; margin-right: -8px; }
+  .mfd-block {
+    float: left; width: 48.5%; margin: 0 8px 8px 0; padding: 8px 10px 10px 10px;
+    background: #02070b; border: 1px solid #1d3547; border-radius: 4px;
+    -webkit-box-shadow: inset 0 0 18px rgba(38,120,160,0.12);
+    box-shadow: inset 0 0 18px rgba(38,120,160,0.12);
+  }
+  .mfd-head {
+    font-size: 10px; letter-spacing: 2px; color: #7fd4ff;
+    border-bottom: 1px solid #1d3547; padding-bottom: 5px; margin-bottom: 7px;
+  }
+  .mfd-row { overflow: hidden; margin: 5px 0; }
+  .mfd-k { float: left; font-size: 10px; letter-spacing: 1px; color: #5f7c8c; padding-top: 3px; }
+  .mfd-v {
+    float: right; font-size: 15px; font-weight: bold; color: #eaf7ff;
+    font-family: "Courier New", Courier, monospace; text-align: right;
+  }
+  .mfd-v.sm { font-size: 12px; padding-top: 2px; }
+  .mfd-v.good { color: #4ade80; }
+  .mfd-v.warn { color: #ffd76a; }
+  .mfd-v.bad { color: #ff6a6a; }
+  .mfd-v.info { color: #7fd4ff; }
+  .mfd-v.dim { color: #5f7c8c; }
+  .mfd-lamp-row {
+    float: left; width: 50%; margin: 5px 0; font-size: 10px;
+    letter-spacing: 1px; color: #9fb9c9;
+  }
+  .mfd-lamp {
+    display: inline-block; width: 10px; height: 10px; border-radius: 5px;
+    background: #22303a; border: 1px solid #2a506b; margin-right: 7px;
+    vertical-align: -1px;
+  }
+  .mfd-lamp.on { background: #4ade80; border-color: #4ade80; }
+  @media (max-width: 600px) {
+    .mfd-block { width: 98%; }
+  }
+
   /* ---- modals (picker / tile editor) ---- */
   .modal {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60;
@@ -220,6 +271,7 @@
   <span class="bar-btn" id="drawerBtn" title="Settings">&#9881;</span>
   <span class="bar-btn" id="editBtn" title="Edit layout">&#9998;</span>
   <span class="bar-btn" id="fsBtn" title="Toggle full screen">&#9974;</span>
+  <span class="bar-btn" id="mfdBtn" title="MFD status displays">MFD</span>
 </div>
 
 <div id="editbar">
@@ -279,6 +331,64 @@
     </div>
     <div id="cfg-status">Connection: &hellip;</div>
   </div>
+</div>
+
+<div id="mfd">
+  <div class="drawer-head">MFD &mdash; SHIP DISPLAYS<span class="bar-btn" id="mfdClose">&#10005;</span></div>
+  <div id="mfd-conn">NO DATA</div>
+  <div class="mfd-grid">
+    <div class="mfd-block">
+      <div class="mfd-head">SHIP</div>
+      <div class="mfd-row"><span class="mfd-k">SHIP</span><span class="mfd-v sm" id="mfd-ship">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">CLASS</span><span class="mfd-v sm" id="mfd-class">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">MASTER MODE</span><span class="mfd-v" id="mfd-mode">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">FPS</span><span class="mfd-v" id="mfd-fps">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">PING</span><span class="mfd-v" id="mfd-ping">&mdash;</span></div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">FLIGHT</div>
+      <div class="mfd-row"><span class="mfd-k">SPEED</span><span class="mfd-v" id="mfd-speed">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">GEAR</span><span class="mfd-v" id="mfd-gear">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">VTOL</span><span class="mfd-v" id="mfd-vtol">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="mfd-landed">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">COUPLED</span><span class="mfd-v" id="mfd-coupled">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">SPD LIMITER</span><span class="mfd-v" id="mfd-limiter">&mdash;</span></div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">QUANTUM</div>
+      <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="mfd-qstate">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">SPOOLED</span><span class="mfd-v" id="mfd-spooled">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">SPOOL</span><span class="mfd-v" id="mfd-spool">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">CALIB</span><span class="mfd-v" id="mfd-calib">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">FUEL</span><span class="mfd-v" id="mfd-fuel">&mdash;</span></div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">DEFENSE</div>
+      <div class="mfd-row"><span class="mfd-k">SHIELDS</span><span class="mfd-v" id="mfd-shields">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">CRIMESTAT</span><span class="mfd-v" id="mfd-crime">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">DECOY</span><span class="mfd-v" id="mfd-decoy">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">NOISE</span><span class="mfd-v" id="mfd-noise">&mdash;</span></div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">POWER</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-powerplants"></span>POWERPLANT</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-engines"></span>ENGINES</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-weapons"></span>WEAPONS</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-shieldgen"></span>SHIELDS</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-coolers"></span>COOLERS</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-sensors"></span>SENSORS</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-lifesupport"></span>LIFE SUPP</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-gravgen"></span>GRAV GEN</div>
+      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-emitters"></span>EMITTERS</div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">SHIP SYSTEMS</div>
+      <div class="mfd-row"><span class="mfd-k">LIGHTS</span><span class="mfd-v" id="mfd-lights">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">DOORS</span><span class="mfd-v" id="mfd-doors">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">DOOR LOCK</span><span class="mfd-v" id="mfd-doorlock">&mdash;</span></div>
+    </div>
+  </div>
+  <div class="hint">Read-only displays fed by the telemetry stream &mdash; nothing here fires an action. Close to return to the button panel.</div>
 </div>
 
 <div id="picker" class="modal">
@@ -1142,16 +1252,18 @@ document.getElementById("te-delete").onclick = function () {
 
 /* ================= drawer ================= */
 function openDrawer() {
+  closeMfd();
   document.getElementById("drawer").className = "open";
   document.getElementById("scrim").className = "open";
 }
 function closeDrawer() {
   document.getElementById("drawer").className = "";
-  document.getElementById("scrim").className = "";
+  if (!mfdOpen) document.getElementById("scrim").className = "";
 }
+function closeOverlays() { closeDrawer(); closeMfd(); }
 document.getElementById("drawerBtn").onclick = openDrawer;
 document.getElementById("drawerClose").onclick = closeDrawer;
-document.getElementById("scrim").onclick = closeDrawer;
+document.getElementById("scrim").onclick = closeOverlays;
 
 function syncDrawerOptions() {
   if (!layout) return;
@@ -1393,6 +1505,186 @@ if (!fsAvailable()) {
   updateFsBtn();
 }
 
+/* ================= MFD slide-over (read-only displays) =================
+   Kevin asked for the ship's MFD-style readouts NOT as a replacement
+   view but as a slide-over, same pattern as the settings drawer: a
+   top-bar button slides it in over the button panel, and closing it
+   returns to the buttons underneath, untouched. Nothing in here
+   fires an action — it only renders the latest SSE frame. Fields
+   are exactly what bridge/server.py emits in both modes (frame
+   scalars + the states dict; see _convert and MockState). Missing
+   keys render as dashes. It is a transient per-screen display: no
+   layout.json changes, no server state, nothing persisted.
+   Freshness: the bridge streams ~5 frames/sec — live data, or mock
+   data while the game is not connected (the header line below and
+   the top bar both say which). If frames stop arriving for >2.5s
+   (bridge unreachable, stream stalled) the displays blank to
+   dashes rather than sit on stale numbers. */
+var mfdOpen = false;
+var lastFrameAt = 0;
+var MFD_VALUE_IDS = [
+  "mfd-ship", "mfd-class", "mfd-mode", "mfd-fps", "mfd-ping",
+  "mfd-speed", "mfd-gear", "mfd-vtol", "mfd-landed", "mfd-coupled",
+  "mfd-limiter", "mfd-qstate", "mfd-spooled", "mfd-spool", "mfd-calib",
+  "mfd-fuel", "mfd-shields", "mfd-crime", "mfd-decoy", "mfd-noise",
+  "mfd-lights", "mfd-doors", "mfd-doorlock"
+];
+var MFD_LAMPS = [
+  ["mfd-pw-powerplants", "vehicle.power.powerplants"],
+  ["mfd-pw-engines", "vehicle.power.engines"],
+  ["mfd-pw-weapons", "vehicle.power.weapons"],
+  ["mfd-pw-shieldgen", "vehicle.power.shield_generators"],
+  ["mfd-pw-coolers", "vehicle.power.coolers"],
+  ["mfd-pw-sensors", "vehicle.power.sensors"],
+  ["mfd-pw-lifesupport", "vehicle.power.life_support"],
+  ["mfd-pw-gravgen", "vehicle.power.gravity_generators"],
+  ["mfd-pw-emitters", "vehicle.power.shield_emitters"]
+];
+function openMfd() {
+  closeDrawer();
+  document.getElementById("mfd").className = "open";
+  document.getElementById("scrim").className = "open";
+  document.getElementById("mfdBtn").className = "bar-btn active";
+  mfdOpen = true;
+  renderMfd();
+}
+function closeMfd() {
+  document.getElementById("mfd").className = "";
+  document.getElementById("mfdBtn").className = "bar-btn";
+  mfdOpen = false;
+  if (document.getElementById("drawer").className !== "open") {
+    document.getElementById("scrim").className = "";
+  }
+}
+document.getElementById("mfdBtn").onclick = function () {
+  if (mfdOpen) closeMfd(); else openMfd();
+};
+document.getElementById("mfdClose").onclick = closeMfd;
+
+function mfdVal(id, txt, cls, base) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.innerHTML = txt;
+  el.className = (base || "mfd-v") + (cls ? " " + cls : "");
+}
+function mfdEnum(id, v) {
+  if (!v) { mfdVal(id, "&mdash;"); return; }
+  mfdVal(id, esc(v), TRANSITION_STATES[v] ? "warn" : "");
+}
+function mfdPct(ratio) {
+  if (ratio === undefined || ratio === null) return "&mdash;";
+  return Math.round(ratio * 100) + "%";
+}
+function mfdCount(n) {
+  if (n === undefined || n === null) return "&mdash;";
+  return String(n);
+}
+function mfdDash() {
+  for (var i = 0; i < MFD_VALUE_IDS.length; i++) {
+    var base = (MFD_VALUE_IDS[i] === "mfd-ship" ||
+                MFD_VALUE_IDS[i] === "mfd-class") ? "mfd-v sm" : "mfd-v";
+    mfdVal(MFD_VALUE_IDS[i], "&mdash;", "", base);
+  }
+  for (var j = 0; j < MFD_LAMPS.length; j++) {
+    var el = document.getElementById(MFD_LAMPS[j][0]);
+    if (el) el.className = "mfd-lamp";
+  }
+}
+function renderMfd() {
+  var conn = document.getElementById("mfd-conn");
+  var stale = !lastFrame || !lastFrameAt ||
+    (new Date().getTime() - lastFrameAt > 2500);
+  if (stale) {
+    if (conn) {
+      conn.innerHTML = "&#9679; NO DATA &mdash; STREAM STALE";
+      conn.className = "stale";
+    }
+    mfdDash();
+    return;
+  }
+  var t = lastFrame, s = t.states || {};
+  if (conn) {
+    if (t.live) {
+      conn.innerHTML = "&#9679; LIVE &mdash; GAME TELEMETRY";
+      conn.className = "live";
+    } else {
+      conn.innerHTML = "&#9679; MOCK DATA &mdash; GAME NOT CONNECTED";
+      conn.className = "mock";
+    }
+  }
+  /* SHIP */
+  mfdVal("mfd-ship", esc(t.ship || "—"), "", "mfd-v sm");
+  mfdVal("mfd-class", esc(t.class_name || "—"), "", "mfd-v sm");
+  var mm = s["vehicle.master_mode"];
+  mfdVal("mfd-mode", mm ? esc(mm) : "&mdash;",
+         mm === "NAVIGATION" ? "info" : "");
+  mfdVal("mfd-fps", (t.fps === undefined || t.fps === null)
+    ? "&mdash;" : String(t.fps));
+  mfdVal("mfd-ping", (t.ping_ms === undefined || t.ping_ms === null)
+    ? "&mdash;" : t.ping_ms + " ms");
+  /* FLIGHT */
+  mfdVal("mfd-speed", Math.round(t.speed_ms || 0) + " m/s");
+  mfdEnum("mfd-gear", s["vehicle.flight.gear"]);
+  mfdEnum("mfd-vtol", s["vehicle.flight.vtol"]);
+  var landed = s["vehicle.flight.landed"];
+  mfdVal("mfd-landed", landed === undefined ? "&mdash;"
+    : (landed ? "LANDED" : "IN FLIGHT"), landed ? "dim" : "");
+  var cpl = s["vehicle.ifcs.coupled"];
+  if (!cpl || typeof cpl !== "object") mfdVal("mfd-coupled", "&mdash;");
+  else if (!cpl.enabled) mfdVal("mfd-coupled", "N/A", "dim");
+  else mfdVal("mfd-coupled", cpl.active ? "COUPLED" : "DECOUPLED",
+              cpl.active ? "" : "warn");
+  var lim = s["vehicle.ifcs.speed_limiter"];
+  if (!lim || typeof lim !== "object") mfdVal("mfd-limiter", "&mdash;");
+  else if (!lim.enabled) mfdVal("mfd-limiter", "N/A", "dim");
+  else mfdVal("mfd-limiter", lim.active ? "ON" : "OFF",
+              lim.active ? "good" : "");
+  /* QUANTUM */
+  var qs = s["vehicle.quantum.state"];
+  mfdVal("mfd-qstate", qs ? esc(qs) : "&mdash;",
+         qs === "TRAVELING" ? "info" : (qs && qs !== "IDLE" ? "warn" : ""));
+  var spooled = s["vehicle.master_mode.spooled"];
+  mfdVal("mfd-spooled", spooled === undefined ? "&mdash;"
+    : (spooled ? "YES" : "NO"), spooled ? "info" : "");
+  mfdVal("mfd-spool", mfdPct(s["vehicle.quantum.spool_ratio"]));
+  mfdVal("mfd-calib", mfdPct(s["vehicle.quantum.calibration_ratio"]));
+  var fuel = t.fuel_pct;
+  mfdVal("mfd-fuel", (fuel === undefined || fuel === null)
+    ? "&mdash;" : fuel + "%",
+    (fuel === undefined || fuel === null) ? ""
+      : (fuel < 10 ? "bad" : (fuel < 25 ? "warn" : "")));
+  /* DEFENSE */
+  var sh = t.shield_pct;
+  mfdVal("mfd-shields", (sh === undefined || sh === null)
+    ? "&mdash;" : sh + "%",
+    (sh === undefined || sh === null) ? ""
+      : (sh < 25 ? "bad" : (sh < 50 ? "warn" : "good")));
+  var crime = t.crimestat;
+  mfdVal("mfd-crime", (crime === undefined || crime === null)
+    ? "&mdash;" : String(crime), crime > 0 ? "bad" : "");
+  mfdVal("mfd-decoy", mfdCount(s["weapons.countermeasures.decoy"]));
+  mfdVal("mfd-noise", mfdCount(s["weapons.countermeasures.noise"]));
+  /* POWER lamps */
+  for (var i = 0; i < MFD_LAMPS.length; i++) {
+    var lamp = document.getElementById(MFD_LAMPS[i][0]);
+    if (lamp) {
+      lamp.className = "mfd-lamp" +
+        (s[MFD_LAMPS[i][1]] === true ? " on" : "");
+    }
+  }
+  /* SHIP SYSTEMS */
+  var li = s["vehicle.lights_enabled"];
+  mfdVal("mfd-lights", li === undefined ? "&mdash;"
+    : (li ? "ON" : "OFF"), li ? "good" : "");
+  var dopen = s["vehicle.doors.open"];
+  mfdVal("mfd-doors", dopen ? esc(dopen) : "&mdash;",
+         dopen === "OPENED" ? "warn" : "");
+  var dlock = s["vehicle.doors.lock"];
+  mfdVal("mfd-doorlock", dlock ? esc(dlock) : "&mdash;",
+         dlock === "LOCKED" ? "good" : "");
+}
+setInterval(function () { if (mfdOpen) renderMfd(); }, 1000);
+
 /* ================= telemetry stream (SSE) ================= */
 function startStream() {
   var source = new EventSource("/api/telemetry");
@@ -1400,6 +1692,7 @@ function startStream() {
     var t;
     try { t = JSON.parse(ev.data); } catch (e) { return; }
     lastFrame = t;
+    lastFrameAt = new Date().getTime();
     document.getElementById("s-ship").innerHTML = esc(t.ship);
     document.getElementById("s-speed").innerHTML = Math.round(t.speed_ms);
     var q = document.getElementById("s-quantum");
@@ -1442,6 +1735,7 @@ function startStream() {
       }
     }
     applyStates();
+    if (mfdOpen) renderMfd();
   };
 }
 
