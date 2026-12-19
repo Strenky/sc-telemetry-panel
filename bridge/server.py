@@ -172,7 +172,20 @@ def _default_states():
         "vehicle.quantum.spool_ratio": 0.0,
         "vehicle.quantum.calibration_ratio": 0.0,
         "vehicle.boost.engaged": False,
+        "vehicle.boost.output": 0.0,
         "vehicle.boost.reserves": 1.0,
+        "vehicle.boost.critical": False,
+        "vehicle.annunciators.pwr": "NOMINAL",
+        "vehicle.annunciators.wpn": "NOMINAL",
+        "vehicle.annunciators.thr": "NOMINAL",
+        "vehicle.annunciators.shld": "NOMINAL",
+        "vehicle.annunciators.cool": "MINOR_ON",
+        "vehicle.annunciators.qdrv": "NOMINAL",
+        "vehicle.annunciators.radr": "NOMINAL",
+        "vehicle.annunciators.prox": "NOMINAL",
+        "vehicle.annunciators.hit": "NOMINAL",
+        "vehicle.annunciators.misl": "NOMINAL",
+        "vehicle.shields.faces": [100, 97, 91, 95, 99, 88],
         "vehicle.ifcs.coupled": avail(True),
         "vehicle.ifcs.esp": avail(True),
         "vehicle.ifcs.gravity_compensation": avail(True),
@@ -183,6 +196,10 @@ def _default_states():
         "vehicle.ifcs.stability": avail(True),
         "weapons.staggered_fire": False,
         "weapons.gimbals_locked": False,
+        "weapons.use_lag_pips": False,
+        "weapons.use_single_pips": False,
+        "weapons.use_fading_pips": True,
+        "weapons.precision_lines": True,
         "weapons.countermeasures.decoy": 30,
         "weapons.countermeasures.noise": 10,
     }
@@ -198,6 +215,7 @@ class MockState:
         self.quantum = "Idle"          # Idle | Spooling | In Quantum | Cooldown
         self.fuel = 87.4               # %
         self.shields = 100.0           # %
+        self.hull = 100.0              # %
         self.crimestat = 0
         self.fps = 58
         self.ping = 32                 # ms
@@ -302,6 +320,35 @@ class MockState:
                 s["vehicle.doors.open"] = (
                     "CLOSED" if s["vehicle.doors.open"] == "OPENED"
                     else "OPENED")
+            elif action_id == "v_weapon_pip_toggle_lead_lag":
+                s["weapons.use_lag_pips"] = not s["weapons.use_lag_pips"]
+            elif action_id == "v_weapon_pip_set_lead":
+                s["weapons.use_lag_pips"] = False
+            elif action_id == "v_weapon_pip_set_lag":
+                s["weapons.use_lag_pips"] = True
+            elif action_id == "v_weapon_pip_fade_toggle":
+                s["weapons.use_fading_pips"] = \
+                    not s["weapons.use_fading_pips"]
+            elif action_id == "v_weapon_pip_fade_on":
+                s["weapons.use_fading_pips"] = True
+            elif action_id == "v_weapon_pip_fade_off":
+                s["weapons.use_fading_pips"] = False
+            elif action_id == "v_weapon_pip_prec_line_toggle":
+                s["weapons.precision_lines"] = \
+                    not s["weapons.precision_lines"]
+            elif action_id == "v_weapon_pip_prec_line_on":
+                s["weapons.precision_lines"] = True
+            elif action_id == "v_weapon_pip_prec_line_off":
+                s["weapons.precision_lines"] = False
+            elif action_id == \
+                    "v_weapon_pip_combination_type_set_single":
+                s["weapons.use_single_pips"] = True
+            elif action_id == \
+                    "v_weapon_pip_combination_type_set_combined_weapon_group":
+                s["weapons.use_single_pips"] = False
+            elif action_id == "v_weapon_pip_combination_type_toggle":
+                s["weapons.use_single_pips"] = \
+                    not s["weapons.use_single_pips"]
             elif action_id == "v_countermeasures_decoy":
                 if s["weapons.countermeasures.decoy"] > 0:
                     s["weapons.countermeasures.decoy"] -= 1
@@ -333,6 +380,8 @@ class MockState:
                 self.fuel = max(0.0, self.fuel - 0.05)
             self.fuel = max(0.0, self.fuel - 0.002)
             self.shields = max(72.0, min(100.0, self.shields + random.uniform(-1.5, 1.5)))
+            self.hull = max(97.0, min(100.0,
+                                      self.hull + random.uniform(-0.15, 0.15)))
             self.fps = max(24, min(90, self.fps + random.randint(-3, 3)))
             self.ping = max(18, min(90, self.ping + random.randint(-2, 2)))
             # Settle any in-flight state transitions (gear deploying…).
@@ -346,6 +395,28 @@ class MockState:
                     self._transitions[key] = [final, left]
             # Keep the rich states in step with the quantum state machine.
             s = self.states
+            # Shield faces hover around the overall shield level, each
+            # with its own offset, so the MFD face bars move plausibly.
+            s["vehicle.shields.faces"] = [
+                int(round(max(0.0, min(
+                    100.0, self.shields + off + random.uniform(-2, 2)))))
+                for off in (0, -3, -9, -5, -1, -12)]
+            # Boost: output (%) spools up while engaged and drains the
+            # reserves (0..1); both recover once it lets go.
+            if s["vehicle.boost.engaged"]:
+                s["vehicle.boost.output"] = round(min(
+                    100.0, s["vehicle.boost.output"]
+                    + random.uniform(10, 30)), 1)
+                s["vehicle.boost.reserves"] = round(max(
+                    0.0, s["vehicle.boost.reserves"] - 0.03), 3)
+            else:
+                s["vehicle.boost.output"] = round(max(
+                    0.0, s["vehicle.boost.output"]
+                    - random.uniform(15, 35)), 1)
+                s["vehicle.boost.reserves"] = round(min(
+                    1.0, s["vehicle.boost.reserves"] + 0.008), 3)
+            s["vehicle.boost.critical"] = \
+                s["vehicle.boost.reserves"] < 0.2
             if self.quantum == "Spooling":
                 s["vehicle.quantum.state"] = "ALIGNING"
                 s["vehicle.master_mode.spooled"] = True
@@ -375,6 +446,7 @@ class MockState:
                 "quantum": self.quantum,
                 "fuel_pct": round(self.fuel, 1),
                 "shield_pct": round(self.shields),
+                "hull_pct": int(round(self.hull)),
                 "crimestat": self.crimestat,
                 "fps": self.fps,
                 "ping_ms": self.ping,
@@ -583,6 +655,29 @@ def _combat_sec():
     ])
 
 
+def _pip_sec():
+    # Mirrors the PIP Settings section Kevin added to his live layout
+    # on Dec 19 (same ids, labels, order); the bindings below are the
+    # WeaponsSettings bools the bridge now streams. Lead and Combined
+    # are the inverses of the lag/single bools, hence invert=True.
+    return _sec("sec-pip", "PIP Settings", [
+        _btn("v_weapon_pip_toggle_lead_lag", "Lead / Lag", None,
+             "weapons.use_lag_pips"),
+        _btn("v_weapon_pip_set_lead", "Set Lead", None,
+             "weapons.use_lag_pips", None, True),
+        _btn("v_weapon_pip_set_lag", "Set Lag", None,
+             "weapons.use_lag_pips"),
+        _btn("v_weapon_pip_fade_toggle", "PIP Fade", None,
+             "weapons.use_fading_pips"),
+        _btn("v_weapon_pip_prec_line_toggle", "Precision Line", None,
+             "weapons.precision_lines"),
+        _btn("v_weapon_pip_combination_type_set_combined_weapon_group",
+             "Combined PIP", None, "weapons.use_single_pips", None, True),
+        _btn("v_weapon_pip_combination_type_set_single", "Single PIP",
+             None, "weapons.use_single_pips"),
+    ], 5)
+
+
 def _salvage_sec():
     return _sec("sec-salvage", "Salvage", [
         _btn("v_set_salvage_mode", "Salvage Mode"),
@@ -612,7 +707,7 @@ def default_layout():
     profiles = [
         _profile("all", "All Ships", [], [], [
             _flight_sec(), _master_sec(), _cargo_sec(), _mining_sec(),
-            _combat_sec(), _power_sec(), _systems_sec()]),
+            _combat_sec(), _pip_sec(), _power_sec(), _systems_sec()]),
         _profile("galaxy", "RSI Galaxy", ["RSI_Galaxy"], ["galaxy"], [
             _flight_sec(), _master_sec(), _cargo_sec(),
             _power_sec(), _systems_sec()]),
@@ -646,21 +741,21 @@ def default_layout():
         _profile("gladius", "Aegis Gladius", ["AEGS_Gladius"],
                  ["gladius"], [
                      _flight_sec(), _master_sec(), _combat_sec(),
-                     _power_sec(), _systems_sec()]),
+                     _pip_sec(), _power_sec(), _systems_sec()]),
         _profile("hornet", "F7C-M Super Hornet Mk II",
                  ["ANVL_Hornet_F7CM", "ANVL_F7C_M_Super_Hornet_MkII"],
                  ["hornet", "f7c"], [
                      _flight_sec(), _master_sec(), _combat_sec(),
-                     _power_sec(), _systems_sec()]),
+                     _pip_sec(), _power_sec(), _systems_sec()]),
         _profile("raft", "Argo RAFT", ["ARGO_RAFT"], ["raft"], [
             _flight_sec(), _master_sec(), _cargo_sec(),
             _power_sec(), _systems_sec()]),
         _profile("arrow", "Anvil Arrow", ["ANVL_Arrow"], ["arrow"], [
             _flight_sec(), _master_sec(), _combat_sec(),
-            _power_sec(), _systems_sec()]),
+            _pip_sec(), _power_sec(), _systems_sec()]),
         _profile("fury", "Mirai Fury", ["MRAI_Fury"], ["fury"], [
             _flight_sec(), _master_sec(), _combat_sec(),
-            _power_sec(), _systems_sec()]),
+            _pip_sec(), _power_sec(), _systems_sec()]),
     ]
     return {
         "version": 1,
@@ -1038,6 +1133,7 @@ class LiveClient:
         fuel = 0.0
         shields = 0.0
         crime = 0
+        hull = None
         states = {}
         if resp.HasField("actor"):
             crime = int(resp.actor.state.crime_stat or 0)
@@ -1054,6 +1150,14 @@ class LiveClient:
                     bool(w.settings.staggered_fire)
                 states["weapons.gimbals_locked"] = \
                     bool(w.settings.gimbals_locked)
+                states["weapons.use_lag_pips"] = \
+                    bool(w.settings.use_lag_pips)
+                states["weapons.use_single_pips"] = \
+                    bool(w.settings.use_single_pips)
+                states["weapons.use_fading_pips"] = \
+                    bool(w.settings.use_fading_pips)
+                states["weapons.precision_lines"] = \
+                    bool(w.settings.precision_lines)
             for cm in w.countermeasures:
                 tname = types_pb2.Countermeasures.CountermeasureType.Name(
                     cm.type).replace("COUNTERMEASURE_TYPE_", "").lower()
@@ -1073,6 +1177,14 @@ class LiveClient:
                 states["vehicle.doors.lock"] = types_pb2.VehicleDoorState \
                     .DoorLockState.Name(v.doors.lock_state) \
                     .replace("DOOR_LOCK_STATE_", "")
+            if v.HasField("annunciators"):
+                ann = v.annunciators
+                for fname in ("pwr", "wpn", "thr", "shld", "cool",
+                              "qdrv", "radr", "prox", "hit", "misl"):
+                    states["vehicle.annunciators." + fname] = \
+                        types_pb2.VehicleAnnunciator.AnnunciatorState \
+                        .Name(getattr(ann, fname)) \
+                        .replace("ANNUNCIATOR_STATE_", "")
             if v.HasField("flight"):
                 fl = v.flight
                 speed = float(fl.instruments.speed or 0.0)
@@ -1106,8 +1218,13 @@ class LiveClient:
                                 "active": bool(av.active)}
                 boost = fl.instruments.boost
                 states["vehicle.boost.engaged"] = bool(boost.engaged)
+                # output is normalised to a percent like the other
+                # gauges; reserves stays the raw 0..1 ratio it has
+                # always been in this dict.
+                states["vehicle.boost.output"] = _pct(boost.output)
                 states["vehicle.boost.reserves"] = \
                     round(float(boost.reserves or 0.0), 3)
+                states["vehicle.boost.critical"] = bool(boost.critical)
             if v.HasField("power"):
                 pw = v.power
                 for fname in ("powerplants", "engines", "weapons",
@@ -1118,6 +1235,10 @@ class LiveClient:
                         bool(getattr(pw, fname))
             if v.HasField("shields"):
                 shields = _pct(v.shields.level)
+                states["vehicle.shields.faces"] = [
+                    int(round(_pct(f))) for f in v.shields.faces]
+            if v.HasField("health"):
+                hull = int(round(_pct(v.health)))
             if v.HasField("master_mode"):
                 states["vehicle.master_mode"] = types_pb2.VehicleMasterMode \
                     .Name(v.master_mode.mode) \
@@ -1154,6 +1275,7 @@ class LiveClient:
             "quantum": quantum,
             "fuel_pct": fuel,
             "shield_pct": int(round(shields)),
+            "hull_pct": hull,
             "crimestat": crime,
             "fps": self._fps,
             "ping_ms": self._ping,

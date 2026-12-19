@@ -217,6 +217,29 @@
     vertical-align: -1px;
   }
   .mfd-lamp.on { background: #4ade80; border-color: #4ade80; }
+  .mfd-lamp.minor { background: #ffd76a; border-color: #ffd76a; }
+  .mfd-lamp.major { background: #ff6a6a; border-color: #ff6a6a; }
+  .mfd-lamp.flash {
+    -webkit-animation: lampflash 1s infinite; animation: lampflash 1s infinite;
+  }
+  @-webkit-keyframes lampflash { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  @keyframes lampflash { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .mfd-face { overflow: hidden; margin: 4px 0; }
+  .mfd-face .fl {
+    float: left; width: 44px; font-size: 9px; letter-spacing: 1px;
+    color: #5f7c8c; padding-top: 2px;
+  }
+  .mfd-face .fv {
+    float: right; width: 36px; text-align: right; font-size: 11px;
+    color: #eaf7ff; font-family: "Courier New", Courier, monospace;
+  }
+  .mfd-face .track {
+    margin: 2px 40px 0 48px; height: 9px; background: #12222f;
+    border: 1px solid #1d3547; border-radius: 2px;
+  }
+  .mfd-face .fill { height: 100%; background: #4ade80; }
+  .mfd-face .fill.warn { background: #ffd76a; }
+  .mfd-face .fill.bad { background: #ff6a6a; }
   @media (max-width: 600px) {
     .mfd-block { width: 98%; }
   }
@@ -353,6 +376,9 @@
       <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="mfd-landed">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">COUPLED</span><span class="mfd-v" id="mfd-coupled">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">SPD LIMITER</span><span class="mfd-v" id="mfd-limiter">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">BOOST</span><span class="mfd-v" id="mfd-boost">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">BOOST OUT</span><span class="mfd-v" id="mfd-boostout">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">BOOST RES</span><span class="mfd-v" id="mfd-boostres">&mdash;</span></div>
     </div>
     <div class="mfd-block">
       <div class="mfd-head">QUANTUM</div>
@@ -365,6 +391,8 @@
     <div class="mfd-block">
       <div class="mfd-head">DEFENSE</div>
       <div class="mfd-row"><span class="mfd-k">SHIELDS</span><span class="mfd-v" id="mfd-shields">&mdash;</span></div>
+      <div id="mfd-faces"></div>
+      <div class="mfd-row"><span class="mfd-k">HULL</span><span class="mfd-v" id="mfd-hull">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">CRIMESTAT</span><span class="mfd-v" id="mfd-crime">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">DECOY</span><span class="mfd-v" id="mfd-decoy">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">NOISE</span><span class="mfd-v" id="mfd-noise">&mdash;</span></div>
@@ -503,6 +531,10 @@ var STATE_BINDINGS = [
   ["vehicle.ifcs.stability", "IFCS stability"],
   ["weapons.staggered_fire", "Staggered fire"],
   ["weapons.gimbals_locked", "Gimbals locked"],
+  ["weapons.use_lag_pips", "PIP: lag pips (off = lead)"],
+  ["weapons.use_single_pips", "PIP: single pips (off = combined)"],
+  ["weapons.use_fading_pips", "PIP: fading pips"],
+  ["weapons.precision_lines", "PIP: precision lines"],
   ["weapons.countermeasures.decoy", "Decoy count"],
   ["weapons.countermeasures.noise", "Noise count"]
 ];
@@ -530,8 +562,44 @@ var BINDING_HINTS = {
   "v_countermeasures_decoy": ["weapons.countermeasures.decoy", null],
   "v_countermeasures_noise": ["weapons.countermeasures.noise", null],
   "v_staggered_fire": ["weapons.staggered_fire", null],
-  "v_gimbals_lock": ["weapons.gimbals_locked", null]
+  "v_gimbals_lock": ["weapons.gimbals_locked", null],
+  "v_weapon_pip_toggle_lead_lag": ["weapons.use_lag_pips", null],
+  "v_weapon_pip_set_lead": ["weapons.use_lag_pips", null, true],
+  "v_weapon_pip_set_lag": ["weapons.use_lag_pips", null],
+  "v_weapon_pip_fade_toggle": ["weapons.use_fading_pips", null],
+  "v_weapon_pip_prec_line_toggle": ["weapons.precision_lines", null],
+  "v_weapon_pip_combination_type_set_combined_weapon_group":
+    ["weapons.use_single_pips", null, true],
+  "v_weapon_pip_combination_type_set_single":
+    ["weapons.use_single_pips", null]
 };
+
+/* Render-time bindings derived from the action id, used when a
+   button's saved layout entry carries no explicit "state" — e.g. the
+   PIP Settings section Kevin added straight into his live layout,
+   whose buttons predate these bindings. An explicit btn.state always
+   wins, the layout document is never modified by this, and picker-
+   added buttons get the same binding persisted via BINDING_HINTS.
+   Entries: [stateKey, stateValue, invert]. */
+var DERIVED_BINDINGS = {
+  "v_weapon_pip_toggle_lead_lag": ["weapons.use_lag_pips", null, false],
+  "v_weapon_pip_set_lead": ["weapons.use_lag_pips", null, true],
+  "v_weapon_pip_set_lag": ["weapons.use_lag_pips", null, false],
+  "v_weapon_pip_fade_toggle": ["weapons.use_fading_pips", null, false],
+  "v_weapon_pip_prec_line_toggle": ["weapons.precision_lines", null, false],
+  "v_weapon_pip_combination_type_set_combined_weapon_group":
+    ["weapons.use_single_pips", null, true],
+  "v_weapon_pip_combination_type_set_single":
+    ["weapons.use_single_pips", null, false]
+};
+function derivedBinding(btn) {
+  if (!btn) return null;
+  if (DERIVED_BINDINGS[btn.action]) return DERIVED_BINDINGS[btn.action];
+  if (btn.mockAction && DERIVED_BINDINGS[btn.mockAction]) {
+    return DERIVED_BINDINGS[btn.mockAction];
+  }
+  return null;
+}
 
 /* ================= profile matching (pure; tested) ================= */
 /* PROFILE_MATCH_BEGIN */
@@ -968,8 +1036,21 @@ var TRANSITION_STATES = { DEPLOYING: 1, RETRACTING: 1, COOLDOWN: 1, ALIGNING: 1 
 var OFF_STATES = { RETRACTED: 1, CLOSED: 1, UNLOCKED: 1, OFF: 1, IDLE: 1, UNSPECIFIED: 1 };
 function stateClassFor(btn, states) {
   var out = { cls: "", badge: null };
-  if (!btn || !btn.state || !states) return out;
-  var v = states[btn.state];
+  if (!btn || !states) return out;
+  /* Effective binding: the button's own saved binding wins; when it
+     has none, fall back to the render-time derivation by action id
+     (DERIVED_BINDINGS) so sections added straight into a live layout
+     still light up — without writing anything back to the layout. */
+  var stateKey = btn.state, stateValue = btn.stateValue,
+      invert = !!btn.invert;
+  if (!stateKey) {
+    var der = derivedBinding(btn);
+    if (!der) return out;
+    stateKey = der[0];
+    stateValue = der[1];
+    invert = !!der[2];
+  }
+  var v = states[stateKey];
   if (v === undefined || v === null) return out;
   if (typeof v === "number") { out.badge = v; return out; }
   var on, unavail = false;
@@ -980,13 +1061,13 @@ function stateClassFor(btn, states) {
     on = v;
   } else {                               // enum string
     if (TRANSITION_STATES[v]) { out.cls = "transition"; return out; }
-    if (btn.stateValue !== undefined && btn.stateValue !== null && btn.stateValue !== "") {
-      on = (v === btn.stateValue);
+    if (stateValue !== undefined && stateValue !== null && stateValue !== "") {
+      on = (v === stateValue);
     } else {
       on = !OFF_STATES[v];
     }
   }
-  if (btn.invert) on = !on;
+  if (invert) on = !on;
   if (unavail) { out.cls = "unavailable"; return out; }
   out.cls = on ? "on" : "off";
   return out;
@@ -1172,6 +1253,7 @@ function addButton(si, actionId) {
   if (hint) {
     btn.state = hint[0];
     if (hint[1]) btn.stateValue = hint[1];
+    if (hint[2]) btn.invert = true;
   }
   prof.sections[si].buttons.push(btn);
   saveLayout(true);
@@ -1525,20 +1607,25 @@ var lastFrameAt = 0;
 var MFD_VALUE_IDS = [
   "mfd-ship", "mfd-class", "mfd-mode", "mfd-fps", "mfd-ping",
   "mfd-speed", "mfd-gear", "mfd-vtol", "mfd-landed", "mfd-coupled",
-  "mfd-limiter", "mfd-qstate", "mfd-spooled", "mfd-spool", "mfd-calib",
-  "mfd-fuel", "mfd-shields", "mfd-crime", "mfd-decoy", "mfd-noise",
-  "mfd-lights", "mfd-doors", "mfd-doorlock"
+  "mfd-limiter", "mfd-boost", "mfd-boostout", "mfd-boostres",
+  "mfd-qstate", "mfd-spooled", "mfd-spool", "mfd-calib",
+  "mfd-fuel", "mfd-shields", "mfd-hull", "mfd-crime", "mfd-decoy",
+  "mfd-noise", "mfd-lights", "mfd-doors", "mfd-doorlock"
 ];
+/* [lamp element id, power bool key, annunciator key or null]. The
+   annunciator mapping is by system: engines report through THR,
+   sensors through RADR, both shield lamps through SHLD; life support
+   and the gravity generator have no annunciator in the schema. */
 var MFD_LAMPS = [
-  ["mfd-pw-powerplants", "vehicle.power.powerplants"],
-  ["mfd-pw-engines", "vehicle.power.engines"],
-  ["mfd-pw-weapons", "vehicle.power.weapons"],
-  ["mfd-pw-shieldgen", "vehicle.power.shield_generators"],
-  ["mfd-pw-coolers", "vehicle.power.coolers"],
-  ["mfd-pw-sensors", "vehicle.power.sensors"],
-  ["mfd-pw-lifesupport", "vehicle.power.life_support"],
-  ["mfd-pw-gravgen", "vehicle.power.gravity_generators"],
-  ["mfd-pw-emitters", "vehicle.power.shield_emitters"]
+  ["mfd-pw-powerplants", "vehicle.power.powerplants", "vehicle.annunciators.pwr"],
+  ["mfd-pw-engines", "vehicle.power.engines", "vehicle.annunciators.thr"],
+  ["mfd-pw-weapons", "vehicle.power.weapons", "vehicle.annunciators.wpn"],
+  ["mfd-pw-shieldgen", "vehicle.power.shield_generators", "vehicle.annunciators.shld"],
+  ["mfd-pw-coolers", "vehicle.power.coolers", "vehicle.annunciators.cool"],
+  ["mfd-pw-sensors", "vehicle.power.sensors", "vehicle.annunciators.radr"],
+  ["mfd-pw-lifesupport", "vehicle.power.life_support", null],
+  ["mfd-pw-gravgen", "vehicle.power.gravity_generators", null],
+  ["mfd-pw-emitters", "vehicle.power.shield_emitters", "vehicle.annunciators.shld"]
 ];
 function openMfd() {
   closeDrawer();
@@ -1589,6 +1676,8 @@ function mfdDash() {
     var el = document.getElementById(MFD_LAMPS[j][0]);
     if (el) el.className = "mfd-lamp";
   }
+  var facesEl = document.getElementById("mfd-faces");
+  if (facesEl) facesEl.innerHTML = "";
 }
 function renderMfd() {
   var conn = document.getElementById("mfd-conn");
@@ -1639,6 +1728,18 @@ function renderMfd() {
   else if (!lim.enabled) mfdVal("mfd-limiter", "N/A", "dim");
   else mfdVal("mfd-limiter", lim.active ? "ON" : "OFF",
               lim.active ? "good" : "");
+  var beng = s["vehicle.boost.engaged"];
+  var bcrit = s["vehicle.boost.critical"] === true;
+  if (beng === undefined || beng === null) mfdVal("mfd-boost", "&mdash;");
+  else if (bcrit) mfdVal("mfd-boost", "CRITICAL", "bad");
+  else mfdVal("mfd-boost", beng ? "ENGAGED" : "OFF", beng ? "good" : "dim");
+  var bout = s["vehicle.boost.output"];
+  mfdVal("mfd-boostout", (bout === undefined || bout === null)
+    ? "&mdash;" : Math.round(bout) + "%");
+  var bres = s["vehicle.boost.reserves"];
+  mfdVal("mfd-boostres", mfdPct(bres),
+    (bres === undefined || bres === null) ? ""
+      : (bcrit || bres < 0.2 ? "bad" : (bres < 0.4 ? "warn" : "")));
   /* QUANTUM */
   var qs = s["vehicle.quantum.state"];
   mfdVal("mfd-qstate", qs ? esc(qs) : "&mdash;",
@@ -1659,18 +1760,61 @@ function renderMfd() {
     ? "&mdash;" : sh + "%",
     (sh === undefined || sh === null) ? ""
       : (sh < 25 ? "bad" : (sh < 50 ? "warn" : "good")));
+  /* Per-face shield bars (states list, percent ints from the bridge).
+     Six faces get positional labels; any other count is Face 1..N. */
+  var facesEl = document.getElementById("mfd-faces");
+  var faces = s["vehicle.shields.faces"];
+  if (facesEl) {
+    if (!faces || typeof faces.length !== "number" || !faces.length) {
+      facesEl.innerHTML = "";
+    } else {
+      var labels6 = ["FWD", "AFT", "LEFT", "RIGHT", "TOP", "BTM"];
+      var fh = "";
+      for (var fi = 0; fi < faces.length; fi++) {
+        var fv = Math.max(0, Math.min(100, Math.round(faces[fi])));
+        var flab = faces.length === 6 ? labels6[fi]
+          : ("FACE " + (fi + 1));
+        var fcls = fv < 25 ? " bad" : (fv < 50 ? " warn" : "");
+        fh += '<div class="mfd-face"><span class="fl">' + flab +
+          '</span><span class="fv">' + fv + '%</span>' +
+          '<div class="track"><div class="fill' + fcls +
+          '" style="width:' + fv + '%"></div></div></div>';
+      }
+      facesEl.innerHTML = fh;
+    }
+  }
+  var hull = t.hull_pct;
+  mfdVal("mfd-hull", (hull === undefined || hull === null)
+    ? "&mdash;" : hull + "%",
+    (hull === undefined || hull === null) ? ""
+      : (hull < 25 ? "bad" : (hull < 50 ? "warn" : "good")));
   var crime = t.crimestat;
   mfdVal("mfd-crime", (crime === undefined || crime === null)
     ? "&mdash;" : String(crime), crime > 0 ? "bad" : "");
   mfdVal("mfd-decoy", mfdCount(s["weapons.countermeasures.decoy"]));
   mfdVal("mfd-noise", mfdCount(s["weapons.countermeasures.noise"]));
-  /* POWER lamps */
+  /* POWER lamps: the power bool is the base (green when on); a
+     mapped annunciator overrides the colour — MINOR amber, MAJOR
+     red, OFF dark even if the bool says on — so a warning shows
+     even on a system that is currently powered down. NOMINAL and
+     UNSPECIFIED leave the bool behaviour untouched. */
   for (var i = 0; i < MFD_LAMPS.length; i++) {
     var lamp = document.getElementById(MFD_LAMPS[i][0]);
-    if (lamp) {
-      lamp.className = "mfd-lamp" +
-        (s[MFD_LAMPS[i][1]] === true ? " on" : "");
+    if (!lamp) continue;
+    var ann = MFD_LAMPS[i][2] ? s[MFD_LAMPS[i][2]] : null;
+    var lampCls = "mfd-lamp";
+    if (ann === "MAJOR_ON" || ann === "MAJOR_FLASHING") {
+      lampCls += " major";
+      if (ann === "MAJOR_FLASHING") lampCls += " flash";
+    } else if (ann === "MINOR_ON" || ann === "MINOR_FLASHING") {
+      lampCls += " minor";
+      if (ann === "MINOR_FLASHING") lampCls += " flash";
+    } else if (ann === "OFF") {
+      /* dark regardless of the power bool */
+    } else if (s[MFD_LAMPS[i][1]] === true) {
+      lampCls += " on";
     }
+    lamp.className = lampCls;
   }
   /* SHIP SYSTEMS */
   var li = s["vehicle.lights_enabled"];
