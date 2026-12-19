@@ -219,6 +219,7 @@
   <span class="dot" id="connDot"></span><span id="barShip">&mdash;</span><span id="barProfile"></span><span id="barStats"></span>
   <span class="bar-btn" id="drawerBtn" title="Settings">&#9881;</span>
   <span class="bar-btn" id="editBtn" title="Edit layout">&#9998;</span>
+  <span class="bar-btn" id="fsBtn" title="Toggle full screen">&#9974;</span>
 </div>
 
 <div id="editbar">
@@ -1275,6 +1276,44 @@ function clearPassphrase() {
 document.getElementById("cfg-btn").onclick = toggleConnect;
 document.getElementById("cfg-save").onclick = saveSettings;
 document.getElementById("cfg-clear").onclick = clearPassphrase;
+
+/* ================= fullscreen toggle =================
+   Standard API with webkit prefixes for iPad Safari. If neither
+   variant exists (e.g. iPhone Safari), the button hides itself
+   rather than sitting there dead. State follows the change events
+   too, so Esc-exits highlight correctly. */
+var fsBtn = document.getElementById("fsBtn");
+function fsElement() {
+  return document.fullscreenElement ||
+    document.webkitFullscreenElement || null;
+}
+function fsAvailable() {
+  var el = document.documentElement;
+  return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen));
+}
+function updateFsBtn() {
+  fsBtn.className = "bar-btn" + (fsElement() ? " active" : "");
+}
+if (!fsAvailable()) {
+  fsBtn.style.display = "none";
+} else {
+  fsBtn.onclick = function () {
+    try {
+      if (fsElement()) {
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        var el = document.documentElement;
+        if (el.requestFullscreen) el.requestFullscreen();
+        else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+      }
+    } catch (e) {}
+    updateFsBtn();
+  };
+  document.addEventListener("fullscreenchange", updateFsBtn);
+  document.addEventListener("webkitfullscreenchange", updateFsBtn);
+  updateFsBtn();
+}
 
 /* ================= telemetry stream (SSE) ================= */
 function startStream() {
