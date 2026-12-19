@@ -229,13 +229,13 @@ class MockState:
         so stateful tiles are testable without the game."""
         with self.lock:
             s = self.states
-            if action_id in ("flight.gear", "v_gear"):
+            if action_id in ("flight.gear", "v_toggle_landing_system"):
                 self._deploy("vehicle.flight.gear",
                              s.get("vehicle.flight.gear")
                              in ("RETRACTED", "RETRACTING"))
                 if s.get("vehicle.flight.gear") in ("DEPLOYING", "DEPLOYED"):
                     s["vehicle.flight.landed"] = False
-            elif action_id in ("flight.vtol", "v_vtol"):
+            elif action_id in ("flight.vtol", "v_vtol_toggle"):
                 self._deploy("vehicle.flight.vtol",
                              s.get("vehicle.flight.vtol")
                              in ("RETRACTED", "RETRACTING"))
@@ -245,40 +245,52 @@ class MockState:
                 s["vehicle.lights_enabled"] = True
             elif action_id == "v_lights_off":
                 s["vehicle.lights_enabled"] = False
-            elif action_id in ("sys.power", "v_power_all"):
+            elif action_id in ("sys.power", "v_power_toggle"):
                 s["vehicle.power.powerplants"] = \
                     not s["vehicle.power.powerplants"]
-            elif action_id in ("sys.engines", "v_power_engines"):
+            elif action_id in ("sys.engines", "v_power_toggle_thrusters"):
                 s["vehicle.power.engines"] = not s["vehicle.power.engines"]
-            elif action_id in ("sys.weapons", "v_power_weapons"):
+            elif action_id in ("sys.weapons", "v_power_toggle_weapons"):
                 s["vehicle.power.weapons"] = not s["vehicle.power.weapons"]
-            elif action_id in ("sys.shields", "v_power_shields"):
+            elif action_id in ("sys.shields", "v_power_toggle_shields"):
                 s["vehicle.power.shield_generators"] = \
                     not s["vehicle.power.shield_generators"]
-            elif action_id in ("flight.scm", "v_master_mode_scm"):
+            elif action_id in ("flight.scm", "v_master_mode_set_scm"):
                 s["vehicle.master_mode"] = "SCM"
-            elif action_id in ("flight.nav", "v_master_mode_nav"):
+            elif action_id in ("flight.nav", "v_master_mode_set_nav"):
                 s["vehicle.master_mode"] = "NAVIGATION"
-            elif action_id == "v_master_mode_stealth":
-                s["vehicle.master_mode"] = "STEALTH"
-            elif action_id in ("flight.decouple", "v_decoupled"):
+            elif action_id == "v_master_mode_cycle":
+                s["vehicle.master_mode"] = (
+                    "NAVIGATION" if s["vehicle.master_mode"] == "SCM"
+                    else "SCM")
+            elif action_id in ("flight.decouple",
+                               "v_ifcs_vector_decoupling_toggle"):
                 self._toggle_avail("vehicle.ifcs.coupled")
-            elif action_id in ("flight.speedlimiter", "v_speed_limiter"):
+            elif action_id in ("flight.speedlimiter",
+                               "v_ifcs_speed_limiter_toggle"):
                 self._toggle_avail("vehicle.ifcs.speed_limiter")
             elif action_id in ("flight.boost", "v_boost"):
                 s["vehicle.boost.engaged"] = True
                 self._transitions["vehicle.boost.engaged"] = [False, 4]
-            elif action_id in ("door.all", "v_doors"):
+            elif action_id == "v_open_all_doors":
+                s["vehicle.doors.open"] = "OPENED"
+            elif action_id == "v_close_all_doors":
+                s["vehicle.doors.open"] = "CLOSED"
+            elif action_id in ("door.all", "v_toggle_all_doors"):
                 s["vehicle.doors.open"] = (
                     "CLOSED" if s["vehicle.doors.open"] == "OPENED"
                     else "OPENED")
-            elif action_id in ("door.lock", "v_doors_lock"):
+            elif action_id == "v_lock_all_doors":
+                s["vehicle.doors.lock"] = "LOCKED"
+            elif action_id == "v_unlock_all_doors":
+                s["vehicle.doors.lock"] = "UNLOCKED"
+            elif action_id in ("door.lock",):
                 s["vehicle.doors.lock"] = (
                     "UNLOCKED" if s["vehicle.doors.lock"] == "LOCKED"
                     else "LOCKED")
-            elif action_id in ("door.ramp", "v_ramp",
-                               "door.bay", "v_cargo_doors",
-                               "door.elevator", "v_cargo_elevator"):
+            elif action_id in ("door.ramp",
+                               "door.bay",
+                               "door.elevator"):
                 s["vehicle.doors.open"] = (
                     "CLOSED" if s["vehicle.doors.open"] == "OPENED"
                     else "OPENED")
@@ -450,13 +462,14 @@ SETTINGS = ConnectionSettings()
 # in LAYOUT_FILE, edited as a whole from the panel via GET/POST
 # /api/layout. See docs/panel-layout-strategy.md for the model.
 #
-# Starter profiles cover Kevin's whole hangar. Button "action" ids are
-# the live game's action names as best known (v_* convention, plus the
-# confirmed lights_controller ids v_lights / v_lights_on / v_lights_off);
-# any id the current game doesn't expose degrades gracefully — skipped
-# in Use mode, shown as "missing" in Edit mode, where it can be rebound
-# from the real action list. "mockAction" is the mock-mode alias so the
-# same profiles work against the bridge's mock action list.
+# Starter profiles cover Kevin's whole hangar. Button "action" ids were
+# verified 2026-12-19 against the live game's ListTriggerableActions
+# capture (191 actions; see live-fix/mapping-notes.md) — earlier guessed
+# v_* ids were remapped or dropped to match. Any id a future patch stops
+# exposing degrades gracefully — skipped in Use mode, shown as "missing"
+# in Edit mode, where it can be rebound from the real action list.
+# "mockAction" is the mock-mode alias so the same profiles work against
+# the bridge's mock action list.
 # "matchClassNames" are plausible exact class_names (unverified — the
 # stream's real strings vary by patch); "matchKeys" do the real work:
 # normalised substrings of class_name (e.g. "galaxy", "mole").
@@ -481,110 +494,97 @@ def _sec(sid, title, buttons, columns=3):
 
 def _flight_sec():
     return _sec("sec-flight", "Flight", [
-        _btn("v_gear", "Landing Gear", "flight.gear",
+        _btn("v_toggle_landing_system", "Landing Gear", "flight.gear",
              "vehicle.flight.gear", "DEPLOYED"),
-        _btn("v_vtol", "VTOL", "flight.vtol",
+        _btn("v_vtol_toggle", "VTOL", "flight.vtol",
              "vehicle.flight.vtol", "DEPLOYED"),
         _btn("v_lights", "Lights", "sys.lights",
              "vehicle.lights_enabled"),
-        _btn("v_quantum_spool", "Spool Quantum", "flight.spool",
-             "vehicle.master_mode.spooled"),
-        _btn("v_boost", "Boost", "flight.boost",
-             "vehicle.boost.engaged"),
-        _btn("v_decoupled", "Decoupled", "flight.decouple",
-             "vehicle.ifcs.coupled", None, True),
-        _btn("v_speed_limiter", "Speed Limiter", "flight.speedlimiter",
-             "vehicle.ifcs.speed_limiter"),
-        _btn("v_self_status", "Self Status", "sys.selfstatus"),
+        _btn("v_toggle_qdrive_engagement", "Spool Quantum",
+             "flight.spool", "vehicle.master_mode.spooled"),
+        _btn("v_ifcs_vector_decoupling_toggle", "Decoupled",
+             "flight.decouple", "vehicle.ifcs.coupled", None, True),
+        _btn("v_ifcs_speed_limiter_toggle", "Speed Limiter",
+             "flight.speedlimiter", "vehicle.ifcs.speed_limiter"),
     ])
 
 
 def _master_sec():
     return _sec("sec-master", "Master Modes", [
-        _btn("v_master_mode_scm", "SCM", "flight.scm",
+        _btn("v_master_mode_set_scm", "SCM", "flight.scm",
              "vehicle.master_mode", "SCM"),
-        _btn("v_master_mode_nav", "NAV", "flight.nav",
+        _btn("v_master_mode_set_nav", "NAV", "flight.nav",
              "vehicle.master_mode", "NAVIGATION"),
-        _btn("v_master_mode_stealth", "Stealth", None,
-             "vehicle.master_mode", "STEALTH"),
+        _btn("v_master_mode_cycle", "Cycle Mode"),
     ])
 
 
 def _power_sec():
     return _sec("sec-power", "Power", [
-        _btn("v_power_all", "Power", "sys.power",
+        _btn("v_power_toggle", "Power", "sys.power",
              "vehicle.power.powerplants"),
-        _btn("v_power_engines", "Engines", "sys.engines",
+        _btn("v_power_toggle_thrusters", "Engines", "sys.engines",
              "vehicle.power.engines"),
-        _btn("v_power_weapons", "Weapons", "sys.weapons",
+        _btn("v_power_toggle_weapons", "Weapons", "sys.weapons",
              "vehicle.power.weapons"),
-        _btn("v_power_shields", "Shields", "sys.shields",
+        _btn("v_power_toggle_shields", "Shields", "sys.shields",
              "vehicle.power.shield_generators"),
-        _btn("v_power_coolers", "Coolers", None,
-             "vehicle.power.coolers"),
-        _btn("v_power_sensors", "Sensors", None,
-             "vehicle.power.sensors"),
     ])
 
 
 def _systems_sec():
     return _sec("sec-systems", "Systems", [
-        _btn("v_doors", "Doors Open", "door.all",
+        _btn("v_open_all_doors", "Doors Open", "door.all",
              "vehicle.doors.open", "OPENED"),
-        _btn("v_doors_lock", "Doors Lock", "door.lock",
+        _btn("v_lock_all_doors", "Doors Lock", "door.lock",
              "vehicle.doors.lock", "LOCKED"),
-        _btn("v_countermeasures_decoy", "Decoy", None,
-             "weapons.countermeasures.decoy"),
-        _btn("v_countermeasures_noise", "Noise", None,
-             "weapons.countermeasures.noise"),
-        _btn("v_self_status", "Self Status", "sys.selfstatus"),
     ])
 
 
 def _cargo_sec():
     return _sec("sec-cargo", "Cargo & Doors", [
-        _btn("v_ramp", "Rear Ramp", "door.ramp",
+        _btn("v_open_all_doors", "Open All Doors", "door.all",
              "vehicle.doors.open", "OPENED"),
-        _btn("v_cargo_doors", "Cargo Bay Doors", "door.bay",
+        _btn("v_close_all_doors", "Close All Doors"),
+        _btn("v_toggle_all_doors", "Toggle Doors", "door.all",
              "vehicle.doors.open", "OPENED"),
-        _btn("v_cargo_elevator", "Cargo Elevator", "door.elevator"),
-        _btn("v_doors", "Open All Doors", "door.all",
-             "vehicle.doors.open", "OPENED"),
-        _btn("v_doors_lock", "Lock All Doors", "door.lock",
+        _btn("v_lock_all_doors", "Lock All Doors", "door.lock",
              "vehicle.doors.lock", "LOCKED"),
+        _btn("v_unlock_all_doors", "Unlock All Doors"),
     ])
 
 
 def _mining_sec():
     return _sec("sec-mining", "Mining", [
-        _btn("v_mining_laser", "Mining Laser", "mine.laser"),
-        _btn("v_mining_fracture", "Fracture Mode", "mine.fracture"),
-        _btn("v_mining_extract", "Extraction Mode", "mine.extract"),
-        _btn("v_mining_jettison", "Jettison Cargo", "mine.jettison"),
-        _btn("v_mining_eject_saddlebags", "Eject Saddle Bags",
-             "mine.saddlebags"),
+        _btn("v_set_mining_mode", "Mining Mode"),
+        _btn("v_toggle_mining_laser_type", "Laser Type"),
+        _btn("v_mining_use_consumable1", "Consumable 1"),
+        _btn("v_mining_use_consumable2", "Consumable 2"),
+        _btn("v_mining_use_consumable3", "Consumable 3"),
+        _btn("v_jettison_volatile_cargo", "Jettison Volatile Cargo",
+             "mine.jettison"),
     ])
 
 
 def _combat_sec():
     return _sec("sec-combat", "Combat", [
-        _btn("v_staggered_fire", "Staggered Fire", None,
+        _btn("v_weapon_staggered_fire_toggle", "Staggered Fire", None,
              "weapons.staggered_fire"),
-        _btn("v_gimbals_lock", "Gimbals Lock", None,
+        _btn("v_weapon_gimbals_state_toggle", "Gimbals Lock", None,
              "weapons.gimbals_locked"),
-        _btn("v_countermeasures_decoy", "Decoy", None,
-             "weapons.countermeasures.decoy"),
-        _btn("v_countermeasures_noise", "Noise", None,
-             "weapons.countermeasures.noise"),
-        _btn("v_launch_missile", "Launch Missile", None),
     ])
 
 
 def _salvage_sec():
     return _sec("sec-salvage", "Salvage", [
-        _btn("v_salvage_fracture", "Fracture", "mine.fracture"),
-        _btn("v_salvage_extract", "Extraction", "mine.extract"),
-        _btn("v_tractor_beam", "Tractor Beam", None),
+        _btn("v_set_salvage_mode", "Salvage Mode"),
+        _btn("v_salvage_focus_fracture", "Fracture Focus"),
+        _btn("v_salvage_focus_disintegrate", "Disintegrate Focus"),
+        _btn("v_salvage_toggle_gimbal_mode", "Gimbal Mode"),
+        _btn("tractor_beam_vehicle_increase_distance",
+             "Tractor Beam +"),
+        _btn("tractor_beam_vehicle_decrease_distance",
+             "Tractor Beam -"),
     ])
 
 
@@ -620,12 +620,10 @@ def default_layout():
                      _sec("sec-vehicle", "Vehicle", [
                          _btn("v_lights", "Lights", "sys.lights",
                               "vehicle.lights_enabled"),
-                         _btn("v_power_all", "Power", "sys.power",
+                         _btn("v_power_toggle", "Power", "sys.power",
                               "vehicle.power.powerplants"),
-                         _btn("v_power_engines", "Engines", "sys.engines",
-                              "vehicle.power.engines"),
-                         _btn("v_self_status", "Self Status",
-                              "sys.selfstatus"),
+                         _btn("v_power_toggle_thrusters", "Engines",
+                              "sys.engines", "vehicle.power.engines"),
                      ]),
                      _cargo_sec(), _systems_sec()]),
         _profile("salvation", "RSI Salvation", ["RSI_Salvation"],
