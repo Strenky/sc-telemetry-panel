@@ -185,6 +185,15 @@
   #mfd-conn.mock { color: #ffd76a; }
   #mfd-conn.stale { color: #ff6a6a; }
   .mfd-grid { overflow: hidden; margin-right: -8px; }
+  #mfd-noship {
+    display: none; border: 1px solid #2b3f4d; background: #0a141b;
+    color: #ffd76a; text-align: center; letter-spacing: 2px; font-size: 14px;
+    padding: 26px 14px 20px 14px; margin-top: 4px;
+  }
+  #mfd-noship .sub {
+    color: #5f7c8c; letter-spacing: 0; font-size: 11px; margin-top: 10px;
+    line-height: 1.5;
+  }
   .mfd-block {
     float: left; width: 48.5%; margin: 0 8px 8px 0; padding: 8px 10px 10px 10px;
     background: #02070b; border: 1px solid #1d3547; border-radius: 4px;
@@ -359,7 +368,8 @@
 <div id="mfd">
   <div class="drawer-head">MFD &mdash; SHIP DISPLAYS<span class="bar-btn" id="mfdClose">&#10005;</span></div>
   <div id="mfd-conn">NO DATA</div>
-  <div class="mfd-grid">
+  <div id="mfd-noship">NO SHIP ACTIVE<div class="sub">The game is connected but is not sending a ship right now. The displays come back when you are in one.</div></div>
+  <div class="mfd-grid" id="mfd-grid">
     <div class="mfd-block">
       <div class="mfd-head">SHIP</div>
       <div class="mfd-row"><span class="mfd-k">SHIP</span><span class="mfd-v sm" id="mfd-ship">&mdash;</span></div>
@@ -1688,6 +1698,10 @@ function renderMfd() {
       conn.innerHTML = "&#9679; NO DATA &mdash; STREAM STALE";
       conn.className = "stale";
     }
+    var g0 = document.getElementById("mfd-grid");
+    var n0 = document.getElementById("mfd-noship");
+    if (g0) g0.style.display = "";
+    if (n0) n0.style.display = "none";
     mfdDash();
     return;
   }
@@ -1701,6 +1715,18 @@ function renderMfd() {
       conn.className = "mock";
     }
   }
+  /* No-ship state: the game is connected and streaming, but no vehicle is
+     being sent (on foot, in a hangar, in menus). Show one plain message
+     instead of a wall of dashes and alarming red 0% readouts. Mock frames
+     always carry a ship, so this only triggers on live data. */
+  var grid = document.getElementById("mfd-grid");
+  var noship = document.getElementById("mfd-noship");
+  var hasStates = false;
+  for (var k in s) { if (s.hasOwnProperty(k)) { hasStates = true; break; } }
+  var noShip = !!t.live && !t.class_name && !hasStates;
+  if (grid) grid.style.display = noShip ? "none" : "";
+  if (noship) noship.style.display = noShip ? "block" : "none";
+  if (noShip) return;
   /* SHIP */
   mfdVal("mfd-ship", esc(t.ship || "—"), "", "mfd-v sm");
   mfdVal("mfd-class", esc(t.class_name || "—"), "", "mfd-v sm");
