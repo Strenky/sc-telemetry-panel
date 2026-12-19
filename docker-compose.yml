@@ -6,10 +6,13 @@
 #
 # The bridge can run on ANY machine with Docker — the gaming PC, a Mac mini,
 # an Omarchy/Linux laptop. In mock mode it makes no difference at all.
-# For live mode (future), copy .env.example to .env and set TELEMETRY_HOST:
+# For live mode, copy .env.example to .env and set TELEMETRY_HOST:
 #   - bridge on the gaming PC itself:  host.docker.internal  (default)
-#   - bridge on another machine:       the gaming PC's LAN IP, e.g. 192.168.1.50
+#   - bridge on another machine:       the gaming PC's LAN IP, e.g. 192.168.1.82
 # .env is gitignored, so the telemetry passphrase never gets committed.
+# The panel page also has a settings area (host/port + Connect) for when
+# the gaming PC's IP changes; those choices persist in the bridge-data
+# volume (connection.json), not in .env.
 
 services:
   bridge:
@@ -18,11 +21,16 @@ services:
     ports:
       - "8420:8420"
     environment:
-      # Mock mode: the bridge fakes the telemetry stream and action list.
-      # No connection to the game is made while this is "true".
+      # Mock mode: the bridge fakes the telemetry stream and action list
+      # and does not auto-connect. Set "false" (in .env) to have the
+      # bridge connect to the game on boot; the panel's Connect button
+      # can also start/stop the connection at any time. Mock data is
+      # served whenever no live stream is flowing, whatever this says.
       MOCK_MODE: "${MOCK_MODE:-true}"
       BRIDGE_PORT: "8420"
-      # --- Live mode (FUTURE, config only for now) -------------------------
+      # Persisted panel connection settings (host/port/connect intent).
+      BRIDGE_STATE_FILE: "/data/connection.json"
+      # --- Live mode -------------------------------------------------------
       # The game's telemetry service is a gRPC server on the GAMING PC,
       # port 2942. Where the bridge dials depends on where it runs:
       #   same PC:      host.docker.internal (a container cannot see the
@@ -39,4 +47,9 @@ services:
       TELEMETRY_PASSPHRASE: "${TELEMETRY_PASSPHRASE:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - bridge-data:/data
     restart: unless-stopped
+
+volumes:
+  bridge-data:

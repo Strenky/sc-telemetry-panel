@@ -1,0 +1,4 @@
+# Live-mode gRPC client for the game's telemetry service.
+# Versions match the toolchain that generated bridge/gen stubs.
+grpcio==1.86.1
+protobuf==7.37.1

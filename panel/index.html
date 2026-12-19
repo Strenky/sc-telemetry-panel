@@ -18,6 +18,23 @@
     font-size: 10px; padding: 2px 7px; border-radius: 3px; margin-left: 8px;
     vertical-align: middle; letter-spacing: 1px;
   }
+  .mock-badge.live { background: #14532d; color: #4ade80; }
+
+  /* connection settings */
+  .settings {
+    margin: 10px 0; padding: 10px;
+    background: #0a141d; border: 1px solid #1d3547; border-radius: 6px;
+  }
+  .settings label { font-size: 11px; color: #5f7c8c; letter-spacing: 1px; margin-right: 6px; }
+  .settings input {
+    background: #05080c; color: #eaf7ff; border: 1px solid #23465c;
+    border-radius: 4px; padding: 9px 8px; font-size: 15px; margin-right: 10px;
+  }
+  #cfg-host { width: 150px; }
+  #cfg-port { width: 76px; }
+  #cfg-status { font-size: 12px; margin-top: 8px; color: #9fb9c9; }
+  #cfg-status.err { color: #ff9d6a; }
+  #cfg-status.live { color: #4ade80; }
 
   /* ship switcher */
   .ships { margin: 12px 0 4px 0; }
@@ -73,6 +90,13 @@
 <div class="ships">
   <span class="ship-btn" id="ship-galaxy" onclick="setShip('galaxy')">RSI Galaxy</span>
   <span class="ship-btn" id="ship-mole" onclick="setShip('mole')">Argo MOLE</span>
+</div>
+
+<div class="settings">
+  <label>GAME PC</label><input id="cfg-host" type="text" autocomplete="off">
+  <label>PORT</label><input id="cfg-port" type="number" autocomplete="off">
+  <span class="ship-btn" id="cfg-btn" onclick="toggleConnect()">Connect</span>
+  <div id="cfg-status">Connection: &hellip;</div>
 </div>
 
 <div class="status">
@@ -148,9 +172,13 @@ function setShip(key) {
 function trigger(id, label, btn) {
   post("/api/trigger", { id: id }, function (status, data) {
     if (status === 200 && data && data.ok) {
-      logLine("&#10003; " + data.message + " (mock ack)");
+      logLine("&#10003; " + data.message + (data.mock ? " (mock ack)" : ""));
       btn.className = "btn fired";
       setTimeout(function () { btn.className = "btn"; }, 900);
+    } else if (data && data.message) {
+      logLine("&#10007; " + label + ": " + data.message);
+    } else if (data && data.error) {
+      logLine("&#10007; " + label + ": " + data.error);
     } else {
       logLine("&#10007; Trigger failed for " + label);
     }
@@ -180,11 +208,83 @@ function buildButtons(groups) {
   }
 }
 
+/* ---- connection settings ---- */
+var connDesired = false;
+var connWasLive = false;
+var connInputsLoaded = false;
+
+function setBadge(live) {
+  var b = document.getElementById("mockBadge");
+  if (live) { b.innerHTML = "LIVE"; b.className = "mock-badge live"; }
+  else { b.innerHTML = "MOCK DATA"; b.className = "mock-badge"; }
+}
+
+function renderConnection(c) {
+  if (!c) return;
+  connDesired = !!c.desired;
+  if (!connInputsLoaded) {
+    document.getElementById("cfg-host").value = c.host;
+    document.getElementById("cfg-port").value = c.port;
+    connInputsLoaded = true;
+  }
+  document.getElementById("cfg-btn").innerHTML = connDesired ? "Disconnect" : "Connect";
+  var st = document.getElementById("cfg-status");
+  var target = c.host + ":" + c.port;
+  if (c.state === "live") {
+    st.innerHTML = "LIVE — connected to the game at " + target;
+    st.className = "live";
+  } else if (c.state === "connecting") {
+    st.innerHTML = "CONNECTING to " + target + "&hellip;";
+    st.className = "";
+  } else if (c.state === "error") {
+    st.innerHTML = "ERROR — " + (c.error || "connection failed");
+    st.className = "err";
+  } else {
+    st.innerHTML = "MOCK — not connected to the game. Mock data is shown.";
+    st.className = "";
+  }
+  setBadge(c.state === "live");
+  if (c.state === "live" && !connWasLive) {
+    connWasLive = true;
+    loadActions();
+  }
+  if (c.state !== "live") connWasLive = false;
+}
+
+function pollConnection() {
+  getJSON("/api/connection", function (status, data) {
+    if (status === 200) renderConnection(data);
+  });
+}
+
+function toggleConnect() {
+  if (connDesired) {
+    post("/api/connection", { connect: false }, function (status, data) {
+      renderConnection(data);
+      loadActions();
+    });
+  } else {
+    var host = document.getElementById("cfg-host").value;
+    var port = parseInt(document.getElementById("cfg-port").value, 10);
+    post("/api/connection", { host: host, port: port, connect: true }, function (status, data) {
+      if (status === 200) renderConnection(data);
+      else logLine("&#10007; Could not save connection settings.");
+    });
+  }
+}
+
+function loadActions() {
+  getJSON("/api/actions", function (status, data) {
+    if (status === 200 && data && data.groups) buildButtons(data.groups);
+    else logLine("Could not load action list from bridge.");
+  });
+}
+
 /* ---- telemetry stream (SSE) ---- */
 function startStream() {
   var conn = document.getElementById("conn");
   var source = new EventSource("/api/telemetry");
-  source.onopen = function () { conn.innerHTML = "Telemetry: live (mock stream)"; };
+  source.onopen = function () { conn.innerHTML = "Telemetry: stream connected to bridge"; };
   source.onerror = function () { conn.innerHTML = "Telemetry: reconnecting&hellip;"; };
   source.onmessage = function (ev) {
     var t;
@@ -201,16 +301,16 @@ function startStream() {
     document.getElementById("s-fps").innerHTML = t.fps;
     document.getElementById("s-ping").innerHTML = t.ping_ms;
     if (t.ship_key && t.ship_key !== currentShip) markShip(t.ship_key);
-    if (!t.mock) document.getElementById("mockBadge").style.display = "none";
+    setBadge(!!t.live);
+    conn.innerHTML = t.live ? "Telemetry: LIVE from game" : "Telemetry: mock stream (bridge)";
   };
 }
 
 /* ---- boot ---- */
 markShip("galaxy");
-getJSON("/api/actions", function (status, data) {
-  if (status === 200 && data && data.groups) buildButtons(data.groups);
-  else logLine("Could not load action list from bridge.");
-});
+loadActions();
+pollConnection();
+setInterval(pollConnection, 3000);
 startStream();
 </script>
 </body>

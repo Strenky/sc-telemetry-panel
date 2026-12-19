@@ -1,36 +1,70 @@
 #!/usr/bin/env python3
 """
-Star Citizen Telemetry Panel — bridge server (scaffold).
+Star Citizen Telemetry Panel — bridge server.
 
-Stdlib only. Serves the panel page, streams MOCK telemetry over SSE,
-and accepts mock action triggers. No real game connection yet:
+Serves the panel page, streams telemetry over SSE, and accepts action
+triggers. Two data sources:
 
-  Live mode (future): replace MockState/actions with a gRPC client to
-  the game's telemetry service at TELEMETRY_HOST:TELEMETRY_PORT
-  (host.docker.internal:2942 — the game listens on the host's localhost),
-  presenting TELEMETRY_PASSPHRASE from the game's FOIP/telemetry settings.
+  MOCK  — a built-in fake ship state, used whenever no live game
+          connection is established (and always available as fallback).
+  LIVE  — a gRPC client to the game's telemetry service
+          (sc.game.telemetry.v1.GameTelemetryService, port 2942),
+          using the proto vendored under bridge/proto (extracted from
+          the game client by Sokren's sc-telemetry-deck project).
+          The passphrase from the game's FOIP/Game Telemetry settings
+          is sent as gRPC metadata `authorization: Bearer <passphrase>`
+          on every call; it comes from the TELEMETRY_PASSPHRASE env
+          var (the mini's .env) and is never served to the page.
+
+The panel page has a settings area (host/port + Connect/Disconnect)
+because the gaming PC has a dynamic IP. The chosen host/port and the
+connect intent are persisted server-side in BRIDGE_STATE_FILE so they
+survive page reloads and container restarts without editing .env.
 
 Endpoints:
-  GET  /                panel page
-  GET  /api/actions     mock triggerable-action list (grouped)
-  GET  /api/telemetry   SSE stream of mock telemetry (~5 updates/sec)
-  POST /api/ship        {"ship": "galaxy"|"mole"}  switch mock ship
-  POST /api/trigger     {"id": "flight.gear"}      trigger mock action -> ack
+  GET  /                 panel page
+  GET  /api/actions      triggerable actions (live list when connected,
+                         otherwise the mock 24)
+  GET  /api/telemetry    SSE stream (~5 updates/sec), mock or live data
+  GET  /api/connection   connection settings + status
+  POST /api/connection   {"host","port","connect":true|false}
+  POST /api/ship         {"ship": "galaxy"|"mole"}  switch mock ship
+  POST /api/trigger      {"id": "<action>"}         trigger action -> ack
 """
 
 import json
 import os
 import random
+import socket
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(os.environ.get("BRIDGE_PORT", "8420"))
+# MOCK_MODE=false means "try to be live": the bridge auto-connects on
+# boot to the saved/env host. The panel still shows mock data until a
+# live stream is actually flowing.
 MOCK_MODE = os.environ.get("MOCK_MODE", "true").lower() == "true"
+ENV_HOST = os.environ.get("TELEMETRY_HOST", "host.docker.internal")
+ENV_TPORT = int(os.environ.get("TELEMETRY_PORT", "2942"))
+PASSPHRASE = os.environ.get("TELEMETRY_PASSPHRASE", "")
 HERE = os.path.dirname(os.path.abspath(__file__))
+STATE_FILE = os.environ.get(
+    "BRIDGE_STATE_FILE", os.path.join(HERE, "connection.json"))
 # In Docker the page is copied next to the server; locally it lives in ../panel
 PAGE_CANDIDATES = [os.path.join(HERE, "index.html"),
                    os.path.join(HERE, "..", "panel", "index.html")]
+
+sys.path.insert(0, os.path.join(HERE, "gen"))
+try:
+    import grpc
+    from sc.game.telemetry.v1 import api_pb2, api_pb2_grpc, types_pb2
+    GRPC_AVAILABLE = True
+    GRPC_IMPORT_ERROR = ""
+except Exception as exc:  # pragma: no cover - depends on environment
+    GRPC_AVAILABLE = False
+    GRPC_IMPORT_ERROR = str(exc)
 
 # ---------------------------------------------------------------- mock data
 
@@ -40,7 +74,7 @@ SHIPS = {
 }
 
 # Representative subset of plausible triggerable actions, grouped.
-# Live mode will build this list from the game's ListTriggerableActions call.
+# Live mode replaces this with the game's own ListTriggerableActions list.
 ACTIONS = [
     {"group": "Flight", "id": "flight.gear",        "label": "Landing Gear"},
     {"group": "Flight", "id": "flight.vtol",        "label": "VTOL Mode"},
@@ -120,7 +154,8 @@ class MockState:
             self.fps = max(24, min(90, self.fps + random.randint(-3, 3)))
             self.ping = max(18, min(90, self.ping + random.randint(-2, 2)))
             return {
-                "mock": MOCK_MODE,
+                "mock": True,
+                "live": False,
                 "ship": ship["name"],
                 "ship_key": self.ship,
                 "role": ship["role"],
@@ -137,6 +172,313 @@ class MockState:
 
 STATE = MockState()
 
+# ------------------------------------------------------- connection settings
+
+class ConnectionSettings:
+    """Persisted host/port + connect intent (survives restarts)."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.host = ENV_HOST
+        self.port = ENV_TPORT
+        self.desired = not MOCK_MODE
+        try:
+            with open(STATE_FILE) as fh:
+                saved = json.load(fh)
+            self.host = str(saved.get("host") or self.host)
+            self.port = int(saved.get("port") or self.port)
+            self.desired = bool(saved.get("desired", self.desired))
+        except Exception:
+            pass  # no state file yet: env defaults apply
+
+    def snapshot(self):
+        with self.lock:
+            return {"host": self.host, "port": self.port,
+                    "desired": self.desired}
+
+    def update(self, host=None, port=None, desired=None):
+        with self.lock:
+            if host:
+                self.host = host
+            if port:
+                self.port = port
+            if desired is not None:
+                self.desired = desired
+            snap = {"host": self.host, "port": self.port,
+                    "desired": self.desired}
+        tmp = STATE_FILE + ".tmp"
+        try:
+            parent = os.path.dirname(STATE_FILE)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent)
+            with open(tmp, "w") as fh:
+                json.dump(snap, fh)
+            os.replace(tmp, STATE_FILE)
+        except Exception as exc:
+            print("[bridge] could not persist connection settings: %s" % exc)
+        return snap
+
+
+SETTINGS = ConnectionSettings()
+
+# ------------------------------------------------------------- live gRPC client
+
+def _pct(value):
+    """Game gauges arrive as fractions (0..1) or percents; normalize to %."""
+    value = float(value or 0.0)
+    return round(value * 100, 1) if value <= 1.5 else round(value, 1)
+
+
+def _classify_rpc_error(err):
+    """Turn a grpc.RpcError into a precise, layer-specific reason."""
+    code = err.code()
+    details = (err.details() or "").strip()
+    if code == grpc.StatusCode.UNAUTHENTICATED:
+        return ("gRPC auth failed: the game rejected the passphrase "
+                "(UNAUTHENTICATED). Set TELEMETRY_PASSPHRASE in the .env "
+                "next to docker-compose.yml and recreate the container.")
+    if code == grpc.StatusCode.UNAVAILABLE:
+        return ("gRPC service unavailable at target (UNAVAILABLE): %s. "
+                "TCP answered but the telemetry service did not — the game "
+                "may still be loading, or telemetry is not enabled."
+                % (details or "no detail"))
+    return "gRPC error %s: %s" % (code.name, details or "no detail")
+
+
+class LiveClient:
+    """Background thread owning the gRPC connection to the game."""
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.lock = threading.Lock()
+        self.state = "mock"       # mock | connecting | live | error
+        self.error = ""
+        self.actions = []         # live action dicts from the game
+        self.latest = None        # latest panel-shaped payload (live)
+        self.latest_at = 0.0
+        self._fps = 0
+        self._ping = 0
+        self._stop = threading.Event()
+        self._thread = None
+        self._channel = None
+        self._stub = None
+        self._call = None
+
+    # -- lifecycle ------------------------------------------------------
+    def start(self):
+        if not GRPC_AVAILABLE:
+            with self.lock:
+                self.state = "error"
+                self.error = ("grpcio is not installed in this bridge "
+                              "image (%s); live mode unavailable."
+                              % GRPC_IMPORT_ERROR)
+            return
+        with self.lock:
+            if self._thread and self._thread.is_alive():
+                return
+            self._stop = threading.Event()
+            self._thread = threading.Thread(target=self._run, daemon=True)
+            self._thread.start()
+
+    def stop(self):
+        self._stop.set()
+        self._teardown()
+        with self.lock:
+            self.state = "mock"
+            self.error = ""
+            self.latest = None
+            self.actions = []
+
+    def _teardown(self):
+        call, channel = self._call, self._channel
+        self._call = self._channel = self._stub = None
+        try:
+            if call is not None:
+                call.cancel()
+        except Exception:
+            pass
+        try:
+            if channel is not None:
+                channel.close()
+        except Exception:
+            pass
+
+    def _set(self, state, error=""):
+        with self.lock:
+            self.state = state
+            self.error = error
+
+    def status(self):
+        with self.lock:
+            return {"state": self.state, "error": self.error,
+                    "live": self.state == "live" and
+                            (time.time() - self.latest_at) < 3.0}
+
+    def payload(self):
+        with self.lock:
+            if (self.state == "live" and self.latest is not None
+                    and (time.time() - self.latest_at) < 3.0):
+                return self.latest
+            return None
+
+    # -- connection loop --------------------------------------------------
+    def _run(self):
+        while not self._stop.is_set():
+            snap = self.settings.snapshot()
+            host, port = snap["host"], snap["port"]
+            self._set("connecting")
+            # Layer 1: raw TCP. Distinguishes "nothing there / firewall"
+            # from gRPC-level problems.
+            try:
+                sock = socket.create_connection((host, port), timeout=3)
+                sock.close()
+            except Exception as exc:
+                self._set("error",
+                          "TCP unreachable: nothing answered at %s:%d (%s). "
+                          "Game not running, Game Telemetry off, wrong IP, "
+                          "or Windows Firewall is blocking inbound TCP %d."
+                          % (host, port, exc, port))
+                self._stop.wait(5)
+                continue
+            # Layer 2: gRPC + auth, proven with ListTriggerableActions.
+            metadata = (("authorization", "Bearer " + PASSPHRASE),) \
+                if PASSPHRASE else ()
+            channel = grpc.insecure_channel("%s:%d" % (host, port))
+            stub = api_pb2_grpc.GameTelemetryServiceStub(channel)
+            self._channel, self._stub = channel, stub
+            try:
+                resp = stub.ListTriggerableActions(
+                    api_pb2.ListTriggerableActionsRequest(),
+                    timeout=6, metadata=metadata)
+            except grpc.RpcError as err:
+                self._set("error", _classify_rpc_error(err))
+                self._teardown()
+                self._stop.wait(5)
+                continue
+            actions = []
+            for a in resp.actions:
+                actions.append({
+                    "group": a.category or "Game",
+                    "id": a.action_name,
+                    "label": _humanize(a.action_name),
+                    "holdable": bool(a.holdable),
+                })
+            with self.lock:
+                self.actions = actions
+            print("[bridge] LIVE connected to %s:%d — %d actions"
+                  % (host, port, len(actions)))
+            # Layer 3: the stream itself.
+            self._set("live")
+            try:
+                call = stub.TelemetryStream(
+                    api_pb2.TelemetryStreamRequest(), metadata=metadata)
+                self._call = call
+                for frame in call:
+                    if self._stop.is_set():
+                        break
+                    payload = self._convert(frame)
+                    with self.lock:
+                        self.latest = payload
+                        self.latest_at = time.time()
+            except grpc.RpcError as err:
+                if not self._stop.is_set():
+                    self._set("error", "Telemetry stream dropped: "
+                              + _classify_rpc_error(err))
+            except Exception as exc:
+                if not self._stop.is_set():
+                    self._set("error", "Telemetry stream error: %s" % exc)
+            self._teardown()
+            if not self._stop.is_set():
+                self._stop.wait(3)
+
+    # -- frame conversion ---------------------------------------------------
+    def _convert(self, resp):
+        ship = "—"
+        role = ""
+        speed = 0.0
+        quantum = "Idle"
+        fuel = 0.0
+        shields = 0.0
+        crime = 0
+        if resp.HasField("actor"):
+            crime = int(resp.actor.state.crime_stat or 0)
+        if resp.HasField("game") and resp.game.HasField("debug"):
+            dbg = resp.game.debug
+            if dbg.fps:
+                self._fps = int(round(dbg.fps))
+            if dbg.HasField("network") and dbg.network.ping_ms:
+                self._ping = int(round(dbg.network.ping_ms))
+        if resp.HasField("vehicle") and resp.vehicle.HasField("state"):
+            v = resp.vehicle.state
+            ship = v.class_name or v.name or "—"
+            role = v.manufacturer or ""
+            if v.HasField("flight"):
+                speed = float(v.flight.instruments.speed or 0.0)
+                fuel = _pct(v.flight.instruments.hydrogen_fuel)
+            if v.HasField("shields"):
+                shields = _pct(v.shields.level)
+            if v.HasField("quantum_travel"):
+                qt = v.quantum_travel.state
+                if qt == types_pb2.QUANTUM_TRAVEL_STATE_TRAVELING:
+                    quantum = "In Quantum"
+                elif qt == types_pb2.QUANTUM_TRAVEL_STATE_ALIGNING:
+                    quantum = "Spooling"
+                elif qt == types_pb2.QUANTUM_TRAVEL_STATE_COOLDOWN:
+                    quantum = "Cooldown"
+                elif v.HasField("master_mode") and v.master_mode.spooled:
+                    quantum = "Spooling"
+            elif v.HasField("master_mode") and v.master_mode.spooled:
+                quantum = "Spooling"
+        return {
+            "mock": False,
+            "live": True,
+            "ship": ship,
+            "ship_key": None,
+            "role": role,
+            "speed_ms": round(speed, 1),
+            "quantum": quantum,
+            "fuel_pct": fuel,
+            "shield_pct": int(round(shields)),
+            "crimestat": crime,
+            "fps": self._fps,
+            "ping_ms": self._ping,
+            "ts": int(time.time()),
+        }
+
+    # -- actions ------------------------------------------------------------
+    def trigger(self, action_name):
+        """Returns (ok, game_status_name, message)."""
+        with self.lock:
+            stub = self._stub
+            live = self.state == "live"
+        if not live or stub is None:
+            return (False, "NOT_CONNECTED",
+                    "Not connected to the game (%s)" % self.state)
+        metadata = (("authorization", "Bearer " + PASSPHRASE),) \
+            if PASSPHRASE else ()
+        try:
+            resp = stub.TriggerGameAction(
+                api_pb2.TriggerGameActionRequest(action_name=action_name),
+                timeout=5, metadata=metadata)
+        except grpc.RpcError as err:
+            return (False, err.code().name, _classify_rpc_error(err))
+        name = api_pb2.TriggerGameActionStatus.Name(resp.status)
+        short = name.replace("TRIGGER_GAME_ACTION_STATUS_", "")
+        msg = resp.message or ("Game answered: " + short)
+        return (resp.status == api_pb2.TRIGGER_GAME_ACTION_STATUS_OK,
+                short, msg)
+
+
+def _humanize(action_name):
+    label = action_name
+    if label.startswith("v_"):
+        label = label[2:]
+    label = label.replace("_", " ").strip()
+    return label[:1].upper() + label[1:] if label else action_name
+
+
+LIVE = LiveClient(SETTINGS)
+
 # ------------------------------------------------------------------- server
 
 def load_page():
@@ -145,6 +487,22 @@ def load_page():
             with open(path, "rb") as fh:
                 return fh.read()
     return b"<h1>Panel page not found</h1>"
+
+
+def connection_view():
+    snap = SETTINGS.snapshot()
+    st = LIVE.status()
+    return {
+        "host": snap["host"],
+        "port": snap["port"],
+        "desired": snap["desired"],
+        "state": st["state"],
+        "error": st["error"],
+        "live": st["live"],
+        "grpc_available": GRPC_AVAILABLE,
+        "passphrase_set": bool(PASSPHRASE),
+        "mock_env": MOCK_MODE,
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -174,11 +532,23 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             self._send(200, load_page(), "text/html; charset=utf-8")
         elif self.path == "/api/actions":
-            groups = {}
-            for a in ACTIONS:
-                groups.setdefault(a["group"], []).append(
-                    {"id": a["id"], "label": a["label"]})
-            self._send(200, {"mock": MOCK_MODE, "groups": groups})
+            st = LIVE.status()
+            if st["state"] == "live" and LIVE.actions:
+                groups = {}
+                for a in LIVE.actions:
+                    groups.setdefault(a["group"], []).append(
+                        {"id": a["id"], "label": a["label"]})
+                self._send(200, {"mock": False, "live": True,
+                                 "groups": groups})
+            else:
+                groups = {}
+                for a in ACTIONS:
+                    groups.setdefault(a["group"], []).append(
+                        {"id": a["id"], "label": a["label"]})
+                self._send(200, {"mock": True, "live": False,
+                                 "groups": groups})
+        elif self.path == "/api/connection":
+            self._send(200, connection_view())
         elif self.path == "/api/telemetry":
             self._telemetry()
         else:
@@ -192,8 +562,16 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             while True:
-                payload = json.dumps(STATE.tick())
-                self.wfile.write(("data: " + payload + "\n\n").encode())
+                payload = LIVE.payload()
+                if payload is None:
+                    payload = STATE.tick()
+                else:
+                    payload = dict(payload)
+                st = LIVE.status()
+                payload["conn_state"] = st["state"]
+                payload["conn_error"] = st["error"]
+                self.wfile.write(
+                    ("data: " + json.dumps(payload) + "\n\n").encode())
                 self.wfile.flush()
                 time.sleep(0.2)  # ~5 updates/sec
         except (BrokenPipeError, ConnectionResetError):
@@ -202,15 +580,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         data = self._body_json()
         if self.path == "/api/trigger":
-            action_id = data.get("id", "")
-            match = next((a for a in ACTIONS if a["id"] == action_id), None)
-            if not match:
-                self._send(404, {"ok": False, "error": "unknown action"})
-                return
-            print("[bridge] TRIGGER %s (%s) [mock]" % (match["id"], match["label"]))
-            self._send(200, {"ok": True, "mock": MOCK_MODE,
-                             "id": match["id"], "label": match["label"],
-                             "message": "Bridge received: " + match["label"]})
+            self._trigger(data)
+        elif self.path == "/api/connection":
+            self._connection(data)
         elif self.path == "/api/ship":
             if STATE.set_ship(data.get("ship", "")):
                 self._send(200, {"ok": True, "ship": data["ship"]})
@@ -219,8 +591,71 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "not found"})
 
+    def _trigger(self, data):
+        action_id = data.get("id", "")
+        st = LIVE.status()
+        if st["state"] == "live" and LIVE.actions:
+            match = next((a for a in LIVE.actions
+                          if a["id"] == action_id), None)
+            if not match:
+                self._send(404, {"ok": False, "error": "unknown action"})
+                return
+            ok, gstatus, message = LIVE.trigger(action_id)
+            print("[bridge] TRIGGER %s -> %s" % (action_id, gstatus))
+            self._send(200, {"ok": ok, "mock": False, "live": True,
+                             "id": match["id"], "label": match["label"],
+                             "game_status": gstatus, "message": message})
+            return
+        match = next((a for a in ACTIONS if a["id"] == action_id), None)
+        if not match:
+            if SETTINGS.snapshot()["desired"]:
+                self._send(503, {"ok": False, "mock": False,
+                                 "error": "not connected to the game: "
+                                          + (st["error"] or st["state"])})
+            else:
+                self._send(404, {"ok": False, "error": "unknown action"})
+            return
+        print("[bridge] TRIGGER %s (%s) [mock]" % (match["id"], match["label"]))
+        self._send(200, {"ok": True, "mock": True, "live": False,
+                         "id": match["id"], "label": match["label"],
+                         "message": "Bridge received: " + match["label"]})
+
+    def _connection(self, data):
+        host = data.get("host")
+        port = data.get("port")
+        connect = data.get("connect")
+        if host is not None:
+            host = str(host).strip()
+            if not host or len(host) > 255:
+                self._send(400, {"ok": False, "error": "bad host"})
+                return
+        if port is not None:
+            try:
+                port = int(port)
+            except (TypeError, ValueError):
+                self._send(400, {"ok": False, "error": "bad port"})
+                return
+            if port < 1 or port > 65535:
+                self._send(400, {"ok": False, "error": "bad port"})
+                return
+        SETTINGS.update(host=host, port=port,
+                        desired=(bool(connect) if connect is not None
+                                 else None))
+        if connect is True:
+            LIVE.start()
+        elif connect is False:
+            LIVE.stop()
+        view = connection_view()
+        view["ok"] = True
+        self._send(200, view)
+
 
 if __name__ == "__main__":
-    mode = "MOCK" if MOCK_MODE else "LIVE (not implemented — still serving mock data)"
-    print("[bridge] Star Citizen telemetry panel bridge on port %d [%s]" % (PORT, mode))
+    snap = SETTINGS.snapshot()
+    print("[bridge] Star Citizen telemetry panel bridge on port %d "
+          "[env mock=%s, target %s:%d, desired=%s, grpc=%s]"
+          % (PORT, MOCK_MODE, snap["host"], snap["port"],
+             snap["desired"], GRPC_AVAILABLE))
+    if snap["desired"]:
+        LIVE.start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

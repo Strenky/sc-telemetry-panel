@@ -1,17 +1,24 @@
 # Star Citizen iPad Telemetry Panel — Test Rig
 
-A scaffold for a touch panel (old iPad, or any browser) that shows live ship
-telemetry and fires ship actions through a small bridge server. **Right now
-everything is mock data** — no connection to the game yet. The point of this
-rig is to click-test the panel and the bridge plumbing first.
+A touch panel (old iPad, or any browser) that shows live ship telemetry
+and fires ship actions through a small bridge server. The bridge speaks
+to the game's own telemetry service (gRPC, `GameTelemetryService` on
+port 2942) when connected, and falls back to mock data whenever it is
+not — the panel badge always says which one you are looking at.
 
 ## Layout
 
 ```
-docker-compose.yml   one `bridge` service, port 8420
+docker-compose.yml   one `bridge` service, port 8420, bridge-data volume
 .env.example         copy to .env for live-mode settings (gitignored)
-Dockerfile           python:3.12-slim, stdlib only, no pip installs
-bridge/server.py     serves the page, SSE telemetry stream, action endpoints
+Dockerfile           python:3.12-slim + grpcio/protobuf from requirements
+bridge/server.py     serves the page, SSE telemetry stream, action endpoints,
+                     live gRPC client, persisted connection settings
+bridge/requirements.txt  grpcio + protobuf pins
+bridge/proto/        the game's telemetry .proto files (vendored; extracted
+                     from the game client by Sokren's sc-telemetry-deck —
+                     the schema is CIG's and may change with any patch)
+bridge/gen/          Python stubs generated from bridge/proto (do not edit)
 panel/index.html     single-file panel UI (no build step, old-Safari friendly)
 ```
 
@@ -22,9 +29,10 @@ cd star-citizen-telemetry-panel
 docker compose up --build
 ```
 
-No Docker handy? The bridge is plain Python 3 stdlib:
+No Docker handy? Install the two Python deps and run the bridge directly:
 
 ```bash
+pip install -r bridge/requirements.txt
 python3 bridge/server.py   # serves on port 8420
 ```
 
@@ -65,29 +73,44 @@ The only place the host choice matters is live mode — see below.
 - Lets you switch the mock ship between the **RSI Galaxy** and the
   **Argo MOLE** from the panel (`POST /api/ship {"ship": "galaxy"|"mole"}`).
 
-## Planned live-mode wiring (future work — not implemented)
+## Live mode
 
-1. In the game: Options → FOIP / Game Telemetry — enable Game Telemetry
-   (and Game Telemetry Actions), allow network connections, and note the
-   **passphrase**.
-2. Copy `.env.example` to `.env` on the Docker host (`.env` is gitignored,
-   so the passphrase never gets committed) and set `TELEMETRY_HOST` for
-   where the bridge runs:
-   - **On the gaming PC:** leave the default, `host.docker.internal`.
-     The game's telemetry service is a gRPC server on the host at
-     `127.0.0.1:2942`, and a container can't see the host's localhost
-     directly — `docker-compose.yml` maps that name (`extra_hosts:
-     host-gateway`; Docker Desktop on Windows/Mac provides it natively).
-   - **On another machine:** set `TELEMETRY_HOST` to the gaming PC's LAN
-     IP. The game must have network connections allowed in its telemetry
-     settings, and Windows Firewall on the gaming PC must allow inbound
-     TCP 2942.
-   Then fill in `TELEMETRY_PASSPHRASE` in `.env`.
-3. The bridge will then:
-   - subscribe to `TelemetryStream` (~20 updates/sec) and re-publish to the
-     panel over the same SSE endpoint,
-   - build the button picker from the game's own `ListTriggerableActions`
-     (the real list is ~191 actions — the mock list is just a stand-in),
-   - forward panel presses via `TriggerGameAction`.
-4. Set `MOCK_MODE=false` in `.env` once the gRPC client lands. Until then the bridge
-   serves mock data regardless, so nothing can accidentally poke the game.
+The bridge connects to `sc.game.telemetry.v1.GameTelemetryService` on the
+gaming PC (port 2942), sending the passphrase as gRPC metadata
+(`authorization: Bearer <passphrase>`) on every call. It subscribes to
+`TelemetryStream` and re-publishes to the panel over the same SSE
+endpoint, builds the button list from the game's own
+`ListTriggerableActions` (~191 actions in 5.0), and forwards panel
+presses via `TriggerGameAction`, reporting the game's own status back
+(OK, MAP_INACTIVE, FILTERED, FAILED, ...).
+
+### Connecting
+
+The gaming PC's address is set **on the panel page** (the PC has a
+dynamic IP): type the host and port in the settings area and press
+**Connect**. The bridge persists the choice server-side
+(`connection.json` in the `bridge-data` Docker volume) and reconnects
+automatically after restarts. The status line always shows one of
+MOCK / CONNECTING / LIVE / ERROR with the precise failing layer when
+there is one (TCP unreachable vs gRPC auth vs stream).
+
+### One-time setup on the gaming PC and Docker host
+
+1. In the game: Options → FOIP / Game Telemetry — enable **Game
+   Telemetry** and **Game Telemetry Actions**, allow **network
+   connections**, and note the **passphrase** (the menu entry copies it).
+2. On the gaming PC: allow **inbound TCP 2942** in Windows Firewall.
+3. On the Docker host: copy `.env.example` to `.env` (gitignored — the
+   passphrase never gets committed), set `TELEMETRY_PASSPHRASE`, and set
+   `MOCK_MODE=false` so the bridge auto-connects on boot. After editing
+   `.env`, recreate the container so it picks the values up:
+   `docker compose up -d`.
+   - Bridge on the gaming PC itself: `TELEMETRY_HOST` can stay
+     `host.docker.internal`.
+   - Bridge on another machine (the Mac mini): the panel's settings
+     area holds the gaming PC's LAN IP; `TELEMETRY_HOST` in `.env` is
+     only the first-boot default.
+
+Mock data is served whenever no live stream is flowing, whatever
+`MOCK_MODE` says, and the panel's badge shows MOCK DATA in that case —
+so a dead game connection can never look like real telemetry.
