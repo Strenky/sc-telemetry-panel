@@ -73,10 +73,10 @@
     text-transform: none; vertical-align: middle;
   }
   .sctl.danger { color: #ff9d6a; border-color: #6b3410; }
-  .grid { overflow: hidden; margin-right: -8px; }
+  .grid { overflow: hidden; margin-right: -6px; }
   .btn {
     position: relative; float: left; width: 31.5%; min-height: 64px;
-    margin: 0 8px 8px 0; padding: 10px 6px;
+    margin: 0 6px 8px 0; padding: 10px 3px;
     background: #0d1f2d; color: #dff2ff;
     border: 1px solid #2a506b; border-radius: 8px;
     font-size: 14px; text-align: center; cursor: pointer;
@@ -84,6 +84,8 @@
   .grid.cols2 .btn { width: 48.5%; }
   .grid.cols3 .btn { width: 31.5%; }
   .grid.cols4 .btn { width: 23.5%; }
+  .grid.cols5 .btn { width: 18.5%; }
+  .grid.cols6 .btn { width: 15.2%; }
   .btn:active { background: #1d5a85; }
   .btn .blabel { display: block; padding: 0 2px; }
   .btn .badge {
@@ -844,7 +846,7 @@ function sectionOp(op, si) {
     if (name === null || !name.replace(/\s/g, "")) return;
     secs[si].title = name;
   } else if (op === "cols") {
-    secs[si].columns = secs[si].columns >= 4 ? 2 : secs[si].columns + 1;
+    secs[si].columns = secs[si].columns >= 6 ? 2 : secs[si].columns + 1;
   } else if (op === "del") {
     if (!confirm("Delete section \"" + secs[si].title + "\" and its buttons?")) return;
     secs.splice(si, 1);

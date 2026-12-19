@@ -705,7 +705,7 @@ def validate_layout(doc):
                 columns = int(sec.get("columns", 3))
             except (TypeError, ValueError):
                 columns = 3
-            columns = max(2, min(4, columns))
+            columns = max(2, min(6, columns))
             buttons_in = sec.get("buttons")
             if not isinstance(buttons_in, list) or len(buttons_in) > 200:
                 raise ValueError("section %s: bad buttons" % sid)
