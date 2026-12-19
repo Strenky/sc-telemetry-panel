@@ -13,7 +13,10 @@ docker-compose.yml   one `bridge` service, port 8420, bridge-data volume
 .env.example         copy to .env for live-mode settings (gitignored)
 Dockerfile           python:3.12-slim + grpcio/protobuf from requirements
 bridge/server.py     serves the page, SSE telemetry stream, action endpoints,
-                     live gRPC client, persisted connection settings
+                     live gRPC client, persisted connection settings,
+                     persisted panel layout (profiles/sections/buttons)
+docs/                panel-layout-strategy.md — layout/profile/state design
+                     and the decisions it was built to
 bridge/requirements.txt  grpcio + protobuf pins
 bridge/proto/        the game's telemetry .proto files (vendored; extracted
                      from the game client by Sokren's sc-telemetry-deck —
@@ -127,3 +130,39 @@ is gitignored runtime state, never committed.
 Mock data is served whenever no live stream is flowing, whatever
 `MOCK_MODE` says, and the panel's badge shows MOCK DATA in that case —
 so a dead game connection can never look like real telemetry.
+
+## Panel layout: profiles, sections, stateful buttons
+
+The button grid is driven by a **layout document** stored server-side
+(`layout.json` in the `bridge-data` volume; `GET/POST /api/layout`),
+seeded on first run with starter profiles for the whole hangar — RSI
+Galaxy, Argo MOLE, C8 Pisces, Ursa Medivac, RSI Salvation, Drake
+Golem, MOTH, Aegis Gladius, F7C-M Super Hornet Mk II, Argo RAFT,
+Anvil Arrow, Mirai Fury — plus an "All Ships" fallback. Each profile
+is a set of **sections** (titled tile grids); each button is just a
+reference to a game action plus an optional **state binding**.
+
+- **Slim bar + drawer**: the main view is one ~40px bar (connection
+  dot, ship, profile, FPS/ping) over the sections. The ⚙ drawer holds
+  the profile picker, the display toggle for the status strip
+  (default off), the mock ship switcher, and the connection settings.
+- **Profiles auto-follow the ship** in the telemetry stream (matched
+  on the vehicle's `class_name`, tolerantly — substring keys like
+  `galaxy`/`mole`). Picking a profile in the drawer **pins** it until
+  you tap "Auto (follow ship)" again.
+- **Edit mode** (✎ in the bar) is deliberately separate from Use mode:
+  in Edit mode tiles never fire. You get per-tile ◀ ▶ reorder arrows
+  and ✕, a tile editor (label, state binding, invert, move between
+  sections), per-section rename / column count / reorder / delete, an
+  add-button picker fed by the real action list, and add-section /
+  add-profile. Every change auto-saves to the bridge.
+- **Stateful tiles**: the SSE payload carries a `states` dict built
+  from the proto's vehicle state (lights, gear/VTOL deployment, door
+  open/lock, power bools, master mode, quantum, IFCS `Availability`
+  pairs, weapon settings, countermeasure counts). Bound tiles light up
+  when on, pulse amber while deploying/cooling down, grey out when the
+  ship reports the system unavailable, and show counts as a badge.
+  Mock mode fakes the same dict and flips it when mock buttons fire,
+  so all of this is testable without the game.
+
+Design and rationale: `docs/panel-layout-strategy.md`.

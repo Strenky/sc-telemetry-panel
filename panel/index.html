@@ -3,54 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>SC Telemetry Panel</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
-    margin: 0; padding: 12px;
+    margin: 0; padding: 48px 10px 12px 10px;
     background: #05080c; color: #cfe8f5;
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
-  h1 { font-size: 17px; margin: 0; letter-spacing: 2px; color: #7fd4ff; }
-  .sub { font-size: 11px; color: #5f7c8c; letter-spacing: 1px; margin-top: 2px; }
-  .mock-badge {
-    display: inline-block; background: #6b4d00; color: #ffd76a;
-    font-size: 10px; padding: 2px 7px; border-radius: 3px; margin-left: 8px;
-    vertical-align: middle; letter-spacing: 1px;
-  }
-  .mock-badge.live { background: #14532d; color: #4ade80; }
+  body.editing { padding-top: 92px; }
 
-  /* connection settings */
-  .settings {
-    margin: 10px 0; padding: 10px;
-    background: #0a141d; border: 1px solid #1d3547; border-radius: 6px;
+  /* ---- slim top bar (~40px) ---- */
+  #topbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 40;
+    background: #0a141d; border-bottom: 1px solid #1d3547;
+    padding: 0 8px; overflow: hidden; white-space: nowrap;
   }
-  .settings label { font-size: 11px; color: #5f7c8c; letter-spacing: 1px; margin-right: 6px; }
-  .settings input {
-    background: #05080c; color: #eaf7ff; border: 1px solid #23465c;
-    border-radius: 4px; padding: 9px 8px; font-size: 15px; margin-right: 10px;
+  #topbar .dot {
+    display: inline-block; width: 10px; height: 10px; border-radius: 5px;
+    background: #5f7c8c; vertical-align: middle; margin-right: 6px;
   }
-  #cfg-host { width: 150px; }
-  #cfg-port { width: 76px; }
-  #cfg-pass { width: 200px; }
-  .settings .row2 { margin-top: 8px; }
-  #cfg-pass-state { font-size: 12px; color: #9fb9c9; }
-  #cfg-status { font-size: 12px; margin-top: 8px; color: #9fb9c9; }
-  #cfg-status.err { color: #ff9d6a; }
-  #cfg-status.live { color: #4ade80; }
-
-  /* ship switcher */
-  .ships { margin: 12px 0 4px 0; }
-  .ship-btn {
-    display: inline-block; padding: 10px 18px; margin-right: 8px;
+  #topbar .dot.live { background: #4ade80; }
+  #topbar .dot.connecting { background: #ffd76a; }
+  #topbar .dot.error { background: #ff6a6a; }
+  #barShip { font-size: 14px; color: #eaf7ff; font-weight: bold; vertical-align: middle; }
+  #barProfile { font-size: 11px; color: #7fd4ff; letter-spacing: 1px; margin-left: 8px; vertical-align: middle; }
+  #barStats { font-size: 11px; color: #5f7c8c; margin-left: 8px; vertical-align: middle; }
+  .bar-spacer { display: inline-block; width: 12px; }
+  .bar-btn {
+    float: right; display: inline-block; padding: 6px 12px; margin: 5px 0 0 6px;
     background: #0d1a24; color: #9fb9c9; border: 1px solid #23465c;
-    border-radius: 6px; font-size: 14px; cursor: pointer;
+    border-radius: 6px; font-size: 14px; cursor: pointer; line-height: 1;
   }
-  .ship-btn.active { background: #14405e; color: #fff; border-color: #7fd4ff; }
+  .bar-btn.active { background: #14405e; color: #fff; border-color: #7fd4ff; }
 
-  /* status strip */
+  /* ---- edit bar ---- */
+  #editbar {
+    position: fixed; top: 40px; left: 0; right: 0; height: 40px; z-index: 39;
+    background: #2a2000; border-bottom: 1px solid #6b4d00; color: #ffd76a;
+    padding: 10px 8px; font-size: 12px; letter-spacing: 1px; display: none;
+  }
+  #editbar .bar-btn { margin-top: -4px; background: #14405e; color: #fff; border-color: #7fd4ff; }
+
+  /* ---- status strip (optional, toggle in drawer) ---- */
   .status {
-    display: block; margin: 10px 0; padding: 10px;
+    display: block; margin: 4px 0 10px 0; padding: 10px;
     background: #0a141d; border: 1px solid #1d3547; border-radius: 6px;
     overflow: hidden;
   }
@@ -61,54 +60,161 @@
   .v.q-active { color: #7fd4ff; }
   .v.warn { color: #ffd76a; }
 
-  /* action groups + buttons */
+  /* ---- sections + tile grids ---- */
   .group-title {
     font-size: 12px; letter-spacing: 2px; color: #7fd4ff;
-    margin: 16px 0 8px 0; text-transform: uppercase;
+    margin: 14px 0 8px 0; text-transform: uppercase; overflow: hidden;
   }
+  .group-title .stitle { vertical-align: middle; }
+  .sctl {
+    display: inline-block; padding: 3px 9px; margin-left: 6px;
+    background: #0d1a24; color: #9fb9c9; border: 1px solid #23465c;
+    border-radius: 4px; font-size: 12px; cursor: pointer; letter-spacing: 0;
+    text-transform: none; vertical-align: middle;
+  }
+  .sctl.danger { color: #ff9d6a; border-color: #6b3410; }
   .grid { overflow: hidden; margin-right: -8px; }
   .btn {
-    float: left; width: 31%; min-height: 64px; margin: 0 8px 8px 0;
-    padding: 10px 6px; background: #0d1f2d; color: #dff2ff;
+    position: relative; float: left; width: 31.5%; min-height: 64px;
+    margin: 0 8px 8px 0; padding: 10px 6px;
+    background: #0d1f2d; color: #dff2ff;
     border: 1px solid #2a506b; border-radius: 8px;
     font-size: 14px; text-align: center; cursor: pointer;
   }
+  .grid.cols2 .btn { width: 48.5%; }
+  .grid.cols3 .btn { width: 31.5%; }
+  .grid.cols4 .btn { width: 23.5%; }
   .btn:active { background: #1d5a85; }
-  .btn.fired { background: #14532d; border-color: #4ade80; }
-
-  /* log line */
-  #log {
-    margin-top: 14px; padding: 10px; min-height: 20px;
-    background: #0a141d; border: 1px solid #1d3547; border-radius: 6px;
-    font-size: 13px; color: #9fe8b1;
+  .btn .blabel { display: block; padding: 0 2px; }
+  .btn .badge {
+    position: absolute; top: 4px; right: 6px; font-size: 11px;
+    color: #ffd76a; font-weight: bold;
   }
-  #conn { font-size: 11px; color: #5f7c8c; margin-top: 6px; }
+  .btn.on { background: #0f3d24; border-color: #4ade80; color: #eafff1; }
+  .btn.off { opacity: 0.78; }
+  .btn.transition {
+    border-color: #ffb020; color: #ffd76a;
+    -webkit-animation: tpulse 1s infinite; animation: tpulse 1s infinite;
+  }
+  @-webkit-keyframes tpulse { 0%,100% { background: #0d1f2d; } 50% { background: #4a3200; } }
+  @keyframes tpulse { 0%,100% { background: #0d1f2d; } 50% { background: #4a3200; } }
+  .btn.unavailable { opacity: 0.35; }
+  .btn.fired { background: #14532d; border-color: #4ade80; }
+  .btn.editing { border-style: dashed; cursor: default; }
+  .btn.missing { opacity: 0.5; border-color: #6b3410; color: #ff9d6a; }
+  .btn .ectl {
+    display: inline-block; padding: 2px 8px; margin: 6px 2px 0 2px;
+    background: #0a141d; color: #9fb9c9; border: 1px solid #23465c;
+    border-radius: 4px; font-size: 13px; cursor: pointer;
+  }
+  .btn .ectl.danger { color: #ff9d6a; border-color: #6b3410; }
+  .addbtn {
+    display: inline-block; padding: 10px 16px; margin: 4px 0 10px 0;
+    background: #0d1a24; color: #7fd4ff; border: 1px dashed #23465c;
+    border-radius: 6px; font-size: 13px; cursor: pointer;
+  }
+
+  /* ---- drawer (slide-over) ---- */
+  #scrim {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 45;
+    background: rgba(0,0,0,0.55); display: none;
+  }
+  #scrim.open { display: block; }
+  #drawer {
+    position: fixed; top: 0; right: 0; bottom: 0; width: 308px; max-width: 88%;
+    z-index: 46; background: #081019; border-left: 1px solid #1d3547;
+    padding: 10px 12px 20px 12px; overflow-y: auto; overflow-x: hidden;
+    -webkit-transform: translateX(105%); transform: translateX(105%);
+    -webkit-transition: -webkit-transform 0.25s; transition: transform 0.25s;
+  }
+  #drawer.open { -webkit-transform: translateX(0); transform: translateX(0); }
+  .drawer-head { font-size: 14px; letter-spacing: 2px; color: #7fd4ff; overflow: hidden; margin-bottom: 6px; }
+  .drawer-sec {
+    font-size: 11px; letter-spacing: 2px; color: #5f7c8c;
+    margin: 16px 0 8px 0; border-top: 1px solid #1d3547; padding-top: 10px;
+  }
+  .checkrow { font-size: 13px; color: #cfe8f5; display: block; margin: 6px 0; cursor: pointer; }
+  .checkrow input { margin-right: 8px; }
+  .hint { font-size: 11px; color: #5f7c8c; margin-top: 6px; line-height: 1.5; }
+  .prof-row {
+    padding: 10px 10px; margin: 0 0 6px 0; background: #0d1a24;
+    border: 1px solid #23465c; border-radius: 6px; font-size: 13px;
+    color: #9fb9c9; cursor: pointer; overflow: hidden;
+  }
+  .prof-row.active { background: #14405e; color: #fff; border-color: #7fd4ff; }
+  .prof-row .tag { float: right; font-size: 10px; color: #ffd76a; letter-spacing: 1px; }
+
+  /* connection settings (inside drawer) */
+  .settings label { font-size: 11px; color: #5f7c8c; letter-spacing: 1px; margin-right: 6px; display: block; margin-top: 8px; }
+  .settings input {
+    background: #05080c; color: #eaf7ff; border: 1px solid #23465c;
+    border-radius: 4px; padding: 9px 8px; font-size: 15px; width: 100%;
+  }
+  .settings .rowbtns { margin-top: 10px; }
+  #cfg-pass-state { font-size: 12px; color: #9fb9c9; margin-left: 8px; }
+  #cfg-status { font-size: 12px; margin-top: 10px; color: #9fb9c9; line-height: 1.5; }
+  #cfg-status.err { color: #ff9d6a; }
+  #cfg-status.live { color: #4ade80; }
+  .ship-btn {
+    display: inline-block; padding: 9px 14px; margin: 0 6px 6px 0;
+    background: #0d1a24; color: #9fb9c9; border: 1px solid #23465c;
+    border-radius: 6px; font-size: 13px; cursor: pointer;
+  }
+  .ship-btn.active { background: #14405e; color: #fff; border-color: #7fd4ff; }
+  .ship-btn.danger { color: #ff9d6a; border-color: #6b3410; }
+
+  /* ---- modals (picker / tile editor) ---- */
+  .modal {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60;
+    background: rgba(0,0,0,0.6); display: none;
+  }
+  .modal.open { display: block; }
+  .modal-card {
+    background: #081019; border: 1px solid #1d3547; border-radius: 8px;
+    margin: 46px auto 20px auto; width: 520px; max-width: 94%;
+    max-height: 86%; overflow-y: auto; padding: 12px 14px 16px 14px;
+  }
+  .modal-head { font-size: 14px; letter-spacing: 1px; color: #7fd4ff; overflow: hidden; margin-bottom: 8px; }
+  .modal-head .bar-btn { margin-top: -4px; }
+  .pick-item {
+    padding: 10px; margin: 0 0 6px 0; background: #0d1a24;
+    border: 1px solid #23465c; border-radius: 6px; font-size: 13px;
+    color: #dff2ff; cursor: pointer;
+  }
+  .pick-item .grp { float: right; font-size: 10px; color: #5f7c8c; }
+  .te-row { margin: 10px 0; font-size: 13px; }
+  .te-row label { display: block; font-size: 11px; color: #5f7c8c; letter-spacing: 1px; margin-bottom: 4px; }
+  .te-row input[type="text"], .te-row select {
+    background: #05080c; color: #eaf7ff; border: 1px solid #23465c;
+    border-radius: 4px; padding: 9px 8px; font-size: 14px; width: 100%;
+  }
+  .te-row .checkrow label { display: inline; font-size: 13px; color: #cfe8f5; letter-spacing: 0; }
+  #te-holdwarn { color: #ffd76a; font-size: 12px; }
+
+  /* ---- toast (replaces the permanent log line) ---- */
+  #toast {
+    position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 55;
+    background: #0a141d; border: 1px solid #1d3547; border-radius: 6px;
+    padding: 10px 12px; font-size: 13px; color: #9fe8b1;
+    opacity: 0; pointer-events: none;
+    -webkit-transition: opacity 0.4s; transition: opacity 0.4s;
+  }
 </style>
 </head>
 <body>
 
-<h1>STAR CITIZEN PANEL <span class="mock-badge" id="mockBadge">MOCK DATA</span></h1>
-<div class="sub">TELEMETRY BRIDGE &middot; TEST RIG</div>
-
-<div class="ships">
-  <span class="ship-btn" id="ship-galaxy" onclick="setShip('galaxy')">RSI Galaxy</span>
-  <span class="ship-btn" id="ship-mole" onclick="setShip('mole')">Argo MOLE</span>
+<div id="topbar">
+  <span class="dot" id="connDot"></span><span id="barShip">&mdash;</span><span id="barProfile"></span><span id="barStats"></span>
+  <span class="bar-btn" id="drawerBtn" title="Settings">&#9881;</span>
+  <span class="bar-btn" id="editBtn" title="Edit layout">&#9998;</span>
 </div>
 
-<div class="settings">
-  <label>GAME PC</label><input id="cfg-host" type="text" autocomplete="off">
-  <label>PORT</label><input id="cfg-port" type="number" autocomplete="off">
-  <span class="ship-btn" id="cfg-btn" onclick="toggleConnect()">Connect</span>
-  <div class="row2">
-    <label>PASSPHRASE</label><input id="cfg-pass" type="password" autocomplete="off" placeholder="Leave blank to keep saved">
-    <span class="ship-btn" id="cfg-save" onclick="saveSettings()">Save</span>
-    <span class="ship-btn" id="cfg-clear" onclick="clearPassphrase()">Clear</span>
-    <span id="cfg-pass-state"></span>
-  </div>
-  <div id="cfg-status">Connection: &hellip;</div>
+<div id="editbar">
+  <span>EDITING &mdash; tiles won&rsquo;t fire; changes save automatically</span>
+  <span class="bar-btn" id="editDone">Done</span>
 </div>
 
-<div class="status">
+<div class="status" id="statusStrip" style="display:none;">
   <div class="stat"><div class="k">SHIP</div><div class="v" id="s-ship" style="font-size:15px;">—</div></div>
   <div class="stat"><div class="k">SPEED</div><div class="v"><span id="s-speed">0</span> <small>m/s</small></div></div>
   <div class="stat"><div class="k">QUANTUM</div><div class="v" id="s-quantum" style="font-size:15px;">—</div></div>
@@ -118,14 +224,77 @@
   <div class="stat"><div class="k">FPS / PING</div><div class="v" style="font-size:15px;"><span id="s-fps">0</span> <small>/</small> <span id="s-ping">0</span><small>ms</small></div></div>
 </div>
 
-<div id="groups"></div>
+<div id="sections"></div>
+<div id="addSectionRow" style="display:none;"><span class="addbtn" id="addSectionBtn">+ Add section</span></div>
 
-<div id="log">Waiting for button press&hellip;</div>
-<div id="conn">Telemetry: connecting&hellip;</div>
+<div id="scrim"></div>
+
+<div id="drawer">
+  <div class="drawer-head">PANEL<span class="bar-btn" id="drawerClose">&#10005;</span></div>
+
+  <div class="drawer-sec">PROFILE</div>
+  <label class="checkrow"><input type="checkbox" id="opt-autofollow"> Auto-follow ship</label>
+  <div id="profileList"></div>
+  <span class="addbtn" id="addProfileBtn">+ Add profile (copy current)</span>
+
+  <div class="drawer-sec">DISPLAY</div>
+  <label class="checkrow"><input type="checkbox" id="opt-statusstrip"> Status strip</label>
+  <div class="hint">Tip: on the iPad, Add to Home Screen launches this panel full-screen (chromeless). Guided Access can lock it in place.</div>
+
+  <div class="drawer-sec">MOCK SHIP</div>
+  <div>
+    <span class="ship-btn" id="ship-galaxy">RSI Galaxy</span>
+    <span class="ship-btn" id="ship-mole">Argo MOLE</span>
+  </div>
+  <div class="hint">Only affects the bridge&rsquo;s mock data; ignored while live.</div>
+
+  <div class="drawer-sec">CONNECTION</div>
+  <div class="settings">
+    <label>GAME PC</label><input id="cfg-host" type="text" autocomplete="off">
+    <label>PORT</label><input id="cfg-port" type="number" autocomplete="off">
+    <div class="rowbtns"><span class="ship-btn" id="cfg-btn">Connect</span></div>
+    <label>PASSPHRASE</label><input id="cfg-pass" type="password" autocomplete="off" placeholder="Leave blank to keep saved">
+    <div class="rowbtns">
+      <span class="ship-btn" id="cfg-save">Save</span>
+      <span class="ship-btn" id="cfg-clear">Clear</span>
+      <span id="cfg-pass-state"></span>
+    </div>
+    <div id="cfg-status">Connection: &hellip;</div>
+  </div>
+</div>
+
+<div id="picker" class="modal">
+  <div class="modal-card">
+    <div class="modal-head"><span id="pickerTitle">Add button</span><span class="bar-btn" id="pickerClose">&#10005;</span></div>
+    <div id="pickerBody"></div>
+  </div>
+</div>
+
+<div id="tileEditor" class="modal">
+  <div class="modal-card">
+    <div class="modal-head"><span>Edit button</span><span class="bar-btn" id="teClose">&#10005;</span></div>
+    <div class="te-row"><label>LABEL</label><input id="te-label" type="text"></div>
+    <div class="te-row"><label>ACTION</label><span id="te-action"></span></div>
+    <div class="te-row" id="te-holdwarn" style="display:none;">This action is hold-to-run; a state binding won&rsquo;t latch.</div>
+    <div class="te-row"><label>STATE BINDING</label><select id="te-state"></select></div>
+    <div class="te-row"><label>STATE VALUE (ENUM BINDINGS, E.G. DEPLOYED)</label><input id="te-value" type="text"></div>
+    <div class="te-row"><span class="checkrow"><label><input type="checkbox" id="te-invert"> Invert state (tile lit when the bound state is off)</label></span></div>
+    <div class="te-row"><label>MOVE TO SECTION</label><select id="te-section"></select></div>
+    <div class="te-row">
+      <span class="ship-btn" id="te-apply">Apply</span>
+      <span class="ship-btn danger" id="te-delete">Delete button</span>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
 
 <script>
-var currentShip = "galaxy";
-
+/* ================= helpers ================= */
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
 function post(path, obj, cb) {
   var xhr = new XMLHttpRequest();
   xhr.open("POST", path, true);
@@ -139,7 +308,6 @@ function post(path, obj, cb) {
   };
   xhr.send(JSON.stringify(obj));
 }
-
 function getJSON(path, cb) {
   var xhr = new XMLHttpRequest();
   xhr.open("GET", path, true);
@@ -152,18 +320,716 @@ function getJSON(path, cb) {
   };
   xhr.send();
 }
+var toastTimer = null;
+function toast(msg) {
+  var el = document.getElementById("toast");
+  el.innerHTML = msg;
+  el.style.opacity = "1";
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.style.opacity = "0"; }, 2800);
+}
+function logLine(msg) { toast(msg); }
 
-function logLine(msg) {
-  var el = document.getElementById("log");
-  var now = new Date();
-  var hh = now.getHours(), mm = now.getMinutes(), ss = now.getSeconds();
-  if (mm < 10) mm = "0" + mm;
-  if (ss < 10) ss = "0" + ss;
-  el.innerHTML = hh + ":" + mm + ":" + ss + " &mdash; " + msg;
+/* ================= state ================= */
+var layout = null;
+var layoutLoaded = false;
+var actionsLoaded = false;
+var actionsMap = {};       // id -> {id,label,group,holdable}
+var actionsGroups = {};    // group -> [action]
+var displayedProfile = null;
+var editMode = false;
+var lastFrame = null;
+var tiles = [];            // {el, btn, badgeEl, fired, missing}
+var currentShip = "galaxy";
+
+/* Known state bindings for the tile editor (mirrors the bridge's
+   states dict — see bridge/server.py _convert / MockState). */
+var STATE_BINDINGS = [
+  ["", "None"],
+  ["vehicle.lights_enabled", "Lights on/off"],
+  ["vehicle.flight.gear", "Landing gear (enum)"],
+  ["vehicle.flight.vtol", "VTOL (enum)"],
+  ["vehicle.flight.landed", "Landed"],
+  ["vehicle.doors.open", "Doors open (enum)"],
+  ["vehicle.doors.lock", "Doors lock (enum)"],
+  ["vehicle.master_mode", "Master mode (enum)"],
+  ["vehicle.master_mode.spooled", "Quantum spooled"],
+  ["vehicle.quantum.state", "Quantum state (enum)"],
+  ["vehicle.boost.engaged", "Boost engaged"],
+  ["vehicle.power.powerplants", "Power: powerplants"],
+  ["vehicle.power.engines", "Power: engines"],
+  ["vehicle.power.weapons", "Power: weapons"],
+  ["vehicle.power.coolers", "Power: coolers"],
+  ["vehicle.power.life_support", "Power: life support"],
+  ["vehicle.power.sensors", "Power: sensors"],
+  ["vehicle.power.shield_generators", "Power: shield generators"],
+  ["vehicle.ifcs.coupled", "IFCS coupled"],
+  ["vehicle.ifcs.speed_limiter", "IFCS speed limiter"],
+  ["vehicle.ifcs.esp", "IFCS ESP"],
+  ["vehicle.ifcs.g_safe", "IFCS G-safe"],
+  ["vehicle.ifcs.cruise_mode", "IFCS cruise mode"],
+  ["vehicle.ifcs.gravity_compensation", "IFCS gravity compensation"],
+  ["vehicle.ifcs.proximity_assist", "IFCS proximity assist"],
+  ["vehicle.ifcs.stability", "IFCS stability"],
+  ["weapons.staggered_fire", "Staggered fire"],
+  ["weapons.gimbals_locked", "Gimbals locked"],
+  ["weapons.countermeasures.decoy", "Decoy count"],
+  ["weapons.countermeasures.noise", "Noise count"]
+];
+/* Binding auto-applied when a button is added from the picker. */
+var BINDING_HINTS = {
+  "v_lights": ["vehicle.lights_enabled", null], "sys.lights": ["vehicle.lights_enabled", null],
+  "v_lights_on": ["vehicle.lights_enabled", null], "v_lights_off": ["vehicle.lights_enabled", null],
+  "v_gear": ["vehicle.flight.gear", "DEPLOYED"], "flight.gear": ["vehicle.flight.gear", "DEPLOYED"],
+  "v_vtol": ["vehicle.flight.vtol", "DEPLOYED"], "flight.vtol": ["vehicle.flight.vtol", "DEPLOYED"],
+  "v_quantum_spool": ["vehicle.master_mode.spooled", null], "flight.spool": ["vehicle.master_mode.spooled", null],
+  "v_boost": ["vehicle.boost.engaged", null], "flight.boost": ["vehicle.boost.engaged", null],
+  "v_master_mode_scm": ["vehicle.master_mode", "SCM"], "flight.scm": ["vehicle.master_mode", "SCM"],
+  "v_master_mode_nav": ["vehicle.master_mode", "NAVIGATION"], "flight.nav": ["vehicle.master_mode", "NAVIGATION"],
+  "v_master_mode_stealth": ["vehicle.master_mode", "STEALTH"],
+  "v_power_all": ["vehicle.power.powerplants", null], "sys.power": ["vehicle.power.powerplants", null],
+  "v_power_engines": ["vehicle.power.engines", null], "sys.engines": ["vehicle.power.engines", null],
+  "v_power_weapons": ["vehicle.power.weapons", null], "sys.weapons": ["vehicle.power.weapons", null],
+  "v_power_shields": ["vehicle.power.shield_generators", null], "sys.shields": ["vehicle.power.shield_generators", null],
+  "v_power_coolers": ["vehicle.power.coolers", null],
+  "v_power_sensors": ["vehicle.power.sensors", null],
+  "v_doors": ["vehicle.doors.open", "OPENED"], "door.all": ["vehicle.doors.open", "OPENED"],
+  "v_ramp": ["vehicle.doors.open", "OPENED"], "door.ramp": ["vehicle.doors.open", "OPENED"],
+  "v_cargo_doors": ["vehicle.doors.open", "OPENED"], "door.bay": ["vehicle.doors.open", "OPENED"],
+  "v_doors_lock": ["vehicle.doors.lock", "LOCKED"], "door.lock": ["vehicle.doors.lock", "LOCKED"],
+  "v_countermeasures_decoy": ["weapons.countermeasures.decoy", null],
+  "v_countermeasures_noise": ["weapons.countermeasures.noise", null],
+  "v_staggered_fire": ["weapons.staggered_fire", null],
+  "v_gimbals_lock": ["weapons.gimbals_locked", null]
+};
+
+/* ================= profile matching (pure; tested) ================= */
+/* PROFILE_MATCH_BEGIN */
+function normalizeKey(s) {
+  return String(s == null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function profileMatches(p, className, shipKey) {
+  var i, mk;
+  var list = p.matchClassNames || [];
+  for (i = 0; i < list.length; i++) {
+    if (list[i] === className) return true;
+  }
+  var norm = normalizeKey(className);
+  var key = normalizeKey(shipKey);
+  var keys = p.matchKeys || [];
+  for (i = 0; i < keys.length; i++) {
+    mk = normalizeKey(keys[i]);
+    if (mk && (norm.indexOf(mk) >= 0 || (key && key.indexOf(mk) >= 0))) {
+      return true;
+    }
+  }
+  return false;
+}
+function matchProfileId(lay, className, shipKey) {
+  if (!lay || !lay.profiles) return "all";
+  for (var i = 0; i < lay.profiles.length; i++) {
+    var p = lay.profiles[i];
+    if (p.id === "all") continue;
+    if (profileMatches(p, className, shipKey)) return p.id;
+  }
+  return "all";
+}
+function resolveProfileId(lay, className, shipKey) {
+  if (!lay || !lay.profiles || !lay.profiles.length) return "all";
+  var i;
+  if (lay.pinnedProfile) {
+    for (i = 0; i < lay.profiles.length; i++) {
+      if (lay.profiles[i].id === lay.pinnedProfile) return lay.pinnedProfile;
+    }
+  }
+  if (lay.autoFollowShip) return matchProfileId(lay, className, shipKey);
+  if (lay.activeProfile) {
+    for (i = 0; i < lay.profiles.length; i++) {
+      if (lay.profiles[i].id === lay.activeProfile) return lay.activeProfile;
+    }
+  }
+  return lay.profiles[0].id;
+}
+/* PROFILE_MATCH_END */
+
+function profileById(id) {
+  if (!layout) return null;
+  for (var i = 0; i < layout.profiles.length; i++) {
+    if (layout.profiles[i].id === id) return layout.profiles[i];
+  }
+  return layout.profiles[0] || null;
+}
+function frameClass() {
+  if (!lastFrame) return "";
+  return lastFrame.class_name || lastFrame.ship || "";
+}
+function frameShipKey() {
+  return lastFrame ? (lastFrame.ship_key || "") : "";
+}
+function currentProfileId() {
+  return resolveProfileId(layout, frameClass(), frameShipKey());
 }
 
-/* ---- ship switcher ---- */
+/* ================= layout persistence ================= */
+function saveLayout(quiet) {
+  if (!layout) return;
+  post("/api/layout", layout, function (status, data) {
+    if (status === 200 && data && data.layout) {
+      layout = data.layout;
+    } else if (!quiet) {
+      toast("&#10007; Could not save layout" +
+        (data && data.error ? ": " + esc(data.error) : ""));
+    }
+  });
+}
+function loadLayout() {
+  getJSON("/api/layout", function (status, data) {
+    if (status === 200 && data && data.profiles) {
+      layout = data;
+      layoutLoaded = true;
+      displayedProfile = currentProfileId();
+      syncDrawerOptions();
+      maybeRender();
+    } else {
+      layoutLoaded = true;  // fall back to actions-derived layout
+      maybeRender();
+    }
+  });
+}
+function fallbackLayout() {
+  var sections = [];
+  for (var g in actionsGroups) {
+    if (!actionsGroups.hasOwnProperty(g)) continue;
+    var btns = [];
+    var list = actionsGroups[g];
+    for (var i = 0; i < list.length; i++) {
+      btns.push({ action: list[i].id, label: list[i].label });
+    }
+    sections.push({ id: "sec-" + g, title: g, columns: 3, buttons: btns });
+  }
+  return {
+    version: 1, activeProfile: "all", autoFollowShip: false,
+    pinnedProfile: null, showStatusStrip: true,
+    profiles: [{ id: "all", name: "All Ships", matchClassNames: [],
+                 matchKeys: [], sections: sections }]
+  };
+}
+
+/* ================= actions ================= */
+function resolveAction(btn) {
+  if (!btn) return null;
+  if (actionsMap[btn.action]) return actionsMap[btn.action];
+  if (btn.mockAction && actionsMap[btn.mockAction]) {
+    return actionsMap[btn.mockAction];
+  }
+  return null;
+}
+function loadActions() {
+  getJSON("/api/actions", function (status, data) {
+    if (status === 200 && data && data.groups) {
+      actionsMap = {};
+      actionsGroups = data.groups;
+      for (var g in data.groups) {
+        if (!data.groups.hasOwnProperty(g)) continue;
+        var list = data.groups[g];
+        for (var i = 0; i < list.length; i++) {
+          actionsMap[list[i].id] = {
+            id: list[i].id, label: list[i].label, group: g,
+            holdable: !!list[i].holdable
+          };
+        }
+      }
+      actionsLoaded = true;
+      maybeRender();
+    } else {
+      toast("Could not load action list from bridge.");
+    }
+  });
+}
+
+/* ================= rendering ================= */
+function maybeRender() {
+  if (!layoutLoaded || !actionsLoaded) return;
+  if (!layout) {
+    layout = fallbackLayout();
+    displayedProfile = "all";
+    syncDrawerOptions();
+  }
+  renderTop();
+  renderSections();
+  renderDrawerProfiles();
+}
+function renderTop() {
+  var prof = profileById(displayedProfile);
+  document.getElementById("barProfile").innerHTML =
+    prof ? esc(prof.name).toUpperCase() : "";
+  document.getElementById("statusStrip").style.display =
+    (layout && layout.showStatusStrip) ? "block" : "none";
+}
+function renderSections() {
+  var container = document.getElementById("sections");
+  tiles = [];
+  var prof = profileById(displayedProfile);
+  if (!prof) { container.innerHTML = ""; return; }
+  var html = "";
+  for (var si = 0; si < prof.sections.length; si++) {
+    var sec = prof.sections[si];
+    html += '<div class="group-title"><span class="stitle">' +
+      esc(sec.title) + "</span>";
+    if (editMode) {
+      html += '<span class="sctl" data-sop="up" data-si="' + si + '">&#8593;</span>' +
+        '<span class="sctl" data-sop="down" data-si="' + si + '">&#8595;</span>' +
+        '<span class="sctl" data-sop="rename" data-si="' + si + '">Rename</span>' +
+        '<span class="sctl" data-sop="cols" data-si="' + si + '">' +
+          sec.columns + ' col</span>' +
+        '<span class="sctl" data-sop="addbtn" data-si="' + si + '">+ Button</span>' +
+        '<span class="sctl danger" data-sop="del" data-si="' + si + '">&#10005;</span>';
+    }
+    html += '</div><div class="grid cols' + sec.columns + '">';
+    for (var bi = 0; bi < sec.buttons.length; bi++) {
+      var btn = sec.buttons[bi];
+      var act = resolveAction(btn);
+      if (!act && !editMode) continue;   // missing in Use mode: skip
+      html += '<div class="btn" data-si="' + si + '" data-bi="' + bi + '">' +
+        '<span class="blabel">' + esc(btn.label || (act ? act.label : btn.action)) + '</span>' +
+        '<span class="badge"></span>';
+      if (editMode) {
+        html += '<span class="ectl" data-op="left">&#9664;</span>' +
+          '<span class="ectl" data-op="right">&#9654;</span>' +
+          '<span class="ectl danger" data-op="del">&#10005;</span>';
+        if (!act) html += '<div style="font-size:11px;">missing in game</div>';
+      }
+      html += "</div>";
+    }
+    html += "</div>";
+  }
+  container.innerHTML = html;
+  var els = container.getElementsByClassName("btn");
+  for (var j = 0; j < els.length; j++) {
+    var el = els[j];
+    var b = prof.sections[parseInt(el.getAttribute("data-si"), 10)]
+      .buttons[parseInt(el.getAttribute("data-bi"), 10)];
+    tiles.push({
+      el: el, btn: b, fired: false, missing: !resolveAction(b),
+      badgeEl: el.getElementsByClassName("badge")[0] || null
+    });
+  }
+  applyStates();
+}
+
+/* Tile clicks + edit controls, via delegation. In Use mode a tile tap
+   fires; in Edit mode NOTHING fires — controls only exist in Edit mode
+   and tile taps open the editor instead. */
+document.getElementById("sections").onclick = function (ev) {
+  var t = ev.target || ev.srcElement;
+  if (!t || !t.getAttribute) return;
+  var sop = t.getAttribute("data-sop");
+  if (sop && editMode) {
+    sectionOp(sop, parseInt(t.getAttribute("data-si"), 10));
+    return;
+  }
+  var op = t.getAttribute("data-op");
+  var node = t;
+  while (node && !(node.className && String(node.className).indexOf("btn") >= 0
+                   && node.getAttribute && node.getAttribute("data-si") !== null)) {
+    node = node.parentNode;
+  }
+  if (!node) return;
+  var si = parseInt(node.getAttribute("data-si"), 10);
+  var bi = parseInt(node.getAttribute("data-bi"), 10);
+  if (editMode) {
+    if (op === "left") { moveButton(si, bi, -1); return; }
+    if (op === "right") { moveButton(si, bi, 1); return; }
+    if (op === "del") { removeButton(si, bi); return; }
+    openTileEditor(si, bi);
+    return;
+  }
+  fireTile(node, si, bi);
+};
+
+function fireTile(el, si, bi) {
+  var prof = profileById(displayedProfile);
+  if (!prof) return;
+  var btn = prof.sections[si].buttons[bi];
+  var act = resolveAction(btn);
+  if (!act) return;
+  var reg = null;
+  for (var i = 0; i < tiles.length; i++) {
+    if (tiles[i].el === el) { reg = tiles[i]; break; }
+  }
+  post("/api/trigger", { id: act.id }, function (status, data) {
+    if (status === 200 && data && data.ok) {
+      toast("&#10003; " + esc(data.message) + (data.mock ? " (mock ack)" : ""));
+      if (reg) {
+        reg.fired = true;
+        applyTileState(reg);
+        setTimeout(function () { reg.fired = false; applyTileState(reg); }, 900);
+      }
+    } else if (data && data.message) {
+      toast("&#10007; " + esc(btn.label || act.label) + ": " + esc(data.message));
+    } else if (data && data.error) {
+      toast("&#10007; " + esc(btn.label || act.label) + ": " + esc(data.error));
+    } else {
+      toast("&#10007; Trigger failed for " + esc(btn.label || act.label));
+    }
+  });
+}
+
+/* ================= stateful tiles ================= */
+var TRANSITION_STATES = { DEPLOYING: 1, RETRACTING: 1, COOLDOWN: 1, ALIGNING: 1 };
+var OFF_STATES = { RETRACTED: 1, CLOSED: 1, UNLOCKED: 1, OFF: 1, IDLE: 1, UNSPECIFIED: 1 };
+function stateClassFor(btn, states) {
+  var out = { cls: "", badge: null };
+  if (!btn || !btn.state || !states) return out;
+  var v = states[btn.state];
+  if (v === undefined || v === null) return out;
+  if (typeof v === "number") { out.badge = v; return out; }
+  var on, unavail = false;
+  if (typeof v === "object") {           // Availability {enabled, active}
+    if (!v.enabled) unavail = true;
+    on = !!v.active;
+  } else if (typeof v === "boolean") {
+    on = v;
+  } else {                               // enum string
+    if (TRANSITION_STATES[v]) { out.cls = "transition"; return out; }
+    if (btn.stateValue !== undefined && btn.stateValue !== null && btn.stateValue !== "") {
+      on = (v === btn.stateValue);
+    } else {
+      on = !OFF_STATES[v];
+    }
+  }
+  if (btn.invert) on = !on;
+  if (unavail) { out.cls = "unavailable"; return out; }
+  out.cls = on ? "on" : "off";
+  return out;
+}
+function applyTileState(reg) {
+  var cls = "btn";
+  if (editMode) cls += " editing";
+  var sc = stateClassFor(reg.btn, lastFrame ? lastFrame.states : null);
+  if (sc.cls) cls += " " + sc.cls;
+  if (reg.fired) cls += " fired";
+  if (reg.missing && editMode) cls += " missing";
+  reg.el.className = cls;
+  if (reg.badgeEl) {
+    reg.badgeEl.innerHTML = (sc.badge !== null && sc.badge !== undefined)
+      ? String(sc.badge) : "";
+  }
+}
+function applyStates() {
+  for (var i = 0; i < tiles.length; i++) applyTileState(tiles[i]);
+}
+
+/* ================= edit mode ================= */
+function setEditMode(on) {
+  editMode = on;
+  document.body.className = on ? "editing" : "";
+  document.getElementById("editbar").style.display = on ? "block" : "none";
+  document.getElementById("addSectionRow").style.display = on ? "block" : "none";
+  document.getElementById("editBtn").className = "bar-btn" + (on ? " active" : "");
+  renderSections();
+}
+document.getElementById("editBtn").onclick = function () { setEditMode(!editMode); };
+document.getElementById("editDone").onclick = function () { setEditMode(false); };
+
+function moveButton(si, bi, dir) {
+  var prof = profileById(displayedProfile);
+  var btns = prof.sections[si].buttons;
+  var ni = bi + dir;
+  if (ni < 0 || ni >= btns.length) return;
+  var tmp = btns[bi]; btns[bi] = btns[ni]; btns[ni] = tmp;
+  saveLayout(true); renderSections();
+}
+function removeButton(si, bi) {
+  var prof = profileById(displayedProfile);
+  prof.sections[si].buttons.splice(bi, 1);
+  saveLayout(true); renderSections();
+}
+function sectionOp(op, si) {
+  var prof = profileById(displayedProfile);
+  if (!prof) return;
+  var secs = prof.sections;
+  if (op === "up" && si > 0) {
+    var t1 = secs[si]; secs[si] = secs[si - 1]; secs[si - 1] = t1;
+  } else if (op === "down" && si < secs.length - 1) {
+    var t2 = secs[si]; secs[si] = secs[si + 1]; secs[si + 1] = t2;
+  } else if (op === "rename") {
+    var name = prompt("Section title:", secs[si].title);
+    if (name === null || !name.replace(/\s/g, "")) return;
+    secs[si].title = name;
+  } else if (op === "cols") {
+    secs[si].columns = secs[si].columns >= 4 ? 2 : secs[si].columns + 1;
+  } else if (op === "del") {
+    if (!confirm("Delete section \"" + secs[si].title + "\" and its buttons?")) return;
+    secs.splice(si, 1);
+  } else if (op === "addbtn") {
+    openPicker(si);
+    return;
+  } else {
+    return;
+  }
+  saveLayout(true); renderSections();
+}
+document.getElementById("addSectionBtn").onclick = function () {
+  if (!editMode) return;
+  var prof = profileById(displayedProfile);
+  var name = prompt("New section title:", "New Section");
+  if (name === null || !name.replace(/\s/g, "")) return;
+  prof.sections.push({
+    id: "sec-" + new Date().getTime(), title: name, columns: 3, buttons: []
+  });
+  saveLayout(true); renderSections();
+};
+
+/* ---- add-button picker ---- */
+var pickerSection = -1;
+function openPicker(si) {
+  pickerSection = si;
+  renderPicker();
+  document.getElementById("picker").className = "modal open";
+}
+function closePicker() {
+  document.getElementById("picker").className = "modal";
+  pickerSection = -1;
+}
+document.getElementById("pickerClose").onclick = closePicker;
+function inProfile(actionId) {
+  var prof = profileById(displayedProfile);
+  if (!prof) return false;
+  for (var si = 0; si < prof.sections.length; si++) {
+    var btns = prof.sections[si].buttons;
+    for (var bi = 0; bi < btns.length; bi++) {
+      if (btns[bi].action === actionId || btns[bi].mockAction === actionId) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+function renderPicker() {
+  var prof = profileById(displayedProfile);
+  if (!prof || pickerSection < 0 || !prof.sections[pickerSection]) {
+    closePicker();
+    return;
+  }
+  document.getElementById("pickerTitle").innerHTML =
+    "Add button to " + esc(prof.sections[pickerSection].title);
+  var html = "";
+  for (var g in actionsGroups) {
+    if (!actionsGroups.hasOwnProperty(g)) continue;
+    var list = actionsGroups[g];
+    var any = false;
+    for (var i = 0; i < list.length; i++) {
+      if (!inProfile(list[i].id)) { any = true; break; }
+    }
+    if (!any) continue;
+    html += '<div class="group-title">' + esc(g) + "</div>";
+    for (var j = 0; j < list.length; j++) {
+      if (inProfile(list[j].id)) continue;
+      html += '<div class="pick-item" data-pick="' + esc(list[j].id) + '">' +
+        esc(list[j].label) +
+        (list[j].holdable ? ' <span class="grp">hold</span>' : "") +
+        "</div>";
+    }
+  }
+  if (!html) html = '<div class="hint">Every available action is already on this profile.</div>';
+  var body = document.getElementById("pickerBody");
+  body.innerHTML = html;
+  var items = body.getElementsByClassName("pick-item");
+  for (var k = 0; k < items.length; k++) {
+    (function (item) {
+      item.onclick = function () {
+        addButton(pickerSection, item.getAttribute("data-pick"));
+      };
+    })(items[k]);
+  }
+}
+function addButton(si, actionId) {
+  var prof = profileById(displayedProfile);
+  var act = actionsMap[actionId];
+  if (!act) return;
+  var btn = { action: actionId, label: act.label };
+  var hint = BINDING_HINTS[actionId];
+  if (hint) {
+    btn.state = hint[0];
+    if (hint[1]) btn.stateValue = hint[1];
+  }
+  prof.sections[si].buttons.push(btn);
+  saveLayout(true);
+  renderSections();
+  if (pickerSection >= 0) renderPicker();
+}
+
+/* ---- tile editor ---- */
+var teSi = -1, teBi = -1;
+function openTileEditor(si, bi) {
+  var prof = profileById(displayedProfile);
+  var btn = prof.sections[si].buttons[bi];
+  teSi = si; teBi = bi;
+  document.getElementById("te-label").value = btn.label || "";
+  var act = resolveAction(btn);
+  document.getElementById("te-action").innerHTML = esc(btn.action) +
+    (btn.mockAction ? " (mock: " + esc(btn.mockAction) + ")" : "") +
+    (act ? "" : " — not in the current action list");
+  document.getElementById("te-holdwarn").style.display =
+    (act && act.holdable) ? "block" : "none";
+  var sel = document.getElementById("te-state");
+  var html = "";
+  var found = false;
+  for (var i = 0; i < STATE_BINDINGS.length; i++) {
+    if (STATE_BINDINGS[i][0] === (btn.state || "")) found = true;
+    html += '<option value="' + esc(STATE_BINDINGS[i][0]) + '">' +
+      esc(STATE_BINDINGS[i][1]) + "</option>";
+  }
+  if (btn.state && !found) {
+    html += '<option value="' + esc(btn.state) + '">' +
+      esc(btn.state) + " (custom)</option>";
+  }
+  sel.innerHTML = html;
+  sel.value = btn.state || "";
+  document.getElementById("te-value").value = btn.stateValue || "";
+  document.getElementById("te-invert").checked = !!btn.invert;
+  var ssel = document.getElementById("te-section");
+  var sh = "";
+  for (var s = 0; s < prof.sections.length; s++) {
+    sh += '<option value="' + s + '">' + esc(prof.sections[s].title) + "</option>";
+  }
+  ssel.innerHTML = sh;
+  ssel.value = String(si);
+  document.getElementById("tileEditor").className = "modal open";
+}
+function closeTileEditor() {
+  document.getElementById("tileEditor").className = "modal";
+  teSi = -1; teBi = -1;
+}
+document.getElementById("teClose").onclick = closeTileEditor;
+document.getElementById("te-apply").onclick = function () {
+  if (teSi < 0) return;
+  var prof = profileById(displayedProfile);
+  var btn = prof.sections[teSi].buttons[teBi];
+  var label = document.getElementById("te-label").value.replace(/^\s+|\s+$/g, "");
+  if (label) btn.label = label;
+  var st = document.getElementById("te-state").value;
+  if (st) btn.state = st; else delete btn.state;
+  var sv = document.getElementById("te-value").value.replace(/^\s+|\s+$/g, "");
+  if (sv) btn.stateValue = sv; else delete btn.stateValue;
+  if (document.getElementById("te-invert").checked) btn.invert = true;
+  else delete btn.invert;
+  var target = parseInt(document.getElementById("te-section").value, 10);
+  if (target !== teSi) {
+    prof.sections[teSi].buttons.splice(teBi, 1);
+    prof.sections[target].buttons.push(btn);
+  }
+  saveLayout(true);
+  closeTileEditor();
+  renderSections();
+};
+document.getElementById("te-delete").onclick = function () {
+  if (teSi < 0) return;
+  var si = teSi, bi = teBi;
+  closeTileEditor();
+  removeButton(si, bi);
+};
+
+/* ================= drawer ================= */
+function openDrawer() {
+  document.getElementById("drawer").className = "open";
+  document.getElementById("scrim").className = "open";
+}
+function closeDrawer() {
+  document.getElementById("drawer").className = "";
+  document.getElementById("scrim").className = "";
+}
+document.getElementById("drawerBtn").onclick = openDrawer;
+document.getElementById("drawerClose").onclick = closeDrawer;
+document.getElementById("scrim").onclick = closeDrawer;
+
+function syncDrawerOptions() {
+  if (!layout) return;
+  document.getElementById("opt-autofollow").checked = !!layout.autoFollowShip;
+  document.getElementById("opt-statusstrip").checked = !!layout.showStatusStrip;
+}
+document.getElementById("opt-autofollow").onchange = function () {
+  if (!layout) return;
+  layout.autoFollowShip = this.checked;
+  saveLayout(true);
+  displayedProfile = currentProfileId();
+  renderTop(); renderSections(); renderDrawerProfiles();
+};
+document.getElementById("opt-statusstrip").onchange = function () {
+  if (!layout) return;
+  layout.showStatusStrip = this.checked;
+  saveLayout(true);
+  renderTop();
+};
+function renderDrawerProfiles() {
+  var box = document.getElementById("profileList");
+  if (!layout) { box.innerHTML = ""; return; }
+  var html = "";
+  html += '<div class="prof-row' + (!layout.pinnedProfile ? " active" : "") +
+    '" data-prof="__auto">Auto (follow ship)' +
+    (!layout.pinnedProfile && layout.autoFollowShip
+      ? '<span class="tag">ACTIVE</span>' : "") + "</div>";
+  for (var i = 0; i < layout.profiles.length; i++) {
+    var p = layout.profiles[i];
+    var tags = "";
+    if (layout.pinnedProfile === p.id) tags = "PINNED";
+    else if (!layout.pinnedProfile && displayedProfile === p.id) tags = "ACTIVE";
+    html += '<div class="prof-row' +
+      (displayedProfile === p.id ? " active" : "") + '" data-prof="' +
+      esc(p.id) + '">' + esc(p.name) +
+      (tags ? '<span class="tag">' + tags + "</span>" : "") + "</div>";
+  }
+  box.innerHTML = html;
+  var rows = box.getElementsByClassName("prof-row");
+  for (var j = 0; j < rows.length; j++) {
+    (function (row) {
+      row.onclick = function () {
+        var id = row.getAttribute("data-prof");
+        if (id === "__auto") {
+          layout.pinnedProfile = null;
+        } else {
+          layout.pinnedProfile = id;
+          layout.activeProfile = id;
+        }
+        saveLayout(true);
+        displayedProfile = currentProfileId();
+        renderTop(); renderSections(); renderDrawerProfiles();
+      };
+    })(rows[j]);
+  }
+}
+document.getElementById("addProfileBtn").onclick = function () {
+  if (!layout) return;
+  var cur = profileById(displayedProfile);
+  var name = prompt("Name for the new profile:", cur ? cur.name + " copy" : "New profile");
+  if (name === null || !name.replace(/\s/g, "")) return;
+  var base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "profile";
+  var id = base, n = 2;
+  while (idTaken(id)) { id = base + "-" + n; n++; }
+  var copy = JSON.parse(JSON.stringify(cur));
+  copy.id = id;
+  copy.name = name;
+  copy.matchClassNames = [];
+  copy.matchKeys = [];
+  layout.profiles.push(copy);
+  layout.pinnedProfile = id;
+  layout.activeProfile = id;
+  saveLayout(true);
+  displayedProfile = id;
+  renderTop(); renderSections(); renderDrawerProfiles();
+  toast("Profile \"" + esc(name) + "\" created and pinned. Edit its match keys later, or switch back to Auto.");
+};
+function idTaken(id) {
+  for (var i = 0; i < layout.profiles.length; i++) {
+    if (layout.profiles[i].id === id) return true;
+  }
+  return false;
+}
+
+/* ---- mock ship switcher ---- */
 function markShip(key) {
+  if (!key) return;
   currentShip = key;
   document.getElementById("ship-galaxy").className = "ship-btn" + (key === "galaxy" ? " active" : "");
   document.getElementById("ship-mole").className = "ship-btn" + (key === "mole" ? " active" : "");
@@ -172,61 +1038,17 @@ function setShip(key) {
   post("/api/ship", { ship: key }, function (status, data) {
     if (status === 200) {
       markShip(key);
-      logLine("Switched mock ship to " + (key === "galaxy" ? "RSI Galaxy" : "Argo MOLE"));
+      toast("Switched mock ship to " + (key === "galaxy" ? "RSI Galaxy" : "Argo MOLE"));
     }
   });
 }
+document.getElementById("ship-galaxy").onclick = function () { setShip("galaxy"); };
+document.getElementById("ship-mole").onclick = function () { setShip("mole"); };
 
-/* ---- action buttons ---- */
-function trigger(id, label, btn) {
-  post("/api/trigger", { id: id }, function (status, data) {
-    if (status === 200 && data && data.ok) {
-      logLine("&#10003; " + data.message + (data.mock ? " (mock ack)" : ""));
-      btn.className = "btn fired";
-      setTimeout(function () { btn.className = "btn"; }, 900);
-    } else if (data && data.message) {
-      logLine("&#10007; " + label + ": " + data.message);
-    } else if (data && data.error) {
-      logLine("&#10007; " + label + ": " + data.error);
-    } else {
-      logLine("&#10007; Trigger failed for " + label);
-    }
-  });
-}
-
-function buildButtons(groups) {
-  var html = "";
-  for (var group in groups) {
-    if (!groups.hasOwnProperty(group)) continue;
-    html += '<div class="group-title">' + group + '</div><div class="grid">';
-    var list = groups[group];
-    for (var i = 0; i < list.length; i++) {
-      html += '<div class="btn" data-id="' + list[i].id + '" data-label="' + list[i].label + '">' + list[i].label + '</div>';
-    }
-    html += '</div>';
-  }
-  var container = document.getElementById("groups");
-  container.innerHTML = html;
-  var btns = container.getElementsByClassName("btn");
-  for (var j = 0; j < btns.length; j++) {
-    (function (btn) {
-      btn.onclick = function () {
-        trigger(btn.getAttribute("data-id"), btn.getAttribute("data-label"), btn);
-      };
-    })(btns[j]);
-  }
-}
-
-/* ---- connection settings ---- */
+/* ================= connection settings (in drawer) ================= */
 var connDesired = false;
 var connWasLive = false;
 var connInputsLoaded = false;
-
-function setBadge(live) {
-  var b = document.getElementById("mockBadge");
-  if (live) { b.innerHTML = "LIVE"; b.className = "mock-badge live"; }
-  else { b.innerHTML = "MOCK DATA"; b.className = "mock-badge"; }
-}
 
 function renderConnection(c) {
   if (!c) return;
@@ -254,20 +1076,21 @@ function renderConnection(c) {
     st.innerHTML = "MOCK — not connected to the game. Mock data is shown.";
     st.className = "";
   }
-  setBadge(c.state === "live");
+  var dot = document.getElementById("connDot");
+  dot.className = "dot" + (c.state === "live" ? " live"
+    : c.state === "connecting" ? " connecting"
+    : c.state === "error" ? " error" : "");
   if (c.state === "live" && !connWasLive) {
     connWasLive = true;
     loadActions();
   }
   if (c.state !== "live") connWasLive = false;
 }
-
 function pollConnection() {
   getJSON("/api/connection", function (status, data) {
     if (status === 200) renderConnection(data);
   });
 }
-
 function settingsPayload() {
   var obj = {
     host: document.getElementById("cfg-host").value,
@@ -277,7 +1100,6 @@ function settingsPayload() {
   if (pw) obj.passphrase = pw;  // blank/absent = keep the saved one
   return obj;
 }
-
 function toggleConnect() {
   if (connDesired) {
     post("/api/connection", { connect: false }, function (status, data) {
@@ -292,71 +1114,85 @@ function toggleConnect() {
         document.getElementById("cfg-pass").value = "";
         renderConnection(data);
       } else {
-        logLine("&#10007; Could not save connection settings.");
+        toast("&#10007; Could not save connection settings.");
       }
     });
   }
 }
-
 function saveSettings() {
   post("/api/connection", settingsPayload(), function (status, data) {
     if (status === 200) {
       document.getElementById("cfg-pass").value = "";
       renderConnection(data);
-      logLine("Settings saved.");
+      toast("Settings saved.");
     } else {
-      logLine("&#10007; Could not save connection settings.");
+      toast("&#10007; Could not save connection settings.");
     }
   });
 }
-
 function clearPassphrase() {
   post("/api/connection", { clear_passphrase: true }, function (status, data) {
     if (status === 200) {
       document.getElementById("cfg-pass").value = "";
       renderConnection(data);
-      logLine("Saved passphrase cleared.");
+      toast("Saved passphrase cleared.");
     } else {
-      logLine("&#10007; Could not clear the passphrase.");
+      toast("&#10007; Could not clear the passphrase.");
     }
   });
 }
+document.getElementById("cfg-btn").onclick = toggleConnect;
+document.getElementById("cfg-save").onclick = saveSettings;
+document.getElementById("cfg-clear").onclick = clearPassphrase;
 
-function loadActions() {
-  getJSON("/api/actions", function (status, data) {
-    if (status === 200 && data && data.groups) buildButtons(data.groups);
-    else logLine("Could not load action list from bridge.");
-  });
-}
-
-/* ---- telemetry stream (SSE) ---- */
+/* ================= telemetry stream (SSE) ================= */
 function startStream() {
-  var conn = document.getElementById("conn");
   var source = new EventSource("/api/telemetry");
-  source.onopen = function () { conn.innerHTML = "Telemetry: stream connected to bridge"; };
-  source.onerror = function () { conn.innerHTML = "Telemetry: reconnecting&hellip;"; };
   source.onmessage = function (ev) {
     var t;
     try { t = JSON.parse(ev.data); } catch (e) { return; }
-    document.getElementById("s-ship").innerHTML = t.ship;
+    lastFrame = t;
+    document.getElementById("s-ship").innerHTML = esc(t.ship);
     document.getElementById("s-speed").innerHTML = Math.round(t.speed_ms);
     var q = document.getElementById("s-quantum");
-    q.innerHTML = t.quantum;
+    q.innerHTML = esc(t.quantum);
     q.className = "v" + (t.quantum === "In Quantum" || t.quantum === "Spooling" ? " q-active" : "");
     document.getElementById("s-fuel").innerHTML = t.fuel_pct;
-    var sh = document.getElementById("s-shield");
-    sh.innerHTML = t.shield_pct;
+    document.getElementById("s-shield").innerHTML = t.shield_pct;
     document.getElementById("s-crime").innerHTML = t.crimestat;
     document.getElementById("s-fps").innerHTML = t.fps;
     document.getElementById("s-ping").innerHTML = t.ping_ms;
-    if (t.ship_key && t.ship_key !== currentShip) markShip(t.ship_key);
-    setBadge(!!t.live);
-    conn.innerHTML = t.live ? "Telemetry: LIVE from game" : "Telemetry: mock stream (bridge)";
+    document.getElementById("barShip").innerHTML = esc(t.ship);
+    document.getElementById("barStats").innerHTML =
+      (t.live ? "LIVE" : "MOCK") + " &middot; " + t.fps + " fps &middot; " + t.ping_ms + " ms";
+    var dot = document.getElementById("connDot");
+    if (t.conn_state) {
+      dot.className = "dot" + (t.conn_state === "live" ? " live"
+        : t.conn_state === "connecting" ? " connecting"
+        : t.conn_state === "error" ? " error" : "");
+    }
+    if (t.ship_key) markShip(t.ship_key);
+    /* Profile auto-follow: switch when the stream's ship changes. */
+    if (layout) {
+      var pid = currentProfileId();
+      if (pid !== displayedProfile) {
+        displayedProfile = pid;
+        if (layout.autoFollowShip && !layout.pinnedProfile) {
+          layout.activeProfile = pid;
+          saveLayout(true);
+        }
+        renderTop();
+        renderSections();
+        renderDrawerProfiles();
+      }
+    }
+    applyStates();
   };
 }
 
-/* ---- boot ---- */
+/* ================= boot ================= */
 markShip("galaxy");
+loadLayout();
 loadActions();
 pollConnection();
 setInterval(pollConnection, 3000);

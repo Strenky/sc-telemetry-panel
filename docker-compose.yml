@@ -31,6 +31,10 @@ services:
       # Persisted panel connection settings (host/port/connect intent and
       # a panel-saved passphrase — runtime state only, never in git).
       BRIDGE_STATE_FILE: "/data/connection.json"
+      # Persisted panel layout (profiles/sections/buttons, edited from
+      # the panel's Edit mode — runtime state only, never in git).
+      # Seeded with starter profiles for the whole hangar on first run.
+      BRIDGE_LAYOUT_FILE: "/data/layout.json"
       # --- Live mode -------------------------------------------------------
       # The game's telemetry service is a gRPC server on the GAMING PC,
       # port 2942. Where the bridge dials depends on where it runs:

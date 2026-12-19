@@ -2,4 +2,6 @@
 .env
 # Persisted panel settings — can hold a panel-saved passphrase. Never commit.
 connection.json
+# Persisted panel layout (runtime state, edited from the panel).
+layout.json
 __pycache__/

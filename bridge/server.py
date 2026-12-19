@@ -28,14 +28,33 @@ reloads and container restarts without editing .env.
 Endpoints:
   GET  /                 panel page
   GET  /api/actions      triggerable actions (live list when connected,
-                         otherwise the mock 24)
-  GET  /api/telemetry    SSE stream (~5 updates/sec), mock or live data
+                         otherwise the mock 24); each action carries its
+                         "holdable" flag
+  GET  /api/telemetry    SSE stream (~5 updates/sec), mock or live data.
+                         Payloads carry a "states" dict (see _convert and
+                         MockState) that stateful panel tiles bind to,
+                         plus the vehicle's raw "class_name" for
+                         profile auto-follow.
   GET  /api/connection   connection settings + status
   POST /api/connection   {"host","port","connect":true|false,
                           "passphrase":"..." (blank/absent = keep saved),
                           "clear_passphrase":true}
+  GET  /api/layout       the panel layout document (profiles / sections /
+                         buttons), seeded with starter profiles for
+                         Kevin's hangar on first run
+  POST /api/layout       replace the layout document (validated, then
+                         persisted atomically to BRIDGE_LAYOUT_FILE)
   POST /api/ship         {"ship": "galaxy"|"mole"}  switch mock ship
   POST /api/trigger      {"id": "<action>"}         trigger action -> ack
+
+Layout model (docs/panel-layout-strategy.md): a button is a reference —
+{"action": live action id, "mockAction": optional mock-mode alias id,
+"label": override, "state": states-dict key, "stateValue": enum value
+for radio/enum bindings, "invert": bool}. Position is array order.
+Profiles match ships on exact "matchClassNames" or tolerant "matchKeys"
+(normalised substring of the stream's class_name). The panel resolves
+the active profile: layout "pinnedProfile" (manual override) wins, else
+"autoFollowShip" follows the stream, else "activeProfile".
 """
 
 import json
@@ -58,6 +77,8 @@ PASSPHRASE = os.environ.get("TELEMETRY_PASSPHRASE", "")
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATE_FILE = os.environ.get(
     "BRIDGE_STATE_FILE", os.path.join(HERE, "connection.json"))
+LAYOUT_FILE = os.environ.get(
+    "BRIDGE_LAYOUT_FILE", os.path.join(HERE, "layout.json"))
 # In Docker the page is copied next to the server; locally it lives in ../panel
 PAGE_CANDIDATES = [os.path.join(HERE, "index.html"),
                    os.path.join(HERE, "..", "panel", "index.html")]
@@ -75,38 +96,88 @@ except Exception as exc:  # pragma: no cover - depends on environment
 # ---------------------------------------------------------------- mock data
 
 SHIPS = {
-    "galaxy": {"name": "RSI Galaxy", "role": "Hauler", "max_speed": 138},
-    "mole":   {"name": "Argo MOLE", "role": "Mining", "max_speed": 160},
+    "galaxy": {"name": "RSI Galaxy", "role": "Hauler", "max_speed": 138,
+               "class_name": "RSI_Galaxy"},
+    "mole":   {"name": "Argo MOLE", "role": "Mining", "max_speed": 160,
+               "class_name": "ARGO_MOLE"},
 }
 
 # Representative subset of plausible triggerable actions, grouped.
 # Live mode replaces this with the game's own ListTriggerableActions list.
+# "holdable" mirrors the game's flag: momentary actions get the panel's
+# ack flash only, never a latched state.
 ACTIONS = [
-    {"group": "Flight", "id": "flight.gear",        "label": "Landing Gear"},
-    {"group": "Flight", "id": "flight.vtol",        "label": "VTOL Mode"},
-    {"group": "Flight", "id": "flight.scm",         "label": "SCM Mode"},
-    {"group": "Flight", "id": "flight.nav",         "label": "NAV Mode"},
-    {"group": "Flight", "id": "flight.spool",       "label": "Spool Quantum Drive"},
-    {"group": "Flight", "id": "flight.boost",       "label": "Boost"},
-    {"group": "Flight", "id": "flight.decouple",    "label": "Decoupled Mode"},
-    {"group": "Flight", "id": "flight.speedlimiter", "label": "Speed Limiter"},
-    {"group": "Systems", "id": "sys.power",         "label": "Power On/Off"},
-    {"group": "Systems", "id": "sys.shields",       "label": "Shields Up"},
-    {"group": "Systems", "id": "sys.weapons",       "label": "Weapons Power"},
-    {"group": "Systems", "id": "sys.engines",       "label": "Engines Power"},
-    {"group": "Systems", "id": "sys.lights",        "label": "Exterior Lights"},
-    {"group": "Systems", "id": "sys.selfstatus",    "label": "Self Status"},
-    {"group": "Mining", "id": "mine.laser",         "label": "Mining Laser"},
-    {"group": "Mining", "id": "mine.jettison",      "label": "Jettison Cargo"},
-    {"group": "Mining", "id": "mine.fracture",      "label": "Fracture Mode"},
-    {"group": "Mining", "id": "mine.extract",       "label": "Extraction Mode"},
-    {"group": "Mining", "id": "mine.saddlebags",    "label": "Eject Saddle Bags"},
-    {"group": "Cargo/Doors", "id": "door.ramp",     "label": "Rear Ramp"},
-    {"group": "Cargo/Doors", "id": "door.bay",      "label": "Cargo Bay Doors"},
-    {"group": "Cargo/Doors", "id": "door.all",      "label": "Open All Doors"},
-    {"group": "Cargo/Doors", "id": "door.lock",     "label": "Lock All Doors"},
-    {"group": "Cargo/Doors", "id": "door.elevator", "label": "Cargo Elevator"},
+    {"group": "Flight", "id": "flight.gear",        "label": "Landing Gear", "holdable": False},
+    {"group": "Flight", "id": "flight.vtol",        "label": "VTOL Mode", "holdable": False},
+    {"group": "Flight", "id": "flight.scm",         "label": "SCM Mode", "holdable": False},
+    {"group": "Flight", "id": "flight.nav",         "label": "NAV Mode", "holdable": False},
+    {"group": "Flight", "id": "flight.spool",       "label": "Spool Quantum Drive", "holdable": False},
+    {"group": "Flight", "id": "flight.boost",       "label": "Boost", "holdable": True},
+    {"group": "Flight", "id": "flight.decouple",    "label": "Decoupled Mode", "holdable": False},
+    {"group": "Flight", "id": "flight.speedlimiter", "label": "Speed Limiter", "holdable": False},
+    {"group": "Systems", "id": "sys.power",         "label": "Power On/Off", "holdable": False},
+    {"group": "Systems", "id": "sys.shields",       "label": "Shields Up", "holdable": False},
+    {"group": "Systems", "id": "sys.weapons",       "label": "Weapons Power", "holdable": False},
+    {"group": "Systems", "id": "sys.engines",       "label": "Engines Power", "holdable": False},
+    {"group": "Systems", "id": "sys.lights",        "label": "Exterior Lights", "holdable": False},
+    {"group": "Systems", "id": "sys.selfstatus",    "label": "Self Status", "holdable": False},
+    {"group": "Mining", "id": "mine.laser",         "label": "Mining Laser", "holdable": True},
+    {"group": "Mining", "id": "mine.jettison",      "label": "Jettison Cargo", "holdable": False},
+    {"group": "Mining", "id": "mine.fracture",      "label": "Fracture Mode", "holdable": False},
+    {"group": "Mining", "id": "mine.extract",       "label": "Extraction Mode", "holdable": False},
+    {"group": "Mining", "id": "mine.saddlebags",    "label": "Eject Saddle Bags", "holdable": False},
+    {"group": "Cargo/Doors", "id": "door.ramp",     "label": "Rear Ramp", "holdable": False},
+    {"group": "Cargo/Doors", "id": "door.bay",      "label": "Cargo Bay Doors", "holdable": False},
+    {"group": "Cargo/Doors", "id": "door.all",      "label": "Open All Doors", "holdable": False},
+    {"group": "Cargo/Doors", "id": "door.lock",     "label": "Lock All Doors", "holdable": False},
+    {"group": "Cargo/Doors", "id": "door.elevator", "label": "Cargo Elevator", "holdable": False},
 ]
+
+
+def _default_states():
+    """Fake rich vehicle state, same keys the live converter emits.
+
+    Values mirror the binding table in docs/panel-layout-strategy.md:
+    bools, deployment/master-mode/quantum enum strings, Availability
+    dicts {"enabled","active"}, and countermeasure counts.
+    """
+    avail = lambda active=True: {"enabled": True, "active": active}
+    return {
+        "vehicle.lights_enabled": False,
+        "vehicle.flight.gear": "DEPLOYED",
+        "vehicle.flight.vtol": "RETRACTED",
+        "vehicle.flight.landed": True,
+        "vehicle.doors.open": "CLOSED",
+        "vehicle.doors.lock": "UNLOCKED",
+        "vehicle.power.powerplants": True,
+        "vehicle.power.engines": True,
+        "vehicle.power.weapons": True,
+        "vehicle.power.coolers": True,
+        "vehicle.power.life_support": True,
+        "vehicle.power.gravity_generators": True,
+        "vehicle.power.sensors": True,
+        "vehicle.power.shield_generators": True,
+        "vehicle.power.shield_emitters": True,
+        "vehicle.master_mode": "SCM",
+        "vehicle.master_mode.spooled": False,
+        "vehicle.quantum.state": "IDLE",
+        "vehicle.quantum.spool_ratio": 0.0,
+        "vehicle.quantum.calibration_ratio": 0.0,
+        "vehicle.boost.engaged": False,
+        "vehicle.boost.reserves": 1.0,
+        "vehicle.ifcs.coupled": avail(True),
+        "vehicle.ifcs.esp": avail(True),
+        "vehicle.ifcs.gravity_compensation": avail(True),
+        "vehicle.ifcs.g_safe": avail(True),
+        "vehicle.ifcs.cruise_mode": avail(False),
+        "vehicle.ifcs.speed_limiter": avail(False),
+        "vehicle.ifcs.proximity_assist": avail(True),
+        "vehicle.ifcs.stability": avail(True),
+        "weapons.staggered_fire": False,
+        "weapons.gimbals_locked": False,
+        "weapons.countermeasures.decoy": 30,
+        "weapons.countermeasures.noise": 10,
+    }
 
 
 class MockState:
@@ -123,6 +194,8 @@ class MockState:
         self.fps = 58
         self.ping = 32                 # ms
         self._qtimer = 0
+        self.states = _default_states()
+        self._transitions = {}         # states key -> [final value, ticks left]
 
     def set_ship(self, key):
         with self.lock:
@@ -132,6 +205,89 @@ class MockState:
                 self.quantum = "Idle"
                 return True
             return False
+
+    # -- mock action side effects --------------------------------------
+    def _deploy(self, key, deployed):
+        """Gear/VTOL-style toggle with a brief transition state."""
+        cur = self.states.get(key)
+        if deployed:
+            if cur != "DEPLOYED":
+                self.states[key] = "DEPLOYING"
+                self._transitions[key] = ["DEPLOYED", 5]
+        else:
+            if cur != "RETRACTED":
+                self.states[key] = "RETRACTING"
+                self._transitions[key] = ["RETRACTED", 5]
+
+    def _toggle_avail(self, key):
+        av = self.states.get(key)
+        if isinstance(av, dict):
+            av["active"] = not av.get("active")
+
+    def apply_action(self, action_id):
+        """Flip mock states when a (mock or live-style) action fires,
+        so stateful tiles are testable without the game."""
+        with self.lock:
+            s = self.states
+            if action_id in ("flight.gear", "v_gear"):
+                self._deploy("vehicle.flight.gear",
+                             s.get("vehicle.flight.gear")
+                             in ("RETRACTED", "RETRACTING"))
+                if s.get("vehicle.flight.gear") in ("DEPLOYING", "DEPLOYED"):
+                    s["vehicle.flight.landed"] = False
+            elif action_id in ("flight.vtol", "v_vtol"):
+                self._deploy("vehicle.flight.vtol",
+                             s.get("vehicle.flight.vtol")
+                             in ("RETRACTED", "RETRACTING"))
+            elif action_id in ("sys.lights", "v_lights"):
+                s["vehicle.lights_enabled"] = not s["vehicle.lights_enabled"]
+            elif action_id == "v_lights_on":
+                s["vehicle.lights_enabled"] = True
+            elif action_id == "v_lights_off":
+                s["vehicle.lights_enabled"] = False
+            elif action_id in ("sys.power", "v_power_all"):
+                s["vehicle.power.powerplants"] = \
+                    not s["vehicle.power.powerplants"]
+            elif action_id in ("sys.engines", "v_power_engines"):
+                s["vehicle.power.engines"] = not s["vehicle.power.engines"]
+            elif action_id in ("sys.weapons", "v_power_weapons"):
+                s["vehicle.power.weapons"] = not s["vehicle.power.weapons"]
+            elif action_id in ("sys.shields", "v_power_shields"):
+                s["vehicle.power.shield_generators"] = \
+                    not s["vehicle.power.shield_generators"]
+            elif action_id in ("flight.scm", "v_master_mode_scm"):
+                s["vehicle.master_mode"] = "SCM"
+            elif action_id in ("flight.nav", "v_master_mode_nav"):
+                s["vehicle.master_mode"] = "NAVIGATION"
+            elif action_id == "v_master_mode_stealth":
+                s["vehicle.master_mode"] = "STEALTH"
+            elif action_id in ("flight.decouple", "v_decoupled"):
+                self._toggle_avail("vehicle.ifcs.coupled")
+            elif action_id in ("flight.speedlimiter", "v_speed_limiter"):
+                self._toggle_avail("vehicle.ifcs.speed_limiter")
+            elif action_id in ("flight.boost", "v_boost"):
+                s["vehicle.boost.engaged"] = True
+                self._transitions["vehicle.boost.engaged"] = [False, 4]
+            elif action_id in ("door.all", "v_doors"):
+                s["vehicle.doors.open"] = (
+                    "CLOSED" if s["vehicle.doors.open"] == "OPENED"
+                    else "OPENED")
+            elif action_id in ("door.lock", "v_doors_lock"):
+                s["vehicle.doors.lock"] = (
+                    "UNLOCKED" if s["vehicle.doors.lock"] == "LOCKED"
+                    else "LOCKED")
+            elif action_id in ("door.ramp", "v_ramp",
+                               "door.bay", "v_cargo_doors",
+                               "door.elevator", "v_cargo_elevator"):
+                s["vehicle.doors.open"] = (
+                    "CLOSED" if s["vehicle.doors.open"] == "OPENED"
+                    else "OPENED")
+            elif action_id == "v_countermeasures_decoy":
+                if s["weapons.countermeasures.decoy"] > 0:
+                    s["weapons.countermeasures.decoy"] -= 1
+            elif action_id == "v_countermeasures_noise":
+                if s["weapons.countermeasures.noise"] > 0:
+                    s["weapons.countermeasures.noise"] -= 1
 
     def tick(self):
         with self.lock:
@@ -159,11 +315,41 @@ class MockState:
             self.shields = max(72.0, min(100.0, self.shields + random.uniform(-1.5, 1.5)))
             self.fps = max(24, min(90, self.fps + random.randint(-3, 3)))
             self.ping = max(18, min(90, self.ping + random.randint(-2, 2)))
+            # Settle any in-flight state transitions (gear deploying…).
+            for key in list(self._transitions):
+                final, left = self._transitions[key]
+                left -= 1
+                if left <= 0:
+                    self.states[key] = final
+                    del self._transitions[key]
+                else:
+                    self._transitions[key] = [final, left]
+            # Keep the rich states in step with the quantum state machine.
+            s = self.states
+            if self.quantum == "Spooling":
+                s["vehicle.quantum.state"] = "ALIGNING"
+                s["vehicle.master_mode.spooled"] = True
+                s["vehicle.quantum.spool_ratio"] = min(
+                    1.0, s["vehicle.quantum.spool_ratio"] + 0.25)
+            elif self.quantum == "In Quantum":
+                s["vehicle.quantum.state"] = "TRAVELING"
+                s["vehicle.quantum.spool_ratio"] = 1.0
+                if s["vehicle.flight.gear"] == "DEPLOYED":
+                    s["vehicle.flight.gear"] = "RETRACTED"
+                s["vehicle.flight.landed"] = False
+            elif self.quantum == "Cooldown":
+                s["vehicle.quantum.state"] = "COOLDOWN"
+                s["vehicle.master_mode.spooled"] = False
+            else:
+                s["vehicle.quantum.state"] = "IDLE"
+                s["vehicle.master_mode.spooled"] = False
+                s["vehicle.quantum.spool_ratio"] = 0.0
             return {
                 "mock": True,
                 "live": False,
                 "ship": ship["name"],
                 "ship_key": self.ship,
+                "class_name": ship["class_name"],
                 "role": ship["role"],
                 "speed_ms": round(self.speed, 1),
                 "quantum": self.quantum,
@@ -172,6 +358,7 @@ class MockState:
                 "crimestat": self.crimestat,
                 "fps": self.fps,
                 "ping_ms": self.ping,
+                "states": json.loads(json.dumps(self.states)),
                 "ts": int(time.time()),
             }
 
@@ -256,6 +443,372 @@ class ConnectionSettings:
 
 
 SETTINGS = ConnectionSettings()
+
+# ------------------------------------------------------------------- layout
+#
+# The panel layout (profiles -> sections -> buttons) lives server-side
+# in LAYOUT_FILE, edited as a whole from the panel via GET/POST
+# /api/layout. See docs/panel-layout-strategy.md for the model.
+#
+# Starter profiles cover Kevin's whole hangar. Button "action" ids are
+# the live game's action names as best known (v_* convention, plus the
+# confirmed lights_controller ids v_lights / v_lights_on / v_lights_off);
+# any id the current game doesn't expose degrades gracefully — skipped
+# in Use mode, shown as "missing" in Edit mode, where it can be rebound
+# from the real action list. "mockAction" is the mock-mode alias so the
+# same profiles work against the bridge's mock action list.
+# "matchClassNames" are plausible exact class_names (unverified — the
+# stream's real strings vary by patch); "matchKeys" do the real work:
+# normalised substrings of class_name (e.g. "galaxy", "mole").
+
+def _btn(action, label, mock=None, state=None, value=None, invert=False):
+    b = {"action": action, "label": label}
+    if mock:
+        b["mockAction"] = mock
+    if state:
+        b["state"] = state
+    if value is not None:
+        b["stateValue"] = value
+    if invert:
+        b["invert"] = True
+    return b
+
+
+def _sec(sid, title, buttons, columns=3):
+    return {"id": sid, "title": title, "columns": columns,
+            "buttons": buttons}
+
+
+def _flight_sec():
+    return _sec("sec-flight", "Flight", [
+        _btn("v_gear", "Landing Gear", "flight.gear",
+             "vehicle.flight.gear", "DEPLOYED"),
+        _btn("v_vtol", "VTOL", "flight.vtol",
+             "vehicle.flight.vtol", "DEPLOYED"),
+        _btn("v_lights", "Lights", "sys.lights",
+             "vehicle.lights_enabled"),
+        _btn("v_quantum_spool", "Spool Quantum", "flight.spool",
+             "vehicle.master_mode.spooled"),
+        _btn("v_boost", "Boost", "flight.boost",
+             "vehicle.boost.engaged"),
+        _btn("v_decoupled", "Decoupled", "flight.decouple",
+             "vehicle.ifcs.coupled", None, True),
+        _btn("v_speed_limiter", "Speed Limiter", "flight.speedlimiter",
+             "vehicle.ifcs.speed_limiter"),
+        _btn("v_self_status", "Self Status", "sys.selfstatus"),
+    ])
+
+
+def _master_sec():
+    return _sec("sec-master", "Master Modes", [
+        _btn("v_master_mode_scm", "SCM", "flight.scm",
+             "vehicle.master_mode", "SCM"),
+        _btn("v_master_mode_nav", "NAV", "flight.nav",
+             "vehicle.master_mode", "NAVIGATION"),
+        _btn("v_master_mode_stealth", "Stealth", None,
+             "vehicle.master_mode", "STEALTH"),
+    ])
+
+
+def _power_sec():
+    return _sec("sec-power", "Power", [
+        _btn("v_power_all", "Power", "sys.power",
+             "vehicle.power.powerplants"),
+        _btn("v_power_engines", "Engines", "sys.engines",
+             "vehicle.power.engines"),
+        _btn("v_power_weapons", "Weapons", "sys.weapons",
+             "vehicle.power.weapons"),
+        _btn("v_power_shields", "Shields", "sys.shields",
+             "vehicle.power.shield_generators"),
+        _btn("v_power_coolers", "Coolers", None,
+             "vehicle.power.coolers"),
+        _btn("v_power_sensors", "Sensors", None,
+             "vehicle.power.sensors"),
+    ])
+
+
+def _systems_sec():
+    return _sec("sec-systems", "Systems", [
+        _btn("v_doors", "Doors Open", "door.all",
+             "vehicle.doors.open", "OPENED"),
+        _btn("v_doors_lock", "Doors Lock", "door.lock",
+             "vehicle.doors.lock", "LOCKED"),
+        _btn("v_countermeasures_decoy", "Decoy", None,
+             "weapons.countermeasures.decoy"),
+        _btn("v_countermeasures_noise", "Noise", None,
+             "weapons.countermeasures.noise"),
+        _btn("v_self_status", "Self Status", "sys.selfstatus"),
+    ])
+
+
+def _cargo_sec():
+    return _sec("sec-cargo", "Cargo & Doors", [
+        _btn("v_ramp", "Rear Ramp", "door.ramp",
+             "vehicle.doors.open", "OPENED"),
+        _btn("v_cargo_doors", "Cargo Bay Doors", "door.bay",
+             "vehicle.doors.open", "OPENED"),
+        _btn("v_cargo_elevator", "Cargo Elevator", "door.elevator"),
+        _btn("v_doors", "Open All Doors", "door.all",
+             "vehicle.doors.open", "OPENED"),
+        _btn("v_doors_lock", "Lock All Doors", "door.lock",
+             "vehicle.doors.lock", "LOCKED"),
+    ])
+
+
+def _mining_sec():
+    return _sec("sec-mining", "Mining", [
+        _btn("v_mining_laser", "Mining Laser", "mine.laser"),
+        _btn("v_mining_fracture", "Fracture Mode", "mine.fracture"),
+        _btn("v_mining_extract", "Extraction Mode", "mine.extract"),
+        _btn("v_mining_jettison", "Jettison Cargo", "mine.jettison"),
+        _btn("v_mining_eject_saddlebags", "Eject Saddle Bags",
+             "mine.saddlebags"),
+    ])
+
+
+def _combat_sec():
+    return _sec("sec-combat", "Combat", [
+        _btn("v_staggered_fire", "Staggered Fire", None,
+             "weapons.staggered_fire"),
+        _btn("v_gimbals_lock", "Gimbals Lock", None,
+             "weapons.gimbals_locked"),
+        _btn("v_countermeasures_decoy", "Decoy", None,
+             "weapons.countermeasures.decoy"),
+        _btn("v_countermeasures_noise", "Noise", None,
+             "weapons.countermeasures.noise"),
+        _btn("v_launch_missile", "Launch Missile", None),
+    ])
+
+
+def _salvage_sec():
+    return _sec("sec-salvage", "Salvage", [
+        _btn("v_salvage_fracture", "Fracture", "mine.fracture"),
+        _btn("v_salvage_extract", "Extraction", "mine.extract"),
+        _btn("v_tractor_beam", "Tractor Beam", None),
+    ])
+
+
+def _profile(pid, name, class_names, keys, sections):
+    return {"id": pid, "name": name,
+            "matchClassNames": class_names, "matchKeys": keys,
+            "sections": sections}
+
+
+def default_layout():
+    """Seed layout: an 'All Ships' fallback (curated superset — it uses
+    the same live ids + mock aliases as the ship profiles, so it works
+    in both modes, unlike a raw dump of whichever action list happened
+    to be live at seed time) plus one profile per ship in the hangar.
+    Stable Flight / Master Modes / Power / Systems core with the role
+    section swapped in per ship (GameGlass/CDYN pattern)."""
+    profiles = [
+        _profile("all", "All Ships", [], [], [
+            _flight_sec(), _master_sec(), _cargo_sec(), _mining_sec(),
+            _combat_sec(), _power_sec(), _systems_sec()]),
+        _profile("galaxy", "RSI Galaxy", ["RSI_Galaxy"], ["galaxy"], [
+            _flight_sec(), _master_sec(), _cargo_sec(),
+            _power_sec(), _systems_sec()]),
+        _profile("mole", "Argo MOLE", ["ARGO_MOLE"], ["mole"], [
+            _flight_sec(), _master_sec(), _mining_sec(),
+            _power_sec(), _systems_sec()]),
+        _profile("pisces", "C8 Pisces",
+                 ["ANVL_Pisces", "ANVL_C8_Pisces"], ["pisces", "c8"], [
+                     _flight_sec(), _master_sec(), _cargo_sec(),
+                     _power_sec(), _systems_sec()]),
+        _profile("ursa", "Ursa Medivac",
+                 ["RSI_Ursa", "RSI_Ursa_Medivac"], ["ursa"], [
+                     _sec("sec-vehicle", "Vehicle", [
+                         _btn("v_lights", "Lights", "sys.lights",
+                              "vehicle.lights_enabled"),
+                         _btn("v_power_all", "Power", "sys.power",
+                              "vehicle.power.powerplants"),
+                         _btn("v_power_engines", "Engines", "sys.engines",
+                              "vehicle.power.engines"),
+                         _btn("v_self_status", "Self Status",
+                              "sys.selfstatus"),
+                     ]),
+                     _cargo_sec(), _systems_sec()]),
+        _profile("salvation", "RSI Salvation", ["RSI_Salvation"],
+                 ["salvation"], [
+                     _flight_sec(), _master_sec(), _salvage_sec(),
+                     _power_sec(), _systems_sec()]),
+        _profile("golem", "Drake Golem", ["DRAK_Golem"], ["golem"], [
+            _flight_sec(), _master_sec(), _mining_sec(),
+            _power_sec(), _systems_sec()]),
+        _profile("moth", "MOTH", [], ["moth"], [
+            _flight_sec(), _master_sec(), _power_sec(), _systems_sec()]),
+        _profile("gladius", "Aegis Gladius", ["AEGS_Gladius"],
+                 ["gladius"], [
+                     _flight_sec(), _master_sec(), _combat_sec(),
+                     _power_sec(), _systems_sec()]),
+        _profile("hornet", "F7C-M Super Hornet Mk II",
+                 ["ANVL_Hornet_F7CM", "ANVL_F7C_M_Super_Hornet_MkII"],
+                 ["hornet", "f7c"], [
+                     _flight_sec(), _master_sec(), _combat_sec(),
+                     _power_sec(), _systems_sec()]),
+        _profile("raft", "Argo RAFT", ["ARGO_RAFT"], ["raft"], [
+            _flight_sec(), _master_sec(), _cargo_sec(),
+            _power_sec(), _systems_sec()]),
+        _profile("arrow", "Anvil Arrow", ["ANVL_Arrow"], ["arrow"], [
+            _flight_sec(), _master_sec(), _combat_sec(),
+            _power_sec(), _systems_sec()]),
+        _profile("fury", "Mirai Fury", ["MRAI_Fury"], ["fury"], [
+            _flight_sec(), _master_sec(), _combat_sec(),
+            _power_sec(), _systems_sec()]),
+    ]
+    return {
+        "version": 1,
+        "activeProfile": "all",
+        "autoFollowShip": True,
+        "pinnedProfile": None,
+        "showStatusStrip": False,
+        "profiles": profiles,
+    }
+
+
+def _clean_str(value, cap):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value[:cap] if value else None
+
+
+def validate_layout(doc):
+    """Validate + normalise a layout document. Raises ValueError."""
+    if not isinstance(doc, dict):
+        raise ValueError("layout must be an object")
+    profiles_in = doc.get("profiles")
+    if not isinstance(profiles_in, list) or not profiles_in:
+        raise ValueError("layout.profiles must be a non-empty list")
+    if len(profiles_in) > 40:
+        raise ValueError("too many profiles")
+    profiles = []
+    seen_ids = set()
+    for p in profiles_in:
+        if not isinstance(p, dict):
+            raise ValueError("profile must be an object")
+        pid = _clean_str(p.get("id"), 64)
+        name = _clean_str(p.get("name"), 80)
+        if not pid or not name:
+            raise ValueError("profile needs id and name")
+        if pid in seen_ids:
+            raise ValueError("duplicate profile id: " + pid)
+        seen_ids.add(pid)
+        sections_in = p.get("sections")
+        if not isinstance(sections_in, list) or len(sections_in) > 30:
+            raise ValueError("profile %s: bad sections" % pid)
+        sections = []
+        for sec in sections_in:
+            if not isinstance(sec, dict):
+                raise ValueError("section must be an object")
+            sid = _clean_str(sec.get("id"), 64) or "sec"
+            title = _clean_str(sec.get("title"), 80) or "Section"
+            try:
+                columns = int(sec.get("columns", 3))
+            except (TypeError, ValueError):
+                columns = 3
+            columns = max(2, min(4, columns))
+            buttons_in = sec.get("buttons")
+            if not isinstance(buttons_in, list) or len(buttons_in) > 200:
+                raise ValueError("section %s: bad buttons" % sid)
+            buttons = []
+            for b in buttons_in:
+                if not isinstance(b, dict):
+                    raise ValueError("button must be an object")
+                action = _clean_str(b.get("action"), 160)
+                if not action:
+                    raise ValueError("button needs an action id")
+                btn = {"action": action,
+                       "label": _clean_str(b.get("label"), 80) or action}
+                mock = _clean_str(b.get("mockAction"), 160)
+                if mock:
+                    btn["mockAction"] = mock
+                state = _clean_str(b.get("state"), 120)
+                if state:
+                    btn["state"] = state
+                if "stateValue" in b:
+                    sv = b["stateValue"]
+                    if isinstance(sv, str):
+                        sv = sv.strip()[:40]
+                        if sv:
+                            btn["stateValue"] = sv
+                    elif isinstance(sv, bool) or \
+                            isinstance(sv, (int, float)):
+                        btn["stateValue"] = sv
+                if b.get("invert"):
+                    btn["invert"] = True
+                buttons.append(btn)
+            sections.append({"id": sid, "title": title,
+                             "columns": columns, "buttons": buttons})
+        prof = {"id": pid, "name": name, "sections": sections}
+        for field, cap in (("matchClassNames", 120), ("matchKeys", 64)):
+            vals = p.get(field)
+            cleaned = []
+            if isinstance(vals, list):
+                for v in vals[:20]:
+                    v = _clean_str(v, cap)
+                    if v:
+                        cleaned.append(v)
+            prof[field] = cleaned
+        profiles.append(prof)
+    active = _clean_str(doc.get("activeProfile"), 64) or "all"
+    if active not in seen_ids:
+        active = profiles[0]["id"]
+    pinned = _clean_str(doc.get("pinnedProfile"), 64)
+    if pinned not in seen_ids:
+        pinned = None
+    return {
+        "version": 1,
+        "activeProfile": active,
+        "autoFollowShip": bool(doc.get("autoFollowShip", True)),
+        "pinnedProfile": pinned,
+        "showStatusStrip": bool(doc.get("showStatusStrip", False)),
+        "profiles": profiles,
+    }
+
+
+class LayoutStore:
+    """Persisted panel layout, mirroring ConnectionSettings' pattern
+    (same atomic tmp + os.replace write). Seeds the hangar starter
+    profiles on first run."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.doc = None
+        try:
+            with open(LAYOUT_FILE) as fh:
+                self.doc = validate_layout(json.load(fh))
+        except Exception:
+            self.doc = None
+        if self.doc is None:
+            self.doc = default_layout()
+            self._persist(self.doc)
+
+    def _persist(self, doc):
+        tmp = LAYOUT_FILE + ".tmp"
+        try:
+            parent = os.path.dirname(LAYOUT_FILE)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent)
+            with open(tmp, "w") as fh:
+                json.dump(doc, fh)
+            os.replace(tmp, LAYOUT_FILE)
+        except Exception as exc:
+            print("[bridge] could not persist layout: %s" % exc)
+
+    def get(self):
+        with self.lock:
+            return json.loads(json.dumps(self.doc))
+
+    def save(self, doc):
+        cleaned = validate_layout(doc)  # raises ValueError
+        with self.lock:
+            self.doc = cleaned
+            self._persist(cleaned)
+            return json.loads(json.dumps(cleaned))
+
+
+LAYOUT = LayoutStore()
 
 # ------------------------------------------------------------- live gRPC client
 
@@ -436,12 +989,14 @@ class LiveClient:
     # -- frame conversion ---------------------------------------------------
     def _convert(self, resp):
         ship = "—"
+        class_name = ""
         role = ""
         speed = 0.0
         quantum = "Idle"
         fuel = 0.0
         shields = 0.0
         crime = 0
+        states = {}
         if resp.HasField("actor"):
             crime = int(resp.actor.state.crime_stat or 0)
         if resp.HasField("game") and resp.game.HasField("debug"):
@@ -450,22 +1005,97 @@ class LiveClient:
                 self._fps = int(round(dbg.fps))
             if dbg.HasField("network") and dbg.network.ping_ms:
                 self._ping = int(round(dbg.network.ping_ms))
+        if resp.HasField("weapons"):
+            w = resp.weapons
+            if w.HasField("settings"):
+                states["weapons.staggered_fire"] = \
+                    bool(w.settings.staggered_fire)
+                states["weapons.gimbals_locked"] = \
+                    bool(w.settings.gimbals_locked)
+            for cm in w.countermeasures:
+                tname = types_pb2.Countermeasures.CountermeasureType.Name(
+                    cm.type).replace("COUNTERMEASURE_TYPE_", "").lower()
+                if tname and tname != "unspecified":
+                    states["weapons.countermeasures." + tname] = \
+                        int(cm.amount)
         if resp.HasField("vehicle") and resp.vehicle.HasField("state"):
             v = resp.vehicle.state
             ship = v.class_name or v.name or "—"
+            class_name = v.class_name or ""
             role = v.manufacturer or ""
+            states["vehicle.lights_enabled"] = bool(v.lights_enabled)
+            if v.HasField("doors"):
+                states["vehicle.doors.open"] = types_pb2.VehicleDoorState \
+                    .DoorOpenState.Name(v.doors.open_state) \
+                    .replace("DOOR_OPEN_STATE_", "")
+                states["vehicle.doors.lock"] = types_pb2.VehicleDoorState \
+                    .DoorLockState.Name(v.doors.lock_state) \
+                    .replace("DOOR_LOCK_STATE_", "")
             if v.HasField("flight"):
-                speed = float(v.flight.instruments.speed or 0.0)
-                fuel = _pct(v.flight.instruments.hydrogen_fuel)
+                fl = v.flight
+                speed = float(fl.instruments.speed or 0.0)
+                fuel = _pct(fl.instruments.hydrogen_fuel)
+                if fl.HasField("state"):
+                    fst = fl.state
+                    states["vehicle.flight.landed"] = bool(fst.is_landed)
+                    for fname in ("gear", "vtol", "transformation"):
+                        if fst.HasField(fname):
+                            states["vehicle.flight." + fname] = \
+                                types_pb2.VehicleComponentDeploymentState \
+                                .Name(getattr(fst, fname)).replace(
+                                    "VEHICLE_COMPONENT_DEPLOYMENT_STATE_",
+                                    "")
+                if fl.HasField("settings"):
+                    st = fl.settings
+                    for fname in ("ifcs_coupled", "ifcs_esp",
+                                  "ifcs_gravity_compensation", "ifcs_g_safe",
+                                  "ifcs_cruise_mode", "ifcs_speed_limiter",
+                                  "ifcs_proximity_assist",
+                                  "ifcs_proximity_assist_landing",
+                                  "ifcs_stability", "ifcs_core",
+                                  "ifcs_wind_compensation",
+                                  "ifcs_command_behaviour"):
+                        if st.HasField(fname):
+                            av = getattr(st, fname)
+                            # key style matches the mock states and the
+                            # panel bindings: vehicle.ifcs.<name>
+                            states["vehicle." + fname.replace("_", ".", 1)] = {
+                                "enabled": bool(av.enabled),
+                                "active": bool(av.active)}
+                boost = fl.instruments.boost
+                states["vehicle.boost.engaged"] = bool(boost.engaged)
+                states["vehicle.boost.reserves"] = \
+                    round(float(boost.reserves or 0.0), 3)
+            if v.HasField("power"):
+                pw = v.power
+                for fname in ("powerplants", "engines", "weapons",
+                              "coolers", "life_support",
+                              "gravity_generators", "sensors",
+                              "shield_generators", "shield_emitters"):
+                    states["vehicle.power." + fname] = \
+                        bool(getattr(pw, fname))
             if v.HasField("shields"):
                 shields = _pct(v.shields.level)
+            if v.HasField("master_mode"):
+                states["vehicle.master_mode"] = types_pb2.VehicleMasterMode \
+                    .Name(v.master_mode.mode) \
+                    .replace("VEHICLE_MASTER_MODE_", "")
+                states["vehicle.master_mode.spooled"] = \
+                    bool(v.master_mode.spooled)
             if v.HasField("quantum_travel"):
-                qt = v.quantum_travel.state
-                if qt == types_pb2.QUANTUM_TRAVEL_STATE_TRAVELING:
+                qt = v.quantum_travel
+                qname = types_pb2.QuantumTravelState.Name(qt.state) \
+                    .replace("QUANTUM_TRAVEL_STATE_", "")
+                states["vehicle.quantum.state"] = qname
+                states["vehicle.quantum.spool_ratio"] = \
+                    round(float(qt.spool_ratio or 0.0), 3)
+                states["vehicle.quantum.calibration_ratio"] = \
+                    round(float(qt.calibration_ratio or 0.0), 3)
+                if qt.state == types_pb2.QUANTUM_TRAVEL_STATE_TRAVELING:
                     quantum = "In Quantum"
-                elif qt == types_pb2.QUANTUM_TRAVEL_STATE_ALIGNING:
+                elif qt.state == types_pb2.QUANTUM_TRAVEL_STATE_ALIGNING:
                     quantum = "Spooling"
-                elif qt == types_pb2.QUANTUM_TRAVEL_STATE_COOLDOWN:
+                elif qt.state == types_pb2.QUANTUM_TRAVEL_STATE_COOLDOWN:
                     quantum = "Cooldown"
                 elif v.HasField("master_mode") and v.master_mode.spooled:
                     quantum = "Spooling"
@@ -476,6 +1106,7 @@ class LiveClient:
             "live": True,
             "ship": ship,
             "ship_key": None,
+            "class_name": class_name,
             "role": role,
             "speed_ms": round(speed, 1),
             "quantum": quantum,
@@ -484,6 +1115,7 @@ class LiveClient:
             "crimestat": crime,
             "fps": self._fps,
             "ping_ms": self._ping,
+            "states": states,
             "ts": int(time.time()),
         }
 
@@ -580,16 +1212,20 @@ class Handler(BaseHTTPRequestHandler):
                 groups = {}
                 for a in LIVE.actions:
                     groups.setdefault(a["group"], []).append(
-                        {"id": a["id"], "label": a["label"]})
+                        {"id": a["id"], "label": a["label"],
+                         "holdable": bool(a.get("holdable"))})
                 self._send(200, {"mock": False, "live": True,
                                  "groups": groups})
             else:
                 groups = {}
                 for a in ACTIONS:
                     groups.setdefault(a["group"], []).append(
-                        {"id": a["id"], "label": a["label"]})
+                        {"id": a["id"], "label": a["label"],
+                         "holdable": bool(a.get("holdable"))})
                 self._send(200, {"mock": True, "live": False,
                                  "groups": groups})
+        elif self.path == "/api/layout":
+            self._send(200, LAYOUT.get())
         elif self.path == "/api/connection":
             self._send(200, connection_view())
         elif self.path == "/api/telemetry":
@@ -624,6 +1260,13 @@ class Handler(BaseHTTPRequestHandler):
         data = self._body_json()
         if self.path == "/api/trigger":
             self._trigger(data)
+        elif self.path == "/api/layout":
+            try:
+                saved = LAYOUT.save(data)
+            except ValueError as exc:
+                self._send(400, {"ok": False, "error": str(exc)})
+                return
+            self._send(200, {"ok": True, "layout": saved})
         elif self.path == "/api/connection":
             self._connection(data)
         elif self.path == "/api/ship":
@@ -659,6 +1302,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(404, {"ok": False, "error": "unknown action"})
             return
         print("[bridge] TRIGGER %s (%s) [mock]" % (match["id"], match["label"]))
+        STATE.apply_action(match["id"])
         self._send(200, {"ok": True, "mock": True, "live": False,
                          "id": match["id"], "label": match["label"],
                          "message": "Bridge received: " + match["label"]})
