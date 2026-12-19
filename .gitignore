@@ -1,3 +1,5 @@
 # Local config — holds the game telemetry passphrase. Never commit.
 .env
+# Persisted panel settings — can hold a panel-saved passphrase. Never commit.
+connection.json
 __pycache__/

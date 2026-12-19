@@ -32,6 +32,9 @@
   }
   #cfg-host { width: 150px; }
   #cfg-port { width: 76px; }
+  #cfg-pass { width: 200px; }
+  .settings .row2 { margin-top: 8px; }
+  #cfg-pass-state { font-size: 12px; color: #9fb9c9; }
   #cfg-status { font-size: 12px; margin-top: 8px; color: #9fb9c9; }
   #cfg-status.err { color: #ff9d6a; }
   #cfg-status.live { color: #4ade80; }
@@ -96,6 +99,12 @@
   <label>GAME PC</label><input id="cfg-host" type="text" autocomplete="off">
   <label>PORT</label><input id="cfg-port" type="number" autocomplete="off">
   <span class="ship-btn" id="cfg-btn" onclick="toggleConnect()">Connect</span>
+  <div class="row2">
+    <label>PASSPHRASE</label><input id="cfg-pass" type="password" autocomplete="off" placeholder="Leave blank to keep saved">
+    <span class="ship-btn" id="cfg-save" onclick="saveSettings()">Save</span>
+    <span class="ship-btn" id="cfg-clear" onclick="clearPassphrase()">Clear</span>
+    <span id="cfg-pass-state"></span>
+  </div>
   <div id="cfg-status">Connection: &hellip;</div>
 </div>
 
@@ -228,6 +237,8 @@ function renderConnection(c) {
     connInputsLoaded = true;
   }
   document.getElementById("cfg-btn").innerHTML = connDesired ? "Disconnect" : "Connect";
+  var ps = document.getElementById("cfg-pass-state");
+  if (ps) ps.innerHTML = c.passphrase_set ? "Passphrase: saved" : "Passphrase: not set";
   var st = document.getElementById("cfg-status");
   var target = c.host + ":" + c.port;
   if (c.state === "live") {
@@ -257,6 +268,16 @@ function pollConnection() {
   });
 }
 
+function settingsPayload() {
+  var obj = {
+    host: document.getElementById("cfg-host").value,
+    port: parseInt(document.getElementById("cfg-port").value, 10)
+  };
+  var pw = document.getElementById("cfg-pass").value;
+  if (pw) obj.passphrase = pw;  // blank/absent = keep the saved one
+  return obj;
+}
+
 function toggleConnect() {
   if (connDesired) {
     post("/api/connection", { connect: false }, function (status, data) {
@@ -264,13 +285,41 @@ function toggleConnect() {
       loadActions();
     });
   } else {
-    var host = document.getElementById("cfg-host").value;
-    var port = parseInt(document.getElementById("cfg-port").value, 10);
-    post("/api/connection", { host: host, port: port, connect: true }, function (status, data) {
-      if (status === 200) renderConnection(data);
-      else logLine("&#10007; Could not save connection settings.");
+    var obj = settingsPayload();
+    obj.connect = true;
+    post("/api/connection", obj, function (status, data) {
+      if (status === 200) {
+        document.getElementById("cfg-pass").value = "";
+        renderConnection(data);
+      } else {
+        logLine("&#10007; Could not save connection settings.");
+      }
     });
   }
+}
+
+function saveSettings() {
+  post("/api/connection", settingsPayload(), function (status, data) {
+    if (status === 200) {
+      document.getElementById("cfg-pass").value = "";
+      renderConnection(data);
+      logLine("Settings saved.");
+    } else {
+      logLine("&#10007; Could not save connection settings.");
+    }
+  });
+}
+
+function clearPassphrase() {
+  post("/api/connection", { clear_passphrase: true }, function (status, data) {
+    if (status === 200) {
+      document.getElementById("cfg-pass").value = "";
+      renderConnection(data);
+      logLine("Saved passphrase cleared.");
+    } else {
+      logLine("&#10007; Could not clear the passphrase.");
+    }
+  });
 }
 
 function loadActions() {

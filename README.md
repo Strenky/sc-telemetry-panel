@@ -94,17 +94,30 @@ automatically after restarts. The status line always shows one of
 MOCK / CONNECTING / LIVE / ERROR with the precise failing layer when
 there is one (TCP unreachable vs gRPC auth vs stream).
 
+The **passphrase** is set on the panel page too: type it into the
+settings area's passphrase field and press **Save** (or just press
+Connect — a typed passphrase is saved then as well). It is stored in
+the same persisted `connection.json`, survives restarts, and wins over
+`TELEMETRY_PASSPHRASE` in `.env`, which remains the first-boot
+default. Leaving the field blank keeps the saved passphrase; **Clear**
+removes the panel-saved one (the `.env` default, if any, then applies
+again). The panel only ever shows whether a passphrase is set — the
+bridge never sends the value back, never logs it, and the state file
+is gitignored runtime state, never committed.
+
 ### One-time setup on the gaming PC and Docker host
 
 1. In the game: Options → FOIP / Game Telemetry — enable **Game
    Telemetry** and **Game Telemetry Actions**, allow **network
    connections**, and note the **passphrase** (the menu entry copies it).
 2. On the gaming PC: allow **inbound TCP 2942** in Windows Firewall.
-3. On the Docker host: copy `.env.example` to `.env` (gitignored — the
-   passphrase never gets committed), set `TELEMETRY_PASSPHRASE`, and set
-   `MOCK_MODE=false` so the bridge auto-connects on boot. After editing
-   `.env`, recreate the container so it picks the values up:
-   `docker compose up -d`.
+3. On the Docker host: either save the passphrase from the panel's
+   settings area (step above — no file editing needed), or copy
+   `.env.example` to `.env` (gitignored — the passphrase never gets
+   committed) and set `TELEMETRY_PASSPHRASE` there as the default.
+   Set `MOCK_MODE=false` in `.env` so the bridge auto-connects on
+   boot. After editing `.env`, recreate the container so it picks the
+   values up: `docker compose up -d`.
    - Bridge on the gaming PC itself: `TELEMETRY_HOST` can stay
      `host.docker.internal`.
    - Bridge on another machine (the Mac mini): the panel's settings

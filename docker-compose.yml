@@ -28,7 +28,8 @@ services:
       # served whenever no live stream is flowing, whatever this says.
       MOCK_MODE: "${MOCK_MODE:-true}"
       BRIDGE_PORT: "8420"
-      # Persisted panel connection settings (host/port/connect intent).
+      # Persisted panel connection settings (host/port/connect intent and
+      # a panel-saved passphrase — runtime state only, never in git).
       BRIDGE_STATE_FILE: "/data/connection.json"
       # --- Live mode -------------------------------------------------------
       # The game's telemetry service is a gRPC server on the GAMING PC,

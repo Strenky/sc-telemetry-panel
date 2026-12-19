@@ -13,13 +13,17 @@ triggers. Two data sources:
           the game client by Sokren's sc-telemetry-deck project).
           The passphrase from the game's FOIP/Game Telemetry settings
           is sent as gRPC metadata `authorization: Bearer <passphrase>`
-          on every call; it comes from the TELEMETRY_PASSPHRASE env
-          var (the mini's .env) and is never served to the page.
+          on every call. It can be typed into the panel's settings
+          area and saved (see below); TELEMETRY_PASSPHRASE (the mini's
+          .env) is only the first-boot default. The value is never
+          served back to the page — the API exposes only whether one
+          is set — and is never logged.
 
-The panel page has a settings area (host/port + Connect/Disconnect)
-because the gaming PC has a dynamic IP. The chosen host/port and the
-connect intent are persisted server-side in BRIDGE_STATE_FILE so they
-survive page reloads and container restarts without editing .env.
+The panel page has a settings area (host/port + Connect/Disconnect,
+plus the passphrase field) because the gaming PC has a dynamic IP.
+The chosen host/port, the connect intent and a panel-saved passphrase
+are persisted server-side in BRIDGE_STATE_FILE so they survive page
+reloads and container restarts without editing .env.
 
 Endpoints:
   GET  /                 panel page
@@ -27,7 +31,9 @@ Endpoints:
                          otherwise the mock 24)
   GET  /api/telemetry    SSE stream (~5 updates/sec), mock or live data
   GET  /api/connection   connection settings + status
-  POST /api/connection   {"host","port","connect":true|false}
+  POST /api/connection   {"host","port","connect":true|false,
+                          "passphrase":"..." (blank/absent = keep saved),
+                          "clear_passphrase":true}
   POST /api/ship         {"ship": "galaxy"|"mole"}  switch mock ship
   POST /api/trigger      {"id": "<action>"}         trigger action -> ack
 """
@@ -174,20 +180,32 @@ STATE = MockState()
 
 # ------------------------------------------------------- connection settings
 
+_UNSET = object()
+
+
 class ConnectionSettings:
-    """Persisted host/port + connect intent (survives restarts)."""
+    """Persisted host/port + connect intent + panel-saved passphrase.
+
+    The passphrase lives only in the state file (runtime state in the
+    Docker volume — gitignored, never part of the repo). The env var
+    TELEMETRY_PASSPHRASE is the first-boot default; a panel-saved
+    passphrase wins over it. snapshot() deliberately excludes the
+    passphrase; read it via effective_passphrase() only.
+    """
 
     def __init__(self):
         self.lock = threading.Lock()
         self.host = ENV_HOST
         self.port = ENV_TPORT
         self.desired = not MOCK_MODE
+        self.passphrase = ""        # panel-saved; "" = use env default
         try:
             with open(STATE_FILE) as fh:
                 saved = json.load(fh)
             self.host = str(saved.get("host") or self.host)
             self.port = int(saved.get("port") or self.port)
             self.desired = bool(saved.get("desired", self.desired))
+            self.passphrase = str(saved.get("passphrase") or "")
         except Exception:
             pass  # no state file yet: env defaults apply
 
@@ -196,7 +214,16 @@ class ConnectionSettings:
             return {"host": self.host, "port": self.port,
                     "desired": self.desired}
 
-    def update(self, host=None, port=None, desired=None):
+    def effective_passphrase(self):
+        with self.lock:
+            return self.passphrase or PASSPHRASE
+
+    def passphrase_set(self):
+        return bool(self.effective_passphrase())
+
+    def update(self, host=None, port=None, desired=None,
+               passphrase=_UNSET, clear_passphrase=False):
+        """Apply + persist changes. Returns True if the passphrase changed."""
         with self.lock:
             if host:
                 self.host = host
@@ -204,8 +231,17 @@ class ConnectionSettings:
                 self.port = port
             if desired is not None:
                 self.desired = desired
+            changed = False
+            if clear_passphrase and self.passphrase:
+                self.passphrase = ""
+                changed = True
+            if passphrase is not _UNSET and passphrase != self.passphrase:
+                self.passphrase = passphrase
+                changed = True
             snap = {"host": self.host, "port": self.port,
                     "desired": self.desired}
+            if self.passphrase:
+                snap["passphrase"] = self.passphrase
         tmp = STATE_FILE + ".tmp"
         try:
             parent = os.path.dirname(STATE_FILE)
@@ -216,7 +252,7 @@ class ConnectionSettings:
             os.replace(tmp, STATE_FILE)
         except Exception as exc:
             print("[bridge] could not persist connection settings: %s" % exc)
-        return snap
+        return changed
 
 
 SETTINGS = ConnectionSettings()
@@ -235,8 +271,9 @@ def _classify_rpc_error(err):
     details = (err.details() or "").strip()
     if code == grpc.StatusCode.UNAUTHENTICATED:
         return ("gRPC auth failed: the game rejected the passphrase "
-                "(UNAUTHENTICATED). Set TELEMETRY_PASSPHRASE in the .env "
-                "next to docker-compose.yml and recreate the container.")
+                "(UNAUTHENTICATED). Check the passphrase saved on the "
+                "panel (or TELEMETRY_PASSPHRASE in the .env next to "
+                "docker-compose.yml) and reconnect.")
     if code == grpc.StatusCode.UNAVAILABLE:
         return ("gRPC service unavailable at target (UNAVAILABLE): %s. "
                 "TCP answered but the telemetry service did not — the game "
@@ -283,6 +320,10 @@ class LiveClient:
     def stop(self):
         self._stop.set()
         self._teardown()
+        thread = self._thread
+        if (thread and thread.is_alive()
+                and thread is not threading.current_thread()):
+            thread.join(timeout=3)  # let the old loop exit before a restart
         with self.lock:
             self.state = "mock"
             self.error = ""
@@ -341,8 +382,9 @@ class LiveClient:
                 self._stop.wait(5)
                 continue
             # Layer 2: gRPC + auth, proven with ListTriggerableActions.
-            metadata = (("authorization", "Bearer " + PASSPHRASE),) \
-                if PASSPHRASE else ()
+            passphrase = self.settings.effective_passphrase()
+            metadata = (("authorization", "Bearer " + passphrase),) \
+                if passphrase else ()
             channel = grpc.insecure_channel("%s:%d" % (host, port))
             stub = api_pb2_grpc.GameTelemetryServiceStub(channel)
             self._channel, self._stub = channel, stub
@@ -454,8 +496,9 @@ class LiveClient:
         if not live or stub is None:
             return (False, "NOT_CONNECTED",
                     "Not connected to the game (%s)" % self.state)
-        metadata = (("authorization", "Bearer " + PASSPHRASE),) \
-            if PASSPHRASE else ()
+        passphrase = self.settings.effective_passphrase()
+        metadata = (("authorization", "Bearer " + passphrase),) \
+            if passphrase else ()
         try:
             resp = stub.TriggerGameAction(
                 api_pb2.TriggerGameActionRequest(action_name=action_name),
@@ -500,7 +543,7 @@ def connection_view():
         "error": st["error"],
         "live": st["live"],
         "grpc_available": GRPC_AVAILABLE,
-        "passphrase_set": bool(PASSPHRASE),
+        "passphrase_set": SETTINGS.passphrase_set(),
         "mock_env": MOCK_MODE,
     }
 
@@ -624,6 +667,8 @@ class Handler(BaseHTTPRequestHandler):
         host = data.get("host")
         port = data.get("port")
         connect = data.get("connect")
+        passphrase = data.get("passphrase", _UNSET)
+        clear_passphrase = bool(data.get("clear_passphrase"))
         if host is not None:
             host = str(host).strip()
             if not host or len(host) > 255:
@@ -638,13 +683,29 @@ class Handler(BaseHTTPRequestHandler):
             if port < 1 or port > 65535:
                 self._send(400, {"ok": False, "error": "bad port"})
                 return
-        SETTINGS.update(host=host, port=port,
-                        desired=(bool(connect) if connect is not None
-                                 else None))
-        if connect is True:
-            LIVE.start()
-        elif connect is False:
+        if passphrase is not _UNSET:
+            if not isinstance(passphrase, str):
+                self._send(400, {"ok": False, "error": "bad passphrase"})
+                return
+            passphrase = passphrase.strip()
+            if len(passphrase) > 512:
+                self._send(400, {"ok": False, "error": "bad passphrase"})
+                return
+            if not passphrase:
+                passphrase = _UNSET  # blank field = keep the saved one
+        pass_changed = SETTINGS.update(
+            host=host, port=port,
+            desired=(bool(connect) if connect is not None else None),
+            passphrase=passphrase, clear_passphrase=clear_passphrase)
+        if connect is False:
             LIVE.stop()
+        else:
+            if pass_changed:
+                LIVE.stop()  # reconnect so the new passphrase takes effect
+            if connect is True:
+                LIVE.start()
+            elif pass_changed and SETTINGS.snapshot()["desired"]:
+                LIVE.start()
         view = connection_view()
         view["ok"] = True
         self._send(200, view)
