@@ -41,9 +41,17 @@ Endpoints:
                           "clear_passphrase":true}
   GET  /api/layout       the panel layout document (profiles / sections /
                          buttons), seeded with starter profiles for
-                         Kevin's hangar on first run
+                         Kevin's hangar on first run. Carries an integer
+                         "rev" that increments on every accepted save.
   POST /api/layout       replace the layout document (validated, then
-                         persisted atomically to BRIDGE_LAYOUT_FILE)
+                         persisted atomically to BRIDGE_LAYOUT_FILE).
+                         The posted "rev" must match the current rev:
+                         a stale screen posting an old rev gets
+                         409 {"ok": false, "error": "layout changed
+                         elsewhere", "layout": <current>} and nothing
+                         is overwritten. The SSE payload carries
+                         "layout_rev" so other screens notice a change
+                         and reload the layout themselves.
   POST /api/ship         {"ship": "galaxy"|"mole"}  switch mock ship
   POST /api/trigger      {"id": "<action>"}         trigger action -> ack
 
@@ -656,6 +664,7 @@ def default_layout():
     ]
     return {
         "version": 1,
+        "rev": 0,
         "activeProfile": "all",
         "autoFollowShip": True,
         "pinnedProfile": None,
@@ -755,8 +764,17 @@ def validate_layout(doc):
     pinned = _clean_str(doc.get("pinnedProfile"), 64)
     if pinned not in seen_ids:
         pinned = None
+    # Optimistic-concurrency revision (see LayoutStore.save). A layout
+    # saved before rev existed has none -> 0, so the first save from any
+    # tab still lands; anything not a sane non-negative int is also 0,
+    # which then conflicts (409) once the stored rev has advanced.
+    rev = doc.get("rev")
+    if isinstance(rev, bool) or not isinstance(rev, int) \
+            or rev < 0 or rev > 10 ** 12:
+        rev = 0
     return {
         "version": 1,
+        "rev": rev,
         "activeProfile": active,
         "autoFollowShip": bool(doc.get("autoFollowShip", True)),
         "pinnedProfile": pinned,
@@ -765,10 +783,26 @@ def validate_layout(doc):
     }
 
 
+class LayoutConflict(Exception):
+    """A save arrived carrying a stale rev: another screen saved first.
+    Carries the current stored document so the caller can hand it back
+    (409) and the stale screen can refresh instead of clobbering."""
+
+    def __init__(self, current):
+        Exception.__init__(self, "layout changed elsewhere")
+        self.current = current
+
+
 class LayoutStore:
     """Persisted panel layout, mirroring ConnectionSettings' pattern
     (same atomic tmp + os.replace write). Seeds the hangar starter
-    profiles on first run."""
+    profiles on first run.
+
+    Saves are optimistic-concurrency checked on the document's integer
+    "rev": the posted rev must equal the stored rev, and an accepted
+    save is stored with rev + 1. A tab left open on an old layout
+    therefore gets a LayoutConflict instead of silently overwriting a
+    newer layout edited on another screen."""
 
     def __init__(self):
         self.lock = threading.Lock()
@@ -798,9 +832,19 @@ class LayoutStore:
         with self.lock:
             return json.loads(json.dumps(self.doc))
 
+    def rev(self):
+        """Current layout revision, for the SSE payload (layout_rev)."""
+        with self.lock:
+            return self.doc.get("rev", 0)
+
     def save(self, doc):
         cleaned = validate_layout(doc)  # raises ValueError
         with self.lock:
+            current_rev = self.doc.get("rev", 0)
+            if cleaned["rev"] != current_rev:
+                raise LayoutConflict(
+                    json.loads(json.dumps(self.doc)))
+            cleaned["rev"] = current_rev + 1
             self.doc = cleaned
             self._persist(cleaned)
             return json.loads(json.dumps(cleaned))
@@ -1247,6 +1291,9 @@ class Handler(BaseHTTPRequestHandler):
                 st = LIVE.status()
                 payload["conn_state"] = st["state"]
                 payload["conn_error"] = st["error"]
+                # Lets screens notice a layout saved elsewhere and
+                # reload it (see the panel's SSE handler).
+                payload["layout_rev"] = LAYOUT.rev()
                 self.wfile.write(
                     ("data: " + json.dumps(payload) + "\n\n").encode())
                 self.wfile.flush()
@@ -1261,6 +1308,11 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/layout":
             try:
                 saved = LAYOUT.save(data)
+            except LayoutConflict as exc:
+                self._send(409, {"ok": False,
+                                 "error": "layout changed elsewhere",
+                                 "layout": exc.current})
+                return
             except ValueError as exc:
                 self._send(400, {"ok": False, "error": str(exc)})
                 return

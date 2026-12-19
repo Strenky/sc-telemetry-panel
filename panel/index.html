@@ -558,16 +558,94 @@ document.getElementById("showAllSectionsBtn").onclick = function () {
   renderSections();
 };
 
-/* ================= layout persistence ================= */
+/* ================= layout persistence =================
+   The layout document carries an integer "rev" (bridge/server.py):
+   a save must post the rev this screen last saw, and the bridge
+   stores it back with rev+1. If another screen saved first, the
+   bridge answers 409 with the current layout instead of letting this
+   stale screen overwrite it — we adopt that layout, drop the
+   conflicting edit, and say so. The SSE stream carries layout_rev,
+   so a screen also notices changes made elsewhere and reloads on
+   its own, before anyone tries to edit from stale state. */
+var saveInFlight = false;
+var saveDirty = false;       // edits landed while a save was in flight
+var saveDirtyQuiet = true;   // quiet flag for the queued re-send
+var layoutReloading = false; // an SSE-triggered layout reload is running
+function adoptExternalLayout(newLayout, msg) {
+  /* A layout that came from another screen: replace ours wholesale.
+     Close the picker / tile editor — their section/button indices
+     refer to the old layout and could edit the wrong tile. */
+  layout = newLayout;
+  layoutLoaded = true;
+  closePicker();
+  closeTileEditor();
+  displayedProfile = currentProfileId();
+  syncDrawerOptions();
+  renderTop();
+  renderSections();
+  renderDrawerProfiles();
+  if (msg) toast(msg);
+}
 function saveLayout(quiet) {
   if (!layout) return;
+  if (saveInFlight) {
+    /* Serialize: rapid edits in this tab queue one re-send of the
+       latest layout instead of racing saves that would conflict
+       with each other on rev. */
+    if (!saveDirty) { saveDirty = true; saveDirtyQuiet = !!quiet; }
+    else saveDirtyQuiet = saveDirtyQuiet && !!quiet;
+    return;
+  }
+  saveInFlight = true;
   post("/api/layout", layout, function (status, data) {
+    saveInFlight = false;
+    if (status === 409 && data && data.layout) {
+      /* Another screen saved first. Drop this screen's conflicting
+         edit (including any queued behind it) rather than clobber
+         the newer layout, and refresh to what is actually saved. */
+      saveDirty = false;
+      adoptExternalLayout(data.layout,
+        "&#8635; Layout was changed on another screen &mdash; " +
+        "this screen has been refreshed. Please redo that edit.");
+      return;
+    }
     if (status === 200 && data && data.layout) {
-      layout = data.layout;
+      if (saveDirty) {
+        /* Edits landed while this save was in flight and live only
+           in the local layout object: keep them, take just the new
+           rev, and re-send below. Adopting the response wholesale
+           would silently drop them. */
+        layout.rev = data.layout.rev;
+      } else {
+        layout = data.layout;
+      }
     } else if (!quiet) {
       toast("&#10007; Could not save layout" +
         (data && data.error ? ": " + esc(data.error) : ""));
     }
+    if (saveDirty) {
+      saveDirty = false;
+      saveLayout(saveDirtyQuiet);
+    }
+  });
+}
+function reloadLayoutFromServer() {
+  /* SSE said the saved layout is newer than ours: fetch and adopt it.
+     Guards: one reload at a time (frames arrive ~5/sec), never while
+     our own save is in flight (that save bumps rev and its response
+     adopts the result), and only adopt a doc whose rev is still
+     ahead of ours when it lands. */
+  if (layoutReloading || saveInFlight || !layout) return;
+  layoutReloading = true;
+  getJSON("/api/layout", function (status, data) {
+    layoutReloading = false;
+    if (status !== 200 || !data || !data.profiles) return;
+    if (saveInFlight) return;
+    if ((data.rev || 0) <= (layout.rev || 0)) return;
+    adoptExternalLayout(data, editMode
+      ? "&#8635; Layout was changed on another screen &mdash; " +
+        "this screen has been refreshed."
+      : null);
   });
 }
 function loadLayout() {
@@ -596,7 +674,7 @@ function fallbackLayout() {
     sections.push({ id: "sec-" + g, title: g, columns: 3, buttons: btns });
   }
   return {
-    version: 1, activeProfile: "all", autoFollowShip: false,
+    version: 1, rev: 0, activeProfile: "all", autoFollowShip: false,
     pinnedProfile: null, showStatusStrip: true,
     profiles: [{ id: "all", name: "All Ships", matchClassNames: [],
                  matchKeys: [], sections: sections }]
@@ -1342,12 +1420,19 @@ function startStream() {
         : t.conn_state === "error" ? " error" : "");
     }
     if (t.ship_key) markShip(t.ship_key);
+    /* Layout changed on another screen? Reload it. Skipped while our
+       own save is in flight — that save is what bumps rev, and its
+       response adopts the new rev, so there is nothing to reload. */
+    var layoutStale = !!(layout && typeof t.layout_rev === "number" &&
+      t.layout_rev > (layout.rev || 0));
+    if (layoutStale && !saveInFlight) reloadLayoutFromServer();
     /* Profile auto-follow: switch when the stream's ship changes. */
     if (layout) {
       var pid = currentProfileId();
       if (pid !== displayedProfile) {
         displayedProfile = pid;
-        if (layout.autoFollowShip && !layout.pinnedProfile) {
+        if (layout.autoFollowShip && !layout.pinnedProfile &&
+            !layoutStale) {
           layout.activeProfile = pid;
           saveLayout(true);
         }
