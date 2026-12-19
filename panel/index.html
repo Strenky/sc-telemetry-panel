@@ -183,6 +183,11 @@
   }
   .modal-head { font-size: 14px; letter-spacing: 1px; color: #7fd4ff; overflow: hidden; margin-bottom: 8px; }
   .modal-head .bar-btn { margin-top: -4px; }
+  #pickerSearch {
+    background: #05080c; color: #eaf7ff; border: 1px solid #23465c;
+    border-radius: 4px; padding: 9px 8px; font-size: 14px; width: 100%;
+    margin-bottom: 10px;
+  }
   .pick-item {
     padding: 10px; margin: 0 0 6px 0; background: #0d1a24;
     border: 1px solid #23465c; border-radius: 6px; font-size: 13px;
@@ -278,6 +283,7 @@
 <div id="picker" class="modal">
   <div class="modal-card">
     <div class="modal-head"><span id="pickerTitle">Add button</span><span class="bar-btn" id="pickerClose">&#10005;</span></div>
+    <input id="pickerSearch" type="text" autocomplete="off" placeholder="Search actions&hellip;">
     <div id="pickerBody"></div>
   </div>
 </div>
@@ -876,16 +882,39 @@ document.getElementById("addSectionBtn").onclick = function () {
 
 /* ---- add-button picker ---- */
 var pickerSection = -1;
+var pickerFilter = "";
 function openPicker(si) {
   pickerSection = si;
+  pickerFilter = "";
+  var search = document.getElementById("pickerSearch");
+  if (search) search.value = "";
   renderPicker();
   document.getElementById("picker").className = "modal open";
+  /* Autofocus only with a fine pointer (mouse/trackpad) so touch
+     devices don't pop the on-screen keyboard uninvited. */
+  if (search && window.matchMedia &&
+      window.matchMedia("(pointer:fine)").matches) {
+    search.focus();
+  }
 }
 function closePicker() {
   document.getElementById("picker").className = "modal";
   pickerSection = -1;
+  pickerFilter = "";
+  var search = document.getElementById("pickerSearch");
+  if (search) search.value = "";
 }
 document.getElementById("pickerClose").onclick = closePicker;
+document.getElementById("pickerSearch").oninput = function () {
+  pickerFilter = this.value;
+  if (pickerSection >= 0) renderPicker();
+};
+function pickerMatches(item, group, q) {
+  if (!q) return true;
+  return String(item.label || "").toLowerCase().indexOf(q) >= 0 ||
+    String(item.id || "").toLowerCase().indexOf(q) >= 0 ||
+    String(group || "").toLowerCase().indexOf(q) >= 0;
+}
 function inProfile(actionId) {
   var prof = profileById(displayedProfile);
   if (!prof) return false;
@@ -907,25 +936,33 @@ function renderPicker() {
   }
   document.getElementById("pickerTitle").innerHTML =
     "Add button to " + esc(prof.sections[pickerSection].title);
+  var q = String(pickerFilter || "").replace(/^\s+|\s+$/g, "").toLowerCase();
   var html = "";
   for (var g in actionsGroups) {
     if (!actionsGroups.hasOwnProperty(g)) continue;
     var list = actionsGroups[g];
     var any = false;
     for (var i = 0; i < list.length; i++) {
-      if (!inProfile(list[i].id)) { any = true; break; }
+      if (!inProfile(list[i].id) && pickerMatches(list[i], g, q)) {
+        any = true; break;
+      }
     }
     if (!any) continue;
     html += '<div class="group-title">' + esc(g) + "</div>";
     for (var j = 0; j < list.length; j++) {
       if (inProfile(list[j].id)) continue;
+      if (!pickerMatches(list[j], g, q)) continue;
       html += '<div class="pick-item" data-pick="' + esc(list[j].id) + '">' +
         esc(list[j].label) +
         (list[j].holdable ? ' <span class="grp">hold</span>' : "") +
         "</div>";
     }
   }
-  if (!html) html = '<div class="hint">Every available action is already on this profile.</div>';
+  if (!html) {
+    html = q
+      ? '<div class="hint">No actions match your search.</div>'
+      : '<div class="hint">Every available action is already on this profile.</div>';
+  }
   var body = document.getElementById("pickerBody");
   body.innerHTML = html;
   var items = body.getElementsByClassName("pick-item");
