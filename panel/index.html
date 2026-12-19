@@ -241,6 +241,11 @@
   <label class="checkrow"><input type="checkbox" id="opt-statusstrip"> Status strip</label>
   <div class="hint">Tip: on the iPad, Add to Home Screen launches this panel full-screen (chromeless). Guided Access can lock it in place.</div>
 
+  <div class="drawer-sec">SECTIONS ON THIS SCREEN</div>
+  <div id="sectionPicker"></div>
+  <span class="addbtn" id="showAllSectionsBtn">Show all</span>
+  <div class="hint">Pick which sections of the current profile this screen shows. Saved on this device only, never in the shared layout &mdash; other screens keep their own choice. Edit mode always shows every section.</div>
+
   <div class="drawer-sec">MOCK SHIP</div>
   <div>
     <span class="ship-btn" id="ship-galaxy">RSI Galaxy</span>
@@ -338,6 +343,7 @@ var actionsMap = {};       // id -> {id,label,group,holdable}
 var actionsGroups = {};    // group -> [action]
 var displayedProfile = null;
 var editMode = false;
+var hiddenSections = {};   // section id -> true; THIS screen only (see below)
 var lastFrame = null;
 var tiles = [];            // {el, btn, badgeEl, fired, missing}
 var currentShip = "galaxy";
@@ -470,6 +476,74 @@ function currentProfileId() {
   return resolveProfileId(layout, frameClass(), frameShipKey());
 }
 
+/* ================= per-screen section filter =================
+   Multi-screen use: each screen (iPad, phone, PC browser) picks which
+   sections of the current profile it shows. The hidden set lives ONLY
+   in this browser's localStorage, keyed by section id (seeded profiles
+   share section ids like "sec-flight", so a hidden section stays hidden
+   when the profile auto-follows to another ship; ids a profile doesn't
+   have are simply ignored, i.e. treated as shown). It is never written
+   to the server layout, so other screens and the saved layout are
+   unaffected. The filter applies to Use-mode rendering only — Edit mode
+   always shows every section, because editing is about the layout, not
+   this screen's view. */
+var HIDDEN_SECTIONS_KEY = "scPanelHiddenSections";
+function loadHiddenSections() {
+  hiddenSections = {};
+  var raw = null;
+  try { raw = localStorage.getItem(HIDDEN_SECTIONS_KEY); } catch (e) {}
+  if (!raw) return;
+  var list = null;
+  try { list = JSON.parse(raw); } catch (e) {}
+  if (!list || typeof list.length !== "number") return;
+  for (var i = 0; i < list.length; i++) {
+    if (list[i]) hiddenSections[String(list[i])] = true;
+  }
+}
+function saveHiddenSections() {
+  var list = [];
+  for (var id in hiddenSections) {
+    if (hiddenSections.hasOwnProperty(id) && hiddenSections[id]) {
+      list.push(id);
+    }
+  }
+  try {
+    localStorage.setItem(HIDDEN_SECTIONS_KEY, JSON.stringify(list));
+  } catch (e) {}
+}
+function renderSectionPicker() {
+  var box = document.getElementById("sectionPicker");
+  var prof = layout ? profileById(displayedProfile) : null;
+  if (!prof) { box.innerHTML = ""; return; }
+  var html = "";
+  for (var i = 0; i < prof.sections.length; i++) {
+    var sec = prof.sections[i];
+    html += '<label class="checkrow"><input type="checkbox" data-sec="' +
+      esc(sec.id) + '"' + (hiddenSections[sec.id] ? "" : " checked") + "> " +
+      esc(sec.title) + "</label>";
+  }
+  if (!html) html = '<div class="hint">This profile has no sections.</div>';
+  box.innerHTML = html;
+  var inputs = box.getElementsByTagName("input");
+  for (var j = 0; j < inputs.length; j++) {
+    (function (input) {
+      input.onchange = function () {
+        var id = input.getAttribute("data-sec");
+        if (input.checked) delete hiddenSections[id];
+        else hiddenSections[id] = true;
+        saveHiddenSections();
+        renderSections();   // no-op visually in Edit mode (shows all)
+      };
+    })(inputs[j]);
+  }
+}
+document.getElementById("showAllSectionsBtn").onclick = function () {
+  hiddenSections = {};
+  saveHiddenSections();
+  renderSectionPicker();
+  renderSections();
+};
+
 /* ================= layout persistence ================= */
 function saveLayout(quiet) {
   if (!layout) return;
@@ -572,8 +646,15 @@ function renderSections() {
   var prof = profileById(displayedProfile);
   if (!prof) { container.innerHTML = ""; return; }
   var html = "";
+  var shown = 0;
   for (var si = 0; si < prof.sections.length; si++) {
     var sec = prof.sections[si];
+    /* Per-screen filter: sections hidden via the drawer's "Sections on
+       this screen" checklist are skipped here — in Use mode only. Edit
+       mode ignores the filter and renders every section of the profile,
+       since editing works on the saved layout, not this screen's view. */
+    if (!editMode && hiddenSections[sec.id]) continue;
+    shown++;
     html += '<div class="group-title"><span class="stitle">' +
       esc(sec.title) + "</span>";
     if (editMode) {
@@ -602,6 +683,11 @@ function renderSections() {
       html += "</div>";
     }
     html += "</div>";
+  }
+  if (!shown && !editMode && prof.sections.length) {
+    html = '<div class="hint" style="margin-top:14px;">All sections are ' +
+      'hidden on this screen. Open &#9881; and use "Sections on this ' +
+      'screen" to show them again.</div>';
   }
   container.innerHTML = html;
   var els = container.getElementsByClassName("btn");
@@ -963,6 +1049,7 @@ document.getElementById("opt-statusstrip").onchange = function () {
   renderTop();
 };
 function renderDrawerProfiles() {
+  renderSectionPicker();
   var box = document.getElementById("profileList");
   if (!layout) { box.innerHTML = ""; return; }
   var html = "";
@@ -1192,6 +1279,7 @@ function startStream() {
 
 /* ================= boot ================= */
 markShip("galaxy");
+loadHiddenSections();
 loadLayout();
 loadActions();
 pollConnection();
