@@ -8,10 +8,12 @@
 <title>SC Telemetry Panel</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { overscroll-behavior: none; }
   body {
     margin: 0; padding: 48px 10px 12px 10px;
     background: #05080c; color: #cfe8f5;
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    touch-action: pan-y; overscroll-behavior-y: none;
   }
   body.editing { padding-top: 92px; }
 
@@ -539,6 +541,9 @@ var STATE_BINDINGS = [
   ["vehicle.ifcs.gravity_compensation", "IFCS gravity compensation"],
   ["vehicle.ifcs.proximity_assist", "IFCS proximity assist"],
   ["vehicle.ifcs.stability", "IFCS stability"],
+  ["vehicle.ifcs.wind_compensation", "IFCS wind compensation"],
+  ["vehicle.advanced_hud", "Advanced HUD"],
+  ["actor.operator_mode", "Operator mode (enum)"],
   ["weapons.staggered_fire", "Staggered fire"],
   ["weapons.gimbals_locked", "Gimbals locked"],
   ["weapons.use_lag_pips", "PIP: lag pips (off = lead)"],
@@ -581,7 +586,31 @@ var BINDING_HINTS = {
   "v_weapon_pip_combination_type_set_combined_weapon_group":
     ["weapons.use_single_pips", null, true],
   "v_weapon_pip_combination_type_set_single":
-    ["weapons.use_single_pips", null]
+    ["weapons.use_single_pips", null],
+  "v_ifcs_toggle_gforce_safety": ["vehicle.ifcs.g_safe", null],
+  "v_ifcs_gsafe_on": ["vehicle.ifcs.g_safe", null],
+  "v_ifcs_gsafe_off": ["vehicle.ifcs.g_safe", null, true],
+  "v_ifcs_toggle_esp": ["vehicle.ifcs.esp", null],
+  "v_ifcs_proximity_assist_toggle": ["vehicle.ifcs.proximity_assist", null],
+  "v_ifcs_proximity_assist_on": ["vehicle.ifcs.proximity_assist", null],
+  "v_ifcs_proximity_assist_off": ["vehicle.ifcs.proximity_assist", null, true],
+  "v_ifcs_gravity_compensation_toggle": ["vehicle.ifcs.gravity_compensation", null],
+  "v_ifcs_gravity_compensation_on": ["vehicle.ifcs.gravity_compensation", null],
+  "v_ifcs_gravity_compensation_off": ["vehicle.ifcs.gravity_compensation", null, true],
+  "v_ifcs_stability_toggle": ["vehicle.ifcs.stability", null],
+  "v_ifcs_stability_on": ["vehicle.ifcs.stability", null],
+  "v_ifcs_stability_off": ["vehicle.ifcs.stability", null, true],
+  "v_ifcs_wind_compensation_toggle": ["vehicle.ifcs.wind_compensation", null],
+  "v_ifcs_wind_compensation_on": ["vehicle.ifcs.wind_compensation", null],
+  "v_ifcs_wind_compensation_off": ["vehicle.ifcs.wind_compensation", null, true],
+  "v_flight_advanced_hud_toggle": ["vehicle.advanced_hud", null],
+  "v_flight_advanced_hud_on": ["vehicle.advanced_hud", null],
+  "v_flight_advanced_hud_off": ["vehicle.advanced_hud", null, true],
+  "v_set_guns_mode": ["actor.operator_mode", "COMBAT"],
+  "v_set_scan_mode": ["actor.operator_mode", "SCANNING"],
+  "v_set_quantum_mode": ["actor.operator_mode", "QUANTUM_NAVIGATION"],
+  "v_set_flight_mode": ["actor.operator_mode", "FLIGHT"],
+  "v_set_mining_mode": ["actor.operator_mode", "MINING"],
 };
 
 /* Render-time bindings derived from the action id, used when a
@@ -600,7 +629,31 @@ var DERIVED_BINDINGS = {
   "v_weapon_pip_combination_type_set_combined_weapon_group":
     ["weapons.use_single_pips", null, true],
   "v_weapon_pip_combination_type_set_single":
-    ["weapons.use_single_pips", null, false]
+    ["weapons.use_single_pips", null, false],
+  "v_ifcs_toggle_gforce_safety": ["vehicle.ifcs.g_safe", null, false],
+  "v_ifcs_gsafe_on": ["vehicle.ifcs.g_safe", null, false],
+  "v_ifcs_gsafe_off": ["vehicle.ifcs.g_safe", null, true],
+  "v_ifcs_toggle_esp": ["vehicle.ifcs.esp", null, false],
+  "v_ifcs_proximity_assist_toggle": ["vehicle.ifcs.proximity_assist", null, false],
+  "v_ifcs_proximity_assist_on": ["vehicle.ifcs.proximity_assist", null, false],
+  "v_ifcs_proximity_assist_off": ["vehicle.ifcs.proximity_assist", null, true],
+  "v_ifcs_gravity_compensation_toggle": ["vehicle.ifcs.gravity_compensation", null, false],
+  "v_ifcs_gravity_compensation_on": ["vehicle.ifcs.gravity_compensation", null, false],
+  "v_ifcs_gravity_compensation_off": ["vehicle.ifcs.gravity_compensation", null, true],
+  "v_ifcs_stability_toggle": ["vehicle.ifcs.stability", null, false],
+  "v_ifcs_stability_on": ["vehicle.ifcs.stability", null, false],
+  "v_ifcs_stability_off": ["vehicle.ifcs.stability", null, true],
+  "v_ifcs_wind_compensation_toggle": ["vehicle.ifcs.wind_compensation", null, false],
+  "v_ifcs_wind_compensation_on": ["vehicle.ifcs.wind_compensation", null, false],
+  "v_ifcs_wind_compensation_off": ["vehicle.ifcs.wind_compensation", null, true],
+  "v_flight_advanced_hud_toggle": ["vehicle.advanced_hud", null, false],
+  "v_flight_advanced_hud_on": ["vehicle.advanced_hud", null, false],
+  "v_flight_advanced_hud_off": ["vehicle.advanced_hud", null, true],
+  "v_set_guns_mode": ["actor.operator_mode", "COMBAT", false],
+  "v_set_scan_mode": ["actor.operator_mode", "SCANNING", false],
+  "v_set_quantum_mode": ["actor.operator_mode", "QUANTUM_NAVIGATION", false],
+  "v_set_flight_mode": ["actor.operator_mode", "FLIGHT", false],
+  "v_set_mining_mode": ["actor.operator_mode", "MINING", false],
 };
 function derivedBinding(btn) {
   if (!btn) return null;

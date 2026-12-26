@@ -194,6 +194,9 @@ def _default_states():
         "vehicle.ifcs.speed_limiter": avail(False),
         "vehicle.ifcs.proximity_assist": avail(True),
         "vehicle.ifcs.stability": avail(True),
+        "vehicle.ifcs.wind_compensation": avail(True),
+        "vehicle.advanced_hud": False,
+        "actor.operator_mode": "FLIGHT",
         "weapons.staggered_fire": False,
         "weapons.gimbals_locked": False,
         "weapons.use_lag_pips": False,
@@ -1137,6 +1140,10 @@ class LiveClient:
         states = {}
         if resp.HasField("actor"):
             crime = int(resp.actor.state.crime_stat or 0)
+            if resp.actor.state.HasField("operator_mode"):
+                states["actor.operator_mode"] = types_pb2.ActorOperatorMode \
+                    .Name(resp.actor.state.operator_mode) \
+                    .replace("ACTOR_OPERATOR_MODE_", "")
         if resp.HasField("game") and resp.game.HasField("debug"):
             dbg = resp.game.debug
             if dbg.fps:
@@ -1216,6 +1223,9 @@ class LiveClient:
                             states["vehicle." + fname.replace("_", ".", 1)] = {
                                 "enabled": bool(av.enabled),
                                 "active": bool(av.active)}
+                    states["vehicle.advanced_hud"] = bool(
+                        st.advanced_hud_enabled_scm
+                        or st.advanced_hud_enabled_nav)
                 boost = fl.instruments.boost
                 states["vehicle.boost.engaged"] = bool(boost.engaged)
                 # output is normalised to a percent like the other
