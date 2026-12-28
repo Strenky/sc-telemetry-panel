@@ -45,6 +45,12 @@ def lower_priority():
         pass
 
 
+# A direct connection, always: the bridge is on the LAN, and a
+# system or environment proxy would only get in the way.
+_OPENER = urllib.request.build_opener(
+    urllib.request.ProxyHandler({}))
+
+
 def post_lines(bridge, token, lines):
     body = json.dumps({"lines": lines}).encode("utf-8")
     req = urllib.request.Request(
@@ -52,7 +58,7 @@ def post_lines(bridge, token, lines):
         headers={"Content-Type": "application/json",
                  "X-Bridge-Token": token},
         method="POST")
-    with urllib.request.urlopen(req, timeout=5) as resp:
+    with _OPENER.open(req, timeout=5) as resp:
         return resp.status == 200
 
 
@@ -82,6 +88,15 @@ def main():
     print("Tailing %s" % args.log)
     print("Posting new lines to %s/api/events" % args.bridge)
     print("Ctrl+C to stop.")
+    # One visible bridge check up front, so a bad address, a
+    # firewall or a wrong token shows itself immediately instead
+    # of failing silently in the loop below.
+    try:
+        if post_lines(args.bridge, args.token, []):
+            print("Bridge check: OK.")
+    except Exception as exc:
+        print("Bridge check FAILED: %s" % (exc,))
+        print("Will keep retrying once a second.")
 
     fh = None
     offset = 0
@@ -89,6 +104,7 @@ def main():
     buf = ""
     pending = []
     announced_missing = False
+    last_error = ""
     while True:
         try:
             try:
@@ -135,13 +151,35 @@ def main():
                     if post_lines(args.bridge, args.token,
                                   pending):
                         pending = []
-                except Exception:
+                        if last_error:
+                            print("Bridge connection restored.")
+                            last_error = ""
+                except Exception as exc:
                     # Bridge unreachable: keep the buffer (capped
-                    # above) and retry next cycle.
-                    pass
+                    # above) and retry next cycle. Say so once per
+                    # distinct error, never once a second.
+                    msg = "post failed: %s" % (exc,)
+                    if msg != last_error:
+                        print("Bridge unreachable (%s); "
+                              "buffering lines." % (exc,))
+                        last_error = msg
         except KeyboardInterrupt:
             print("Stopped.")
             return 0
+        except Exception as exc:
+            # Never die on a surprise (a sharing violation while
+            # the game holds the log, a stat race, ...): report
+            # it once and keep tailing.
+            msg = "loop: %r" % (exc,)
+            if msg != last_error:
+                print("Error: %r — retrying." % (exc,))
+                last_error = msg
+            try:
+                if fh is not None:
+                    fh.close()
+            except Exception:
+                pass
+            fh = None
         time.sleep(1)
 
 
