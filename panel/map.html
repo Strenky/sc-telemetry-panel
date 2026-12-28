@@ -615,6 +615,18 @@ function placeMatches(p, n) {
       if (p.aliases[i] === n) return true;
   return false;
 }
+/* The live feed names systems "Nyx System" and ids them
+   "NyxSolarSystem"; the chart just calls it Nyx. Accept all three
+   shapes (and the bare name) when a system is meant. */
+function systemIdFromName(name) {
+  var n = mapNorm(name);
+  if (!n) return null;
+  if (SYSTEM_BY_ID[n]) return n;
+  var stripped = n.replace(/solarsystem$/, "")
+                  .replace(/system$/, "");
+  if (stripped && SYSTEM_BY_ID[stripped]) return stripped;
+  return null;
+}
 /* Resolve a feed place name to a place. With a system name, search
    that system first, then everywhere (same tolerance as before:
    names, ids and aliases, moons included). */
@@ -622,8 +634,9 @@ function mapResolve(sysName, placeName) {
   var n = mapNorm(placeName);
   if (!n) return null;
   var i, p;
-  if (sysName && SYSTEM_BY_ID[mapNorm(sysName)]) {
-    var list = PLACES_BY_SYSTEM[mapNorm(sysName)] || [];
+  var sid = sysName ? systemIdFromName(sysName) : null;
+  if (sid) {
+    var list = PLACES_BY_SYSTEM[sid] || [];
     for (i = 0; i < list.length; i++)
       if (placeMatches(list[i], n)) return list[i];
   }
@@ -645,16 +658,21 @@ function navInfo(frame) {
   out.heading = (nav.heading_deg === undefined ||
                  nav.heading_deg === null) ? null : nav.heading_deg;
   out.contract = nav.contract || null;
-  var names = [];
+  var entries = [];
   if (out.loc && out.loc.hierarchy)
     for (var i = 0; i < out.loc.hierarchy.length; i++)
-      names.push(out.loc.hierarchy[i].name || "");
-  if (names.length && SYSTEM_BY_ID[mapNorm(names[0])]) {
-    out.system = SYSTEM_BY_ID[mapNorm(names[0])].name;
-    out.systemId = mapNorm(names[0]);
+      entries.push(out.loc.hierarchy[i]);
+  if (entries.length) {
+    var sid0 = systemIdFromName(entries[0].id) ||
+               systemIdFromName(entries[0].name);
+    if (sid0) {
+      out.systemId = sid0;
+      out.system = SYSTEM_BY_ID[sid0].name;
+    }
   }
-  for (var j = names.length - 1; j >= 0; j--) {
-    var b = mapResolve(out.system, names[j]);
+  for (var j = entries.length - 1; j >= 0; j--) {
+    var b = mapResolve(out.system, entries[j].id) ||
+            mapResolve(out.system, entries[j].name);
     if (b) {
       out.herePlace = b;
       if (!out.systemId) {
@@ -665,7 +683,8 @@ function navInfo(frame) {
       break;
     }
   }
-  out.hereName = names.length ? names[names.length - 1] : "";
+  out.hereName = entries.length
+    ? (entries[entries.length - 1].name || "") : "";
   if (out.quantum && out.quantum.destination) {
     out.destName = out.quantum.destination;
     out.destPlace = mapResolve(out.system, out.destName);
@@ -787,8 +806,9 @@ var lastDragEndAt = 0;
 map.on("dragend", function () { lastDragEndAt = new Date().getTime(); });
 function noteLayerTap() { lastLayerTapAt = new Date().getTime(); }
 
-/* Children appear past this zoom (system view framing sits ~0). */
-var CHILD_ZOOM = 0.75;
+/* Children appear past this zoom (system view framing sits ~0;
+   one zoom step in from the full-system view is enough). */
+var CHILD_ZOOM = 0.5;
 map.on("zoomend", function () {
   var z = map.getZoom();
   map.getContainer().className =
@@ -969,7 +989,14 @@ function buildSystem(sysId) {
 var lastInfo = null;
 var dynKey = "";
 function hereLatLng(info) {
-  if (!info.herePlace) return null;
+  if (!info.herePlace) {
+    /* The feed sometimes knows only the system (deep space, no
+       body or zone): the pulse then sits on the system star,
+       which is as precise as the feed is. */
+    if (info.systemId && info.systemId === view.systemId)
+      return L.latLng(C, C);
+    return null;
+  }
   var ll = PLACE_LL[info.herePlace.id];
   if (!ll) return null;
   /* Zoomed out, children are hidden: sit the pulse on the parent
@@ -1587,13 +1614,18 @@ document.getElementById("sel-mark").addEventListener("click",
 
 /* ================= follow / free-look ========================== */
 function fitHereDest(info) {
-  if (!info || !info.herePlace || !PLACE_LL[info.herePlace.id])
-    return;
-  var h = PLACE_LL[info.herePlace.id];
+  if (!info) return;
+  var h = null;
+  if (info.herePlace && PLACE_LL[info.herePlace.id])
+    h = PLACE_LL[info.herePlace.id];
+  else if (info.systemId && info.systemId === view.systemId)
+    h = L.latLng(C, C);
+  if (!h) return;
   if (info.destPlace && PLACE_LL[info.destPlace.id] &&
-      info.destPlace.id !== info.herePlace.id) {
+      (!info.herePlace ||
+       info.destPlace.id !== info.herePlace.id)) {
     flyToBoundsLL(L.latLngBounds([h, PLACE_LL[info.destPlace.id]]));
-  } else {
+  } else if (info.herePlace) {
     flyToLL(h, Math.max(map.getZoom(), 0.75));
   }
 }
@@ -1779,8 +1811,10 @@ function renderNavLoc(info) {
       var name = s.getAttribute("data-nm");
       var p = mapResolve(lastInfo ? lastInfo.system : null, name);
       if (p) selectPlace(p.id, "panel");
-      else if (SYSTEM_BY_ID[mapNorm(name)])
-        selectSystem(mapNorm(name), "panel");
+      else {
+        var sid = systemIdFromName(name);
+        if (sid) selectSystem(sid, "panel");
+      }
     });
     el.appendChild(s);
   });
