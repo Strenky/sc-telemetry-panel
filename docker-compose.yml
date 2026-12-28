@@ -35,6 +35,10 @@ services:
       # the panel's Edit mode — runtime state only, never in git).
       # Seeded with starter profiles for the whole hangar on first run.
       BRIDGE_LAYOUT_FILE: "/data/layout.json"
+      # Map markers and danger flags. qtnames.json and
+      # learned_places.json are kept next to this file, so all three
+      # survive a container rebuild in the same volume.
+      BRIDGE_MARKERS_FILE: "/data/markers.json"
       # --- Live mode -------------------------------------------------------
       # The game's telemetry service is a gRPC server on the GAMING PC,
       # port 2942. Where the bridge dials depends on where it runs:

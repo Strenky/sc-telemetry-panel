@@ -185,6 +185,38 @@ every 10 seconds.
 With neither option configured, mock mode invents plausible events
 on a loose timer so the card can be tested without the game.
 
+## Star map extras: learned places, contracts, danger flags
+
+The star map lives at `/map` (open it in Chrome on the gaming PC).
+
+- **Learned places.** When the game names a destination or location
+  that `panel/data/places.json` doesn't have (for example "People's
+  Service Station Theta" in Nyx), the map adds it straight away as a
+  dashed "?" pin on the system's edge, or next to the body the feed
+  put it under, and saves it in `learned_places.json` next to
+  `markers.json`. Select it and use **Place this** to put it next to
+  the right planet, moon or station; **Copy for places.json** gives
+  the entry to paste into the shipped list by hand. The bridge never
+  writes `places.json`.
+- **After a jump** between systems, the ship's route starts at that
+  system's jump point. With no known starting point, the ship sits
+  on the line toward the destination, scaled from the distance left.
+- **Contracts.** The CONTRACTS card builds active contracts from the
+  Game.log contract events and the feed's contract. Place names
+  inside objectives ("a debris field above Clio") become stops;
+  anything it can't place is listed under "Unknown places". **Plan
+  stops** orders them by the fewest route steps and numbers them on
+  the map.
+- **Danger flags.** **Flag danger here** (on the selected place, or
+  on NAVIGATION for where you are) saves a pirates, interdiction or
+  other flag. Flags are yours only, kept on your bridge, and drop off
+  after an hour. A route through a flagged place shows a warning on
+  that step.
+
+In Docker, `BRIDGE_MARKERS_FILE` points at `/data/markers.json`, so
+markers, learned places and quantum-target names all survive a
+container rebuild in the `bridge-data` volume.
+
 ## Panel layout: profiles, sections, stateful buttons
 
 The button grid is driven by a **layout document** stored server-side

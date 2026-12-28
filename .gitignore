@@ -8,3 +8,5 @@ __pycache__/
 
 # local dated backups
 *.bak-*
+# Places the map learned from the feed (runtime state).
+learned_places.json

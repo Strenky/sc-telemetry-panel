@@ -32,6 +32,15 @@ Endpoints:
        /vendor/leaflet/leaflet.css
                          static files — a fixed dictionary of exact
                          paths only (STATIC_FILES); anything else 404s
+  GET  /api/places/learned
+  POST /api/places/learned
+                         places the map met in the feed but did not
+                         have in places.json, and where they were
+                         placed ("Place this"); persisted in
+                         learned_places.json next to markers.json
+                         (BRIDGE_LEARNED_FILE), at most 500
+  GET  /api/markers      saved markers; danger flags (kind "danger",
+  POST /api/markers      dangerType, expiresAt) lapse after an hour
   POST /api/map-focus    {"placeName": "..."} — the iPad asks the map
                          page to fly to a place; the latest focus rides
                          the SSE payload as "map_focus" {place, n}
@@ -91,6 +100,7 @@ import hmac
 import json
 import os
 import random
+import re
 import socket
 import sys
 import threading
@@ -249,15 +259,21 @@ def _default_states():
     }
 
 
-# Mock navigation: a two-stop Stanton loop so the Map tab has a live
+# Mock navigation: a three-stop Stanton loop so the Map tab has a live
 # route to chart without the game. Distances are plausible, not real.
+# "Mock Relay Station" is deliberately missing from places.json, so
+# mock mode exercises the map's learned places (an unknown
+# destination, then an unknown location with no body).
 MOCK_ROUTE = [
-    {"system": "Stanton", "body": "Crusader", "zone": "Port Olisar",
+    {"system": "Stanton", "body": "Crusader", "zone": "Seraphim Station",
      "dest": "Hurston", "dest_id": "mock-hurston",
      "dist_m": 19540000000.0},
     {"system": "Stanton", "body": "Hurston", "zone": "Everus Harbor",
+     "dest": "Mock Relay Station", "dest_id": "mock-relay",
+     "dist_m": 31200000000.0},
+    {"system": "Stanton", "body": "", "zone": "Mock Relay Station",
      "dest": "Crusader", "dest_id": "mock-crusader",
-     "dist_m": 19540000000.0},
+     "dist_m": 27800000000.0},
 ]
 
 
@@ -436,7 +452,8 @@ class MockState:
                     self.speed = 0.0
                 elif self.quantum == "In Quantum":
                     self.quantum, self._qtimer = "Cooldown", 8
-                    self._nav_leg = 1 - self._nav_leg
+                    self._nav_leg = (self._nav_leg + 1) % \
+                        len(MOCK_ROUTE)
                 elif self.quantum == "Cooldown":
                     self.quantum, self._qtimer = "Idle", 30
                 else:
@@ -548,13 +565,16 @@ class MockState:
             quantum = {"destination": leg["dest"],
                        "destination_id": leg["dest_id"],
                        "eta_s": None, "remaining_m": None}
+        hierarchy = [{"id": "stanton", "name": "Stanton"}]
+        if leg["body"]:
+            hierarchy.append({"id": leg["body"].lower(),
+                              "name": leg["body"]})
+        hierarchy.append({"id": "", "name": leg["zone"]})
         return {
             "location": {
-                "hierarchy": [
-                    {"id": "stanton", "name": "Stanton"},
-                    {"id": leg["body"].lower(), "name": leg["body"]},
-                    {"id": "", "name": leg["zone"]}],
-                "jurisdiction": leg["body"], "armistice": True},
+                "hierarchy": hierarchy,
+                "jurisdiction": leg["body"] or None,
+                "armistice": bool(leg["body"])},
             "quantum": quantum,
             "heading_deg": round(self.heading, 1),
             "contract": contract,
@@ -1085,14 +1105,31 @@ class MarkerStore:
         except Exception as exc:
             print("[bridge] could not persist markers: %s" % exc)
 
+    DANGER_TYPES = ("pirates", "interdiction", "other")
+    DANGER_TTL_S = 3600
+
+    def _prune(self):
+        """Drop expired danger flags (caller holds the lock). Ordinary
+        markers carry no expiresAt and are never dropped."""
+        now = time.time()
+        keep = [m for m in self.items
+                if not m.get("expiresAt") or m["expiresAt"] > now]
+        if len(keep) != len(self.items):
+            self.items = keep
+            self._persist()
+
     def list(self):
         with self.lock:
+            self._prune()
             return json.loads(json.dumps(self.items))
 
     def add(self, data):
         name = _clean_str(data.get("name"), 60)
         if not name:
             raise ValueError("marker needs a name")
+        kind = data.get("kind") or "marker"
+        if kind not in ("marker", "danger"):
+            raise ValueError("unknown marker kind")
         marker = {
             "id": "m%d" % int(time.time() * 1000),
             "name": name,
@@ -1102,7 +1139,17 @@ class MarkerStore:
             "note": _clean_str(data.get("note"), 140) or "",
             "created": int(time.time()),
         }
+        if kind == "danger":
+            dtype = data.get("dangerType") or "other"
+            if dtype not in self.DANGER_TYPES:
+                raise ValueError("unknown danger type")
+            # Private flags only: they live on this bridge and lapse
+            # after an hour, whatever the page asks for.
+            marker["kind"] = "danger"
+            marker["dangerType"] = dtype
+            marker["expiresAt"] = int(time.time()) + self.DANGER_TTL_S
         with self.lock:
+            self._prune()
             self.items.append(marker)
             self._persist()
             return dict(marker)
@@ -1695,6 +1742,98 @@ class QtNameStore:
 
 QTNAMES = QtNameStore()
 
+LEARNED_FILE = os.environ.get("BRIDGE_LEARNED_FILE", "") or \
+    os.path.join(os.path.dirname(os.path.abspath(MARKERS_FILE)),
+                 "learned_places.json")
+_LEARNED_ID = re.compile(r"^learned-[a-z0-9-]{1,72}$")
+_PLACE_REF = re.compile(r"^[a-z0-9-]{1,72}$")
+
+
+class LearnedPlaceStore:
+    """Places the map met in the feed but did not have in
+    panel/data/places.json (an unknown quantum destination or
+    location), plus where Kevin later placed them with "Place this".
+    Persisted next to markers.json with the same atomic write; the
+    shipped places.json is never written by the bridge."""
+
+    MAX = 500
+    TYPES = ("unknown", "station", "landing zone", "outpost",
+             "lagrange", "other")
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.places = []
+        try:
+            with open(LEARNED_FILE) as fh:
+                data = json.load(fh)
+            if isinstance(data, dict) and \
+                    isinstance(data.get("places"), list):
+                self.places = [p for p in data["places"]
+                               if isinstance(p, dict) and
+                               _LEARNED_ID.match(str(p.get("id", "")))]
+        except Exception:
+            self.places = []
+
+    def _persist(self):
+        tmp = LEARNED_FILE + ".tmp"
+        try:
+            parent = os.path.dirname(LEARNED_FILE)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent)
+            with open(tmp, "w") as fh:
+                json.dump({"places": self.places}, fh)
+            os.replace(tmp, LEARNED_FILE)
+        except Exception as exc:
+            print("[bridge] could not persist learned places: %s" % exc)
+
+    def all(self):
+        with self.lock:
+            return json.loads(json.dumps(self.places))
+
+    @classmethod
+    def clean(cls, data):
+        pid = str(data.get("id", ""))
+        if not _LEARNED_ID.match(pid):
+            raise ValueError("bad learned place id")
+        name = _clean_str(data.get("name"), 80)
+        system = _clean_str(data.get("system"), 40)
+        if not name or not system or not _PLACE_REF.match(system):
+            raise ValueError("name and system required")
+        ptype = data.get("type") or "unknown"
+        if ptype not in cls.TYPES:
+            raise ValueError("unknown place type")
+        parent = data.get("parentId") or system
+        if not _PLACE_REF.match(str(parent)):
+            raise ValueError("bad parentId")
+        place = {"id": pid, "name": name, "system": system,
+                 "type": ptype, "parentId": str(parent),
+                 "placed": bool(data.get("placed"))}
+        gid = _clean_str(data.get("gameId"), 40)
+        if gid:
+            place["gameId"] = gid
+        return place
+
+    def put(self, data):
+        place = self.clean(data)
+        with self.lock:
+            for i, old in enumerate(self.places):
+                if old.get("id") == place["id"]:
+                    if old.get("gameId") and not place.get("gameId"):
+                        place["gameId"] = old["gameId"]
+                    if old == place:
+                        return place
+                    self.places[i] = place
+                    self._persist()
+                    return place
+            if len(self.places) >= self.MAX:
+                raise ValueError("learned place list is full")
+            self.places.append(place)
+            self._persist()
+            return place
+
+
+LEARNED = LearnedPlaceStore()
+
 
 def ingest_lines(lines):
     """Parse raw Game.log lines into the event store (and the
@@ -1946,6 +2085,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, OMS.snapshot())
         elif path == "/api/qtnames":
             self._send(200, {"names": QTNAMES.all()})
+        elif path == "/api/places/learned":
+            self._send(200, {"places": LEARNED.all()})
         elif path == "/api/connection":
             self._send(200, connection_view())
         elif path == "/api/telemetry":
@@ -2016,6 +2157,14 @@ class Handler(BaseHTTPRequestHandler):
                 return
             QTNAMES.put(qid, name)
             self._send(200, {"ok": True})
+        elif path == "/api/places/learned":
+            try:
+                place = LEARNED.put(data)
+            except ValueError as exc:
+                self._send(400, {"ok": False, "error": str(exc)})
+                return
+            self._send(200, {"ok": True, "place": place,
+                             "places": LEARNED.all()})
         elif path == "/api/map-focus":
             place = _clean_str(data.get("placeName"), 80)
             if not place:

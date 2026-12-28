@@ -426,6 +426,77 @@
     transform: translate(-50%, 130%); text-align: center;
     pointer-events: none;
   }
+  /* a place the game named but the chart did not have: a dashed
+     "?" pin until it is placed with "Place this" */
+  .learned-icon .lp-q {
+    position: absolute; left: -9px; top: -9px; width: 16px; height: 16px;
+    border-radius: 50%; font-size: 11px; line-height: 15px;
+    text-align: center; font-weight: 700;
+    color: #ffd76a; color: var(--warning);
+    border: 1.5px dashed #ffd76a; border: 1.5px dashed var(--warning);
+    background: rgba(5, 10, 16, 0.85);
+  }
+  .learned-icon .place-label { color: #ffd76a; color: var(--warning); }
+  .ship-note {
+    color: #b7d2e2; color: var(--text-secondary);
+    font-size: 11px; white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    transform: translate(12px, -50%);
+    pointer-events: none;
+  }
+  .spacenote {
+    color: #b7d2e2; color: var(--text-secondary);
+    font-size: 12px; font-size: var(--text-xs); margin-left: 10px;
+    white-space: nowrap;
+  }
+  /* contract stops, numbered in planned order */
+  .stop-pin .stop-num {
+    position: absolute; left: 6px; top: -22px; min-width: 18px;
+    height: 18px; padding: 0 4px; border-radius: 9px;
+    font-size: 11px; line-height: 18px; text-align: center;
+    font-weight: 700; color: #05080c;
+    background: #7fd4ff; background: var(--accent);
+    box-shadow: 0 0 6px rgba(127, 212, 255, 0.6);
+  }
+  /* private danger flags: red pins with the time left */
+  .dg-pin {
+    position: absolute; left: -8px; top: -10px; font-size: 15px;
+    line-height: 1;
+    color: #ff6a6a; color: var(--danger);
+    text-shadow: 0 0 6px rgba(255, 106, 106, 0.7);
+  }
+  .dg-label {
+    color: #ff6a6a; color: var(--danger);
+    font-size: 11px; white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    transform: translate(12px, -50%);
+    pointer-events: none;
+  }
+  .marker-row.danger .mname { color: #ff6a6a; color: var(--danger); }
+  #sel-routesteps li.warn { color: #ff6a6a; color: var(--danger); }
+  .fld {
+    display: block; margin-top: 8px;
+    font-size: 11px; font-size: var(--text-xs);
+    color: #87a5ba; color: var(--text-muted); letter-spacing: 0.5px;
+  }
+  .fld select, .fld input, #lp-json {
+    display: block; width: 100%; margin-top: 4px; font: inherit;
+    font-size: 13px; font-size: var(--text-sm); padding: 7px 8px;
+    min-height: 36px;
+    background: #0c1a26; background: var(--surface-2);
+    color: #eaf7ff; color: var(--text-primary);
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+    border-radius: 6px; border-radius: var(--radius-sm);
+  }
+  #lp-json { min-height: 90px; font-family: monospace; font-size: 11px; }
+  .ct-title { font-weight: 700; margin-top: 8px; }
+  .ct-stops { margin: 4px 0 0 0; padding-left: 20px; }
+  .ct-stops li { margin: 3px 0; }
+  .ct-stops button {
+    font: inherit; background: none; border: 0; padding: 0;
+    color: #aee6ff; color: var(--accent-strong); cursor: pointer;
+    text-align: left; text-decoration: underline;
+  }
   .om-label {
     color: #87a5ba; color: var(--text-muted);
     font-size: 9px; white-space: nowrap;
@@ -542,6 +613,7 @@
   <span class="pill mock" id="pill"><span class="pdot"></span><span id="pillText">MOCK</span></span>
   <span class="sysname" id="sysName">Galaxy</span>
   <span class="ship" id="shipName"></span>
+  <span class="spacenote" id="spaceNote"></span>
   <span class="sysseg" id="sysseg"></span>
   <span class="spacer"></span>
   <span class="hintline">Schematic chart — not to scale. Tap a system, then a planet, to drill in.</span>
@@ -570,6 +642,40 @@
         <div class="note">Set this destination in the game's map.</div>
         <button type="button" id="route-clear">Clear route</button>
       </div>
+      <div id="sel-learned" style="display:none">
+        <div class="note">The game named this place, but the chart doesn't have it yet. Put it next to the right body so routes and markers line up.</div>
+        <label class="fld">NEAR<select id="lp-parent"></select></label>
+        <label class="fld">TYPE<select id="lp-type">
+          <option value="station">Station</option>
+          <option value="landing zone">Landing zone</option>
+          <option value="outpost">Outpost</option>
+          <option value="lagrange">Lagrange point</option>
+          <option value="other">Other</option>
+        </select></label>
+        <div class="sel-actions">
+          <button type="button" id="lp-save">Place this</button>
+          <button type="button" id="lp-copy">Copy for places.json</button>
+        </div>
+        <div id="lp-msg" class="note"></div>
+        <textarea id="lp-json" readonly style="display:none" aria-label="Entry for places.json"></textarea>
+      </div>
+      <div class="sel-actions">
+        <button type="button" id="sel-danger" disabled>Flag danger here</button>
+      </div>
+      <div id="danger-form" style="display:none">
+        <div id="dg-where" class="note"></div>
+        <label class="fld">TYPE<select id="dg-type">
+          <option value="pirates">Pirates</option>
+          <option value="interdiction">Interdiction</option>
+          <option value="other">Other</option>
+        </select></label>
+        <label class="fld">NOTE (OPTIONAL)<input id="dg-note" type="text" maxlength="140" autocomplete="off"></label>
+        <div class="sel-actions">
+          <button type="button" id="dg-save">Save flag (1 hour)</button>
+          <button type="button" id="dg-cancel">Cancel</button>
+        </div>
+        <div class="note">Flags are yours only: kept on your bridge and gone after an hour.</div>
+      </div>
     </div>
     <div class="card">
       <h2>NAVIGATION</h2>
@@ -578,6 +684,9 @@
       <div class="row"><span class="k">ARMISTICE</span><span class="v" id="nav-arm">—</span></div>
       <div class="row"><span class="k">HEADING</span><span class="v" id="nav-hdg">—</span></div>
       <div class="row"><span class="k">CONTRACT</span><span class="v sm" id="nav-contract">—</span></div>
+      <div class="sel-actions">
+        <button type="button" id="nav-danger" disabled>Flag danger here</button>
+      </div>
     </div>
     <div class="card">
       <h2>QUANTUM</h2>
@@ -585,6 +694,14 @@
       <div class="row"><span class="k">ETA</span><span class="v" id="q-eta">—</span></div>
       <div class="row"><span class="k">DIST REMAINING</span><span class="v" id="q-dist">—</span></div>
       <div class="row"><span class="k">STATE</span><span class="v" id="q-state">—</span></div>
+    </div>
+    <div class="card" id="ctCard">
+      <h2>CONTRACTS</h2>
+      <div id="ct-list"><p class="note">No active contracts.</p></div>
+      <div class="sel-actions">
+        <button type="button" id="ct-plan" disabled>Plan stops</button>
+        <button type="button" id="ct-clear" style="display:none">Clear plan</button>
+      </div>
     </div>
     <div class="card">
       <h2>MARKERS</h2>
@@ -862,6 +979,90 @@ function mapResolve(sysName, placeName) {
   }
   return null;
 }
+/* ================= learned places ============================== */
+/* A place the feed names that the chart does not have (a quantum
+   destination or location, e.g. "People's Service Station
+   Theta"). It is learned on sight: added to the chart as a dashed
+   "?" pin on the system's edge (or next to the body the feed put
+   it under), saved through /api/places/learned so it stays put,
+   and later placed properly with "Place this" on the info card.
+   panel/data/places.json is never written by the bridge. */
+var LEARNED = {};
+var learnedDirty = false;
+var INTERIOR_RX = /\b(hangar|pad|elevator|habs?|room|bay|deck|lobby|platform|dock)\b/i;
+function learnedId(sysId, name) {
+  return "learned-" + sysId + "-" + mapNorm(name).slice(0, 60);
+}
+function hashAngle(id) {
+  var h = 7;
+  for (var i = 0; i < id.length; i++)
+    h = (h * 31 + id.charCodeAt(i)) % 1000003;
+  return (h % 6283) / 1000;
+}
+function learnedToPlace(rec) {
+  var onEdge = !!SYSTEM_BY_ID[rec.parentId];
+  return P(rec.id, rec.name, rec.type || "unknown",
+           rec.parentId || rec.system,
+           onEdge ? 1.06 : 26, hashAngle(rec.id),
+           { learned: true, placed: !!rec.placed,
+             gameId: rec.gameId || "" });
+}
+function addLearnedPlace(rec) {
+  if (!rec || !rec.id || !rec.system) return;
+  if (rec.parentId && !SYSTEM_BY_ID[rec.parentId] &&
+      !PLACE_BY_ID[rec.parentId])
+    rec.parentId = rec.system;   /* parent vanished: back to edge */
+  LEARNED[rec.id] = rec;
+  var place = learnedToPlace(rec);
+  var swapped = false;
+  for (var i = 0; i < MAP_UNIVERSE.places.length; i++)
+    if (MAP_UNIVERSE.places[i].id === rec.id) {
+      MAP_UNIVERSE.places[i] = place;
+      swapped = true;
+      break;
+    }
+  if (!swapped) MAP_UNIVERSE.places.push(place);
+  indexUniverse();
+  learnedDirty = true;
+}
+function learnPlace(sysId, name, gameId, parent) {
+  if (typeof dataReady === "undefined" || !dataReady) return null;
+  if (!sysId || !SYSTEM_BY_ID[sysId]) return null;
+  name = String(name || "").replace(/^\s+|\s+$/g, "").slice(0, 80);
+  if (!name || mapNorm(name).length < 3 || systemIdFromName(name))
+    return null;
+  var id = learnedId(sysId, name);
+  if (PLACE_BY_ID[id]) return PLACE_BY_ID[id];
+  var rec = { id: id, name: name, system: sysId, type: "unknown",
+              parentId: parent ? parent.id : sysId, placed: false };
+  if (gameId && !systemIdFromName(gameId))
+    rec.gameId = String(gameId).slice(0, 40);
+  addLearnedPlace(rec);
+  if (typeof xhrJSON === "function")
+    xhrJSON("POST", "/api/places/learned", rec, function () {});
+  return PLACE_BY_ID[id] || null;
+}
+/* Place names inside a sentence ("Go to a debris field above
+   Clio"): the longest run of words that matches a place name or
+   alias wins. */
+function findPlaceInText(text) {
+  var words = String(text || "").toLowerCase()
+    .split(/[^a-z0-9]+/).filter(function (w) { return !!w; });
+  var best = null, bestN = 0;
+  for (var n = Math.min(6, words.length); n >= 1 && !best; n--) {
+    for (var i = 0; i + n <= words.length; i++) {
+      var key = words.slice(i, i + n).join("");
+      if (key.length < 3) continue;
+      for (var k = 0; k < MAP_UNIVERSE.places.length; k++) {
+        var pl = MAP_UNIVERSE.places[k];
+        if (placeMatches(pl, key)) { best = pl; bestN = n; break; }
+      }
+      if (best) break;
+    }
+  }
+  return best;
+}
+
 /* Game entity id -> chart place, learned from the feed (see
    navInfo). The OM counts and quantum point ids are keyed by
    these raw ids. */
@@ -908,11 +1109,28 @@ function navInfo(frame) {
       break;
     }
   }
+  /* The deepest name did not resolve: learn it, next to the
+     deepest place that did (or on the system's edge). */
+  if (entries.length > 1 && out.systemId) {
+    var deep = entries[entries.length - 1];
+    var deepHit = mapResolve(out.system, deep.id) ||
+                  mapResolve(out.system, deep.name);
+    /* Inside a known place, names like "Hangar 03" or a landing
+       pad are rooms, not places to chart: skip those. */
+    if (!deepHit && !(out.herePlace && INTERIOR_RX.test(deep.name))) {
+      var lp = learnPlace(out.systemId, deep.name, deep.id,
+                          out.herePlace);
+      if (lp) out.herePlace = lp;
+    }
+  }
   out.hereName = entries.length
     ? (entries[entries.length - 1].name || "") : "";
   if (out.quantum && out.quantum.destination) {
     out.destName = out.quantum.destination;
     out.destPlace = mapResolve(out.system, out.destName);
+    if (!out.destPlace && out.systemId)
+      out.destPlace = learnPlace(out.systemId, out.destName,
+                                 out.quantum.destination_id, null);
     if (out.destPlace && out.quantum.destination_id)
       idToPlace[out.quantum.destination_id] = out.destPlace;
     if (out.destPlace && !out.systemId) {
@@ -1245,6 +1463,33 @@ function buildSystem(sysId) {
         });
         childLayer.addLayer(jlabel);
         regPlaceLayer(place.id, jlabel);
+      } else if (place.learned && (!place.placed ||
+                 SYSTEM_BY_ID[place.parentId])) {
+        /* learned place: a dashed "?" pin until placed; on the
+           system edge it stays visible at every zoom */
+        var onEdge = !!SYSTEM_BY_ID[place.parentId];
+        var lmk = L.marker(ll, {
+          icon: place.placed
+            ? L.divIcon({
+                className: "learned-placed",
+                html: '<span class="st-diamond"></span>' +
+                      '<span class="place-label">' +
+                      esc(place.name) + "</span>",
+                iconSize: [0, 0] })
+            : L.divIcon({
+                className: (onEdge ? "" : "child-icon ") +
+                           "learned-icon",
+                html: '<span class="lp-q">?</span>' +
+                      '<span class="place-label">' +
+                      esc(place.name) + "</span>",
+                iconSize: [0, 0] })
+        });
+        lmk.on("click", function () {
+          noteLayerTap();
+          selectPlace(place.id, "map");
+        });
+        (onEdge ? systemLayer : childLayer).addLayer(lmk);
+        regPlaceLayer(place.id, lmk);
       } else {
         /* station (diamond) or landing zone (square) */
         var mk = L.marker(ll, { icon: childIcon(place) });
@@ -1290,6 +1535,7 @@ function buildSystem(sysId) {
     }
   }
   applyServiceFilter();
+  if (typeof drawStops === "function") drawStops();
 }
 
 /* ================= you-are-here + route ======================== */
@@ -1357,15 +1603,35 @@ function shipPos(info) {
         oLL.lng + (dLL.lng - oLL.lng) * pr), mode: "ship" };
     }
   }
-  if (oLL) return { ll: oLL, mode: "ship" };
-  return { ll: L.latLng(C, C), mode: "space" };
+  if (oLL) return { ll: oLL, mode: "ship", origin: origin };
+  /* No origin (e.g. just arrived through a jump point we do not
+     chart): sit the ship on the line from the system's edge
+     toward the destination, scaled from the distance left. */
+  if (info.destPlace && info.quantum &&
+      info.quantum.remaining_m != null) {
+    var tLL = PLACE_LL[info.destPlace.id];
+    if (tLL) {
+      var dx = tLL.lng - C, dy = tLL.lat - C;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 1) { dx = 1; dy = 0; len = 1; }
+      var units = 40 + 170 * Math.min(1,
+        info.quantum.remaining_m / 60e9);
+      var sx = tLL.lng + dx / len * units;
+      var sy = tLL.lat + dy / len * units;
+      var rx = sx - C, ry = sy - C;
+      var rl = Math.sqrt(rx * rx + ry * ry), maxR = R * 1.1;
+      if (rl > maxR) { sx = C + rx / rl * maxR; sy = C + ry / rl * maxR; }
+      return { ll: L.latLng(sy, sx), mode: "distance" };
+    }
+  }
+  return { ll: null, mode: "space" };
 }
 function buildDyn(info) {
   if (view.level === "galaxy") return;
   var pos = shipPos(info);
   var dll = info.destPlace ? PLACE_LL[info.destPlace.id] : null;
-  var key = (pos ? pos.mode + "@" + pos.ll.lat.toFixed(1) + "," +
-             pos.ll.lng.toFixed(1) : "-") + ">" +
+  var key = (pos ? pos.mode + "@" + (pos.ll ? pos.ll.lat.toFixed(0) +
+             "," + pos.ll.lng.toFixed(0) : "-") : "-") + ">" +
             (info.destPlace ? info.destPlace.id : "-") + "|" +
             (view.systemId || "");
   if (key === dynKey) return;
@@ -1404,27 +1670,37 @@ function buildDyn(info) {
         color: accent, weight: 2, dashArray: "8 8",
         className: "route-line", interactive: false
       }));
-    var rot = info.heading != null ? info.heading : 0;
-    dynLayer.addLayer(L.marker(pos.ll, {
-      interactive: false,
-      icon: L.divIcon({
-        className: "ship-wrap",
-        html: '<span class="ship-arrow" style="transform: ' +
-              'rotate(' + rot + 'deg)">▲</span>',
-        iconSize: [0, 0]
-      })
-    }));
-  } else {
-    /* mode "space": the destination ring above, plus the label */
-    dynLayer.addLayer(L.marker(L.latLng(C, C), {
-      interactive: false,
-      icon: L.divIcon({
-        className: "space-label",
-        html: esc("In space, " + (info.system || "")),
-        iconSize: [0, 0]
-      })
-    }));
+    addShipMarker(pos.ll, info, origin
+      ? "In space near " + origin.name : "In space");
+  } else if (pos.mode === "distance") {
+    if (dll)
+      dynLayer.addLayer(L.polyline([pos.ll, dll], {
+        color: accent, weight: 2, dashArray: "8 8",
+        className: "route-line", interactive: false
+      }));
+    addShipMarker(pos.ll, info, "About " +
+      fmtDist(info.quantum.remaining_m) + " out");
   }
+  /* mode "space": just the destination ring; the "In space" note
+     goes in the header, never over the star's label */
+}
+function addShipMarker(ll, info, note) {
+  var rot = info.heading != null ? info.heading : 0;
+  dynLayer.addLayer(L.marker(ll, {
+    interactive: false,
+    icon: L.divIcon({
+      className: "ship-wrap",
+      html: '<span class="ship-arrow" style="transform: ' +
+            'rotate(' + rot + 'deg)">▲</span>',
+      iconSize: [0, 0]
+    })
+  }));
+  if (note)
+    dynLayer.addLayer(L.marker(ll, {
+      interactive: false,
+      icon: L.divIcon({ className: "ship-note", html: esc(note),
+                        iconSize: [0, 0] })
+    }));
 }
 
 /* ================= markers ===================================== */
@@ -1445,16 +1721,37 @@ function renderMarkerLayer() {
     }
     return;
   }
-  var key = mapMarkers.map(function (m) { return m.id; }).join(",") +
-            "|" + view.systemId;
+  var key = mapMarkers.map(function (m) {
+    return m.id + (isDanger(m) ? ":" + dangerMinutes(m) : "");
+  }).join(",") + "|" + view.systemId;
   if (key === markersKey) return;
   markersKey = key;
   markerLayer.clearLayers();
   mapMarkers.forEach(function (mk, n) {
     if (mk.system && mapNorm(mk.system) !== view.systemId) return;
+    if (isDanger(mk) && dangerMinutes(mk) <= 0) return;
     var b = markerPlace(mk);
     if (!b || !PLACE_LL[b.id]) return;
     var base = PLACE_LL[b.id];
+    if (isDanger(mk)) {
+      var doff = L.latLng(base.lat - (b.r ? b.r * 1.5 : 6) - 12 -
+                            (n % 4) * 6,
+                          base.lng + (b.r ? b.r * 1.5 : 6) + 10);
+      markerLayer.addLayer(L.marker(doff, {
+        interactive: false,
+        icon: L.divIcon({ className: "dg-wrap",
+                          html: '<span class="dg-pin">⚠</span>',
+                          iconSize: [0, 0] })
+      }));
+      markerLayer.addLayer(L.marker(doff, {
+        interactive: false,
+        icon: L.divIcon({ className: "dg-label",
+                          html: esc(dangerLabel(mk) + " · " +
+                                    dangerMinutes(mk) + " min"),
+                          iconSize: [0, 0] })
+      }));
+      return;
+    }
     var off = L.latLng(base.lat + (b.r ? b.r * 1.5 : 6) + 14 +
                          (n % 5) * 7,
                        base.lng + (b.r ? b.r * 1.5 : 6) + 14 +
@@ -1472,6 +1769,48 @@ function renderMarkerLayer() {
     }));
   });
 }
+/* Danger flags are markers with kind "danger" and an expiresAt the
+   bridge set an hour ahead; they are private to this bridge. */
+var DANGER_LABELS = { pirates: "Pirates",
+                      interdiction: "Interdiction", other: "Danger" };
+function isDanger(mk) { return !!mk && mk.kind === "danger"; }
+function dangerMinutes(mk) {
+  if (!mk.expiresAt) return 0;
+  return Math.max(0, Math.ceil((mk.expiresAt * 1000 - Date.now()) /
+                               60000));
+}
+function dangerLabel(mk) {
+  return DANGER_LABELS[mk.dangerType] || "Danger";
+}
+function activeDangerAt(place) {
+  var out = [];
+  if (!place) return out;
+  for (var i = 0; i < mapMarkers.length; i++) {
+    var mk = mapMarkers[i];
+    if (!isDanger(mk) || dangerMinutes(mk) <= 0) continue;
+    var mp = markerPlace(mk);
+    if (mp && (mp.id === place.id || isAncestorPlace(place, mp)))
+      out.push(mk);
+  }
+  return out;
+}
+/* Countdowns tick once a minute; an expired flag reloads the
+   list so the bridge's pruned copy wins. */
+setInterval(function () {
+  if (document.hidden) return;
+  var has = false, gone = false;
+  for (var i = 0; i < mapMarkers.length; i++)
+    if (isDanger(mapMarkers[i])) {
+      has = true;
+      if (dangerMinutes(mapMarkers[i]) <= 0) gone = true;
+    }
+  if (!has) return;
+  if (gone) { loadMarkers(); return; }
+  markersKey = "";
+  renderMarkerLayer();
+  renderMarkerList();
+  if (typeof renderSelCard === "function") renderSelCard();
+}, 60000);
 function renderMarkerList() {
   var el = document.getElementById("marker-list");
   if (!mapMarkers.length) {
@@ -1483,7 +1822,7 @@ function renderMarkerList() {
   mapMarkers.forEach(function (mk) {
     var row = document.createElement("div");
     var mp = markerPlace(mk);
-    row.className = "marker-row" +
+    row.className = "marker-row" + (isDanger(mk) ? " danger" : "") +
       (mp && typeof mapSel !== "undefined" &&
        mapSel.placeId === mp.id ? " sel" : "");
     row.addEventListener("click", function () {
@@ -1505,7 +1844,10 @@ function renderMarkerList() {
     });
     var nm = document.createElement("span");
     nm.className = "mname";
-    nm.textContent = mk.name;
+    nm.textContent = isDanger(mk)
+      ? "⚠ " + dangerLabel(mk) + " · " + dangerMinutes(mk) +
+        " min left"
+      : mk.name;
     var wh = document.createElement("span");
     wh.className = "mwhere";
     wh.textContent = parts.join(" › ");
@@ -1638,10 +1980,10 @@ function applyLayers() {
   var want = view.level === "galaxy"
     ? [galaxyLayer, galaxyDyn, routeLayer, selLayer]
     : [systemLayer, childLayer, moonDotLayer, dynLayer,
-       markerLayer, routeLayer, selLayer];
+       markerLayer, routeLayer, contractLayer, selLayer];
   var all = [galaxyLayer, galaxyDyn, systemLayer, childLayer,
              moonDotLayer, dynLayer, markerLayer, routeLayer,
-             selLayer];
+             contractLayer, selLayer];
   for (var i = 0; i < all.length; i++) {
     if (want.indexOf(all[i]) >= 0) {
       if (!map.hasLayer(all[i])) map.addLayer(all[i]);
@@ -1800,7 +2142,9 @@ map.on("click", function () {
 /* ================= selection UI ================================ */
 var TYPE_LABELS = { "planet": "Planet", "moon": "Moon",
   "station": "Station", "landing zone": "Landing Zone",
-  "jump point": "Jump Point", "lagrange": "Lagrange Point" };
+  "jump point": "Jump Point", "lagrange": "Lagrange Point",
+  "unknown": "Not on the chart yet", "outpost": "Outpost",
+  "other": "Place" };
 function updateSelectionUI() {
   selLayer.clearLayers();
   var ringCol = themeColor("--accent-strong", "#aee6ff");
@@ -1855,6 +2199,8 @@ function renderSelCard() {
       routeBtn.textContent = "Pick a planet or station";
     }
     if (rbox) rbox.style.display = "none";
+    renderLearnedBox(null);
+    document.getElementById("sel-danger").disabled = true;
     return;
   }
   markBtn.textContent = "Mark this place";
@@ -1883,6 +2229,14 @@ function renderSelCard() {
         li.textContent = route.steps[ri].label;
         if (ri <= doneIdx) li.className = "done";
         else if (ri === doneIdx + 1) li.className = "current";
+        var dz = route.steps[ri].start ? [] :
+          activeDangerAt(PLACE_BY_ID[route.steps[ri].placeId]);
+        if (dz.length) {
+          var dp = markerPlace(dz[0]);
+          li.textContent += " — ⚠ " + dangerLabel(dz[0]) +
+            " flagged" + (dp ? " at " + dp.name : "");
+          li.className += " warn";
+        }
         rlist.appendChild(li);
       }
     } else {
@@ -1928,7 +2282,201 @@ function renderSelCard() {
   }
   if (here.length)
     mkEl.textContent = "Markers here: " + here.join(", ");
+  renderLearnedBox(place);
+  var dgBtn = document.getElementById("sel-danger");
+  if (dgBtn) dgBtn.disabled = !place;
 }
+/* ---- "Place this" for a learned place ---- */
+function renderLearnedBox(place) {
+  var box = document.getElementById("sel-learned");
+  if (!box) return;
+  if (!place || !place.learned) {
+    box.style.display = "none";
+    box.setAttribute("data-for", "");
+    return;
+  }
+  box.style.display = "";
+  if (box.getAttribute("data-for") === place.id) return;
+  box.setAttribute("data-for", place.id);
+  var rec = LEARNED[place.id] || {};
+  var sysId = rec.system || systemOfPlace(place);
+  var sel = document.getElementById("lp-parent");
+  sel.innerHTML = "";
+  var deep = document.createElement("option");
+  deep.value = sysId;
+  deep.textContent = "Deep space (system edge)";
+  sel.appendChild(deep);
+  var list = PLACES_BY_SYSTEM[sysId] || [];
+  var okTypes = { planet: 1, moon: 1, station: 1, "landing zone": 1 };
+  for (var i = 0; i < list.length; i++) {
+    var c = list[i];
+    if (!okTypes[c.type] || c.id === place.id || c.learned) continue;
+    var o = document.createElement("option");
+    o.value = c.id;
+    o.textContent = (c.type === "planet" ? "" : "  · ") + c.name +
+      " (" + (TYPE_LABELS[c.type] || c.type) + ")";
+    sel.appendChild(o);
+  }
+  sel.value = rec.parentId || sysId;
+  document.getElementById("lp-type").value =
+    rec.type && rec.type !== "unknown" ? rec.type : "station";
+  document.getElementById("lp-msg").textContent = rec.placed
+    ? "Placed. Copy it into places.json to make it permanent." : "";
+  var ta = document.getElementById("lp-json");
+  ta.style.display = "none";
+  ta.value = "";
+}
+function placesJsonEntry(place) {
+  var parent = PLACE_BY_ID[place.parentId];
+  var entry = {
+    id: mapNorm(place.name).slice(0, 40),
+    name: place.name,
+    type: place.type === "unknown" ? "station" : place.type,
+    parentId: place.parentId,
+    orbit: SYSTEM_BY_ID[place.parentId] ? 1.02 :
+           (parent && parent.type === "planet" ? 30 : 17),
+    ang: Math.round(place.ang * 100) / 100,
+    aliases: [mapNorm(place.name)]
+  };
+  return JSON.stringify(entry);
+}
+document.getElementById("lp-save").addEventListener("click",
+  function () {
+    var place = mapSel.placeId ? PLACE_BY_ID[mapSel.placeId] : null;
+    if (!place || !place.learned) return;
+    var rec = LEARNED[place.id];
+    if (!rec) return;
+    var next = { id: rec.id, name: rec.name, system: rec.system,
+                 type: document.getElementById("lp-type").value,
+                 parentId: document.getElementById("lp-parent").value,
+                 placed: true };
+    if (rec.gameId) next.gameId = rec.gameId;
+    var msg = document.getElementById("lp-msg");
+    msg.textContent = "Saving…";
+    xhrJSON("POST", "/api/places/learned", next,
+      function (status, data) {
+        if (status !== 200 || !data || !data.place) {
+          msg.textContent = "Couldn't save that. Is the bridge running?";
+          return;
+        }
+        addLearnedPlace(data.place);
+        rebuildForLearned();
+        document.getElementById("sel-learned")
+          .setAttribute("data-for", "");
+        selectPlace(place.id, "panel");
+      });
+  });
+document.getElementById("lp-copy").addEventListener("click",
+  function () {
+    var place = mapSel.placeId ? PLACE_BY_ID[mapSel.placeId] : null;
+    if (!place) return;
+    var text = placesJsonEntry(place);
+    var ta = document.getElementById("lp-json");
+    var msg = document.getElementById("lp-msg");
+    ta.value = text;
+    ta.style.display = "";
+    function fallback() {
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      msg.textContent = ok ? "Copied. Paste it into the places list " +
+        "in panel/data/places.json."
+        : "Select the text below and copy it.";
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () {
+        msg.textContent = "Copied. Paste it into the places list in " +
+          "panel/data/places.json.";
+      }, fallback);
+    } else {
+      fallback();
+    }
+  });
+function rebuildForLearned() {
+  learnedDirty = false;
+  if (view.level !== "galaxy" && view.systemId) {
+    buildSystem(view.systemId);
+    dynKey = "";
+    refreshDyn();
+    markersKey = "";
+    renderMarkerLayer();
+    drawRoute();
+    updateSelectionUI();
+  }
+}
+function loadLearned() {
+  xhrJSON("GET", "/api/places/learned", null,
+    function (status, data) {
+      if (status !== 200 || !data || !data.places) return;
+      for (var i = 0; i < data.places.length; i++)
+        addLearnedPlace(data.places[i]);
+      if (data.places.length) {
+        rebuildForLearned();
+        if (lastFrame) processFrame(lastFrame);
+      }
+    });
+}
+/* ---- danger flags ---- */
+var dangerTarget = null;
+function openDangerForm(place) {
+  var form = document.getElementById("danger-form");
+  if (!place) { form.style.display = "none"; return; }
+  dangerTarget = place;
+  document.getElementById("dg-where").textContent =
+    "Flag danger at " + place.name;
+  document.getElementById("dg-note").value = "";
+  form.style.display = "";
+  document.getElementById("dg-type").focus();
+}
+document.getElementById("sel-danger").addEventListener("click",
+  function () {
+    openDangerForm(mapSel.placeId ? PLACE_BY_ID[mapSel.placeId]
+                                  : null);
+  });
+document.getElementById("nav-danger").addEventListener("click",
+  function () {
+    var place = lastInfo && lastInfo.herePlace ? lastInfo.herePlace
+      : (lastBody && lastInfo &&
+         systemOfPlace(lastBody) === lastInfo.systemId ? lastBody
+                                                       : null);
+    if (!place) return;
+    selectPlace(place.id, "panel");
+    openDangerForm(place);
+  });
+document.getElementById("dg-cancel").addEventListener("click",
+  function () {
+    document.getElementById("danger-form").style.display = "none";
+    dangerTarget = null;
+  });
+document.getElementById("dg-save").addEventListener("click",
+  function () {
+    var place = dangerTarget;
+    if (!place) return;
+    var dtype = document.getElementById("dg-type").value;
+    var planet = planetOfPlace(place);
+    var sysId = systemOfPlace(place);
+    var sys = sysId ? SYSTEM_BY_ID[sysId] : null;
+    xhrJSON("POST", "/api/markers", {
+      kind: "danger",
+      dangerType: dtype,
+      name: (DANGER_LABELS[dtype] || "Danger") + " at " + place.name,
+      system: sys ? sys.name : "",
+      body: planet ? planet.name : place.name,
+      zone: place.name,
+      note: document.getElementById("dg-note").value
+    }, function (status, data) {
+      if (status === 200 && data && data.markers) {
+        mapMarkers = data.markers;
+        markersKey = "";
+        renderMarkerLayer();
+        renderMarkerList();
+        document.getElementById("danger-form").style.display = "none";
+        dangerTarget = null;
+        renderSelCard();
+      }
+    });
+  });
 
 /* ================= service filter ============================== */
 /* Choosing a service highlights the places that offer it and
@@ -2071,8 +2619,10 @@ function approachSteps(steps, target, herePlace) {
 }
 function computeRoute(target) {
   var info = lastInfo;
-  var here = info ? info.herePlace : null;
-  var hereSys = info ? info.systemId : null;
+  return computeRouteFrom(info ? info.herePlace : null,
+                          info ? info.systemId : null, target);
+}
+function computeRouteFrom(here, hereSys, target) {
   var tgtSys = systemOfPlace(target);
   if (!tgtSys) return null;
   if (here && here.id === target.id)
@@ -2148,7 +2698,7 @@ function drawRoute() {
   } else if (view.systemId) {
     if (lastInfo && lastInfo.systemId === view.systemId) {
       var spos = shipPos(lastInfo);
-      if (spos && spos.mode !== "space") pts.push(spos.ll);
+      if (spos && spos.ll && spos.mode !== "space") pts.push(spos.ll);
     }
     for (i = 0; i < route.steps.length; i++) {
       sp = PLACE_BY_ID[route.steps[i].placeId];
@@ -2174,6 +2724,221 @@ document.getElementById("sel-route").addEventListener("click",
   });
 document.getElementById("route-clear").addEventListener("click",
   function () { setRoute(null); });
+
+/* ================= contracts =================================== */
+/* Active contracts come from the Game.log events (accepted,
+   objective, completed / failed) plus the feed's nav.contract.
+   Each objective's text is scanned for a known place name; the
+   ones that resolve are the contract's stops, the rest are listed
+   under "Unknown places" rather than guessed. "Plan stops" orders
+   every active stop by the fewest route steps from where the ship
+   is (nearest first, then onward from that stop) and numbers
+   them on the map. */
+var contractLayer = L.layerGroup();
+var plannedStops = null;
+var contractsKey = "";
+function buildContracts() {
+  var list = [];
+  function open(title) {
+    var n = mapNorm(title);
+    for (var i = list.length - 1; i >= 0; i--)
+      if (list[i].status === "active" &&
+          (!n || mapNorm(list[i].title) === n))
+        return list[i];
+    return null;
+  }
+  function addObjective(c, text) {
+    if (!text) return;
+    if (c.objectives.indexOf(text) < 0) c.objectives.push(text);
+  }
+  for (var i = 0; i < evItems.length; i++) {
+    var ev = evItems[i];
+    if (ev.type === "contract_accepted") {
+      if (!open(ev.title || ""))
+        list.push({ title: ev.title || "Contract", objectives: [],
+                    status: "active" });
+    } else if (ev.type === "contract_objective") {
+      var c = open("");
+      if (!c) {
+        c = { title: "Current contract", objectives: [],
+              status: "active" };
+        list.push(c);
+      }
+      addObjective(c, ev.objective);
+    } else if (ev.type === "contract_completed" ||
+               ev.type === "contract_failed") {
+      var done = open(ev.title || "") || open("");
+      if (done)
+        done.status = ev.type === "contract_completed"
+          ? "done" : "failed";
+    }
+  }
+  var fc = lastInfo && lastInfo.contract;
+  if (fc && fc.title) {
+    var fcC = open(fc.title);
+    if (!fcC) {
+      fcC = { title: fc.title, objectives: [], status: "active" };
+      list.push(fcC);
+    }
+    addObjective(fcC, fc.objective);
+  }
+  var active = list.filter(function (x) {
+    return x.status === "active";
+  });
+  for (var a = 0; a < active.length; a++) {
+    var ct = active[a];
+    ct.stops = [];
+    ct.unknown = [];
+    for (var o = 0; o < ct.objectives.length; o++) {
+      var pl = findPlaceInText(ct.objectives[o]);
+      if (pl) {
+        if (ct.stops.indexOf(pl) < 0) ct.stops.push(pl);
+      } else {
+        ct.unknown.push(ct.objectives[o]);
+      }
+    }
+  }
+  return active;
+}
+function allStops(active) {
+  var out = [];
+  for (var i = 0; i < active.length; i++)
+    for (var j = 0; j < active[i].stops.length; j++)
+      if (out.indexOf(active[i].stops[j]) < 0)
+        out.push(active[i].stops[j]);
+  return out;
+}
+function planStops(stops) {
+  var info = lastInfo;
+  var here = info ? (info.herePlace || lastBody) : null;
+  var hereSys = info ? info.systemId : null;
+  var left = stops.slice(), order = [];
+  while (left.length) {
+    var best = 0, bestN = Infinity;
+    for (var i = 0; i < left.length; i++) {
+      var r = computeRouteFrom(here, hereSys, left[i]);
+      var n = r ? r.steps.length : 99;
+      if (n < bestN) { bestN = n; best = i; }
+    }
+    var next = left.splice(best, 1)[0];
+    order.push(next.id);
+    here = next;
+    hereSys = systemOfPlace(next);
+  }
+  return order;
+}
+function renderContracts() {
+  var box = document.getElementById("ct-list");
+  if (!box) return;
+  var active = buildContracts();
+  var key = JSON.stringify(active.map(function (c) {
+    return [c.title, c.objectives,
+            c.stops.map(function (p) { return p.id; })];
+  })) + "|" + (plannedStops ? plannedStops.join(",") : "");
+  if (key === contractsKey) return;
+  contractsKey = key;
+  var stops = allStops(active);
+  if (plannedStops) {
+    /* drop stops that are no longer active */
+    plannedStops = plannedStops.filter(function (id) {
+      for (var i = 0; i < stops.length; i++)
+        if (stops[i].id === id) return true;
+      return false;
+    });
+    if (!plannedStops.length) plannedStops = null;
+  }
+  box.innerHTML = "";
+  if (!active.length) {
+    box.innerHTML = '<p class="note">No active contracts.</p>';
+  }
+  var unknown = [];
+  active.forEach(function (ct) {
+    var t = document.createElement("div");
+    t.className = "ct-title";
+    t.textContent = ct.title;
+    box.appendChild(t);
+    if (ct.stops.length) {
+      var ol = document.createElement("ul");
+      ol.className = "ct-stops";
+      ct.stops.forEach(function (pl) {
+        var li = document.createElement("li");
+        var n = plannedStops ? plannedStops.indexOf(pl.id) : -1;
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = (n >= 0 ? (n + 1) + ". " : "") + pl.name;
+        b.addEventListener("click", function () {
+          selectPlace(pl.id, "contracts");
+        });
+        li.appendChild(b);
+        var dz = activeDangerAt(pl);
+        if (dz.length) {
+          var w = document.createElement("span");
+          w.className = "note";
+          w.textContent = " ⚠ " + dangerLabel(dz[0]) + " flagged";
+          li.appendChild(w);
+        }
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+    } else {
+      var nn = document.createElement("div");
+      nn.className = "note";
+      nn.textContent = "No stops named yet.";
+      box.appendChild(nn);
+    }
+    unknown = unknown.concat(ct.unknown);
+  });
+  if (unknown.length) {
+    var uh = document.createElement("div");
+    uh.className = "ct-title";
+    uh.textContent = "Unknown places";
+    box.appendChild(uh);
+    var ul = document.createElement("ul");
+    ul.className = "ct-stops";
+    unknown.forEach(function (txt) {
+      var li = document.createElement("li");
+      li.className = "note";
+      li.textContent = txt;
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
+  document.getElementById("ct-plan").disabled = stops.length < 1;
+  document.getElementById("ct-clear").style.display =
+    plannedStops ? "" : "none";
+  drawStops();
+}
+function drawStops() {
+  contractLayer.clearLayers();
+  if (!plannedStops || view.level === "galaxy" || !view.systemId)
+    return;
+  for (var i = 0; i < plannedStops.length; i++) {
+    var pl = PLACE_BY_ID[plannedStops[i]];
+    if (!pl || systemOfPlace(pl) !== view.systemId) continue;
+    var ll = PLACE_LL[pl.id];
+    if (!ll) continue;
+    contractLayer.addLayer(L.marker(ll, {
+      interactive: false,
+      icon: L.divIcon({ className: "stop-pin",
+                        html: '<span class="stop-num">' + (i + 1) +
+                              "</span>",
+                        iconSize: [0, 0] })
+    }));
+  }
+}
+document.getElementById("ct-plan").addEventListener("click",
+  function () {
+    var stops = allStops(buildContracts());
+    plannedStops = stops.length ? planStops(stops) : null;
+    contractsKey = "";
+    renderContracts();
+  });
+document.getElementById("ct-clear").addEventListener("click",
+  function () {
+    plannedStops = null;
+    contractsKey = "";
+    renderContracts();
+  });
 
 /* ================= spool quantum =============================== */
 /* The current profile's Spool Quantum tile, fired through the
@@ -2580,6 +3345,7 @@ function fetchEvents() {
       if (evItems.length > 300)
         evItems = evItems.slice(evItems.length - 300);
       renderEvents();
+      renderContracts();
     });
 }
 /* Quantum-target point id -> destination name. The log carries
@@ -2840,9 +3606,19 @@ function processFrame(frame) {
     lastShipKey = frame.ship_key;
     findQuantumAction();
   }
+  if (learnedDirty) rebuildForLearned();
   if (info.systemId !== prevShipSystemId) {
     var prev = prevShipSystemId;
     prevShipSystemId = info.systemId;
+    /* Just crossed systems: the ship came in through the jump
+       point leading back to where it was, so routes start there. */
+    if (prev && info.systemId && info.loc && !info.herePlace) {
+      var jpIn = findJumpPlace(info.systemId, prev);
+      if (jpIn) {
+        lastBody = jpIn;
+        jumpTrack = { key: "", startRemaining: null };
+      }
+    }
     if (view.level === "galaxy") {
       galaxyDynKey = "";
       buildGalaxyDyn(info.systemId);
@@ -2875,8 +3651,27 @@ function processFrame(frame) {
         info.systemId === view.systemId)
       fitHereDest(info);
   }
+  var spNote = "";
+  if (info.loc && info.loc.hierarchy && info.loc.hierarchy.length &&
+      !info.herePlace) {
+    var sp = view.level !== "galaxy" ? shipPos(info) : null;
+    if (!sp || sp.mode === "space")
+      spNote = "In space, " + (info.system || "");
+  }
+  setText("spaceNote", spNote);
+  var navDg = document.getElementById("nav-danger");
+  if (navDg) navDg.disabled = !(info.herePlace ||
+    (lastBody && systemOfPlace(lastBody) === info.systemId));
+  var ctKey = info.contract
+    ? (info.contract.title || "") + "|" + (info.contract.objective || "")
+    : "";
+  if (ctKey !== lastContractKey) {
+    lastContractKey = ctKey;
+    renderContracts();
+  }
   handleFocus(frame);
 }
+var lastContractKey = null;
 
 /* Pause every CSS animation while hidden/minimised. */
 document.addEventListener("visibilitychange", function () {
@@ -2912,6 +3707,8 @@ function startWithData() {
   dataReady = true;
   indexUniverse();
   bootMap();
+  loadLearned();
+  renderContracts();
 }
 function normalizeUniverse(data) {
   var out = { systems: [], places: [] };
