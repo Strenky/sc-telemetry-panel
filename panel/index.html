@@ -6,51 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>SC Telemetry Panel</title>
+<link rel="stylesheet" href="/theme.css">
 <style>
-  :root {
-    --bg: #04070b;
-    --surface-1: #08131c;
-    --surface-2: #0c1a26;
-    --surface-3: #122636;
-    --border-subtle: #1c3448;
-    --border-strong: #2c506e;
-    --text-primary: #eaf7ff;
-    --text-secondary: #b7d2e2;
-    --text-muted: #87a5ba;
-    --accent: #7fd4ff;
-    --accent-strong: #aee6ff;
-    --accent-soft: rgba(127, 212, 255, 0.13);
-    --success: #4ade80;
-    --success-soft: rgba(74, 222, 128, 0.13);
-    --warning: #ffd76a;
-    --warning-soft: rgba(255, 215, 106, 0.13);
-    --danger: #ff6a6a;
-    --danger-soft: rgba(255, 106, 106, 0.13);
-    --info: #7fd4ff;
-    --info-soft: rgba(127, 212, 255, 0.13);
-    --radius-sm: 6px;
-    --radius-md: 10px;
-    --radius-lg: 14px;
-    --space-1: 4px;
-    --space-2: 8px;
-    --space-3: 12px;
-    --space-4: 16px;
-    --space-5: 24px;
-    --space-6: 32px;
-    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --text-xs: 11px;
-    --text-sm: 13px;
-    --text-md: 15px;
-    --text-lg: 18px;
-    --text-xl: 24px;
-    --shadow-1: 0 1px 3px rgba(0, 0, 0, 0.45);
-    --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.55);
-    --glow-accent: 0 0 0 1px rgba(127, 212, 255, 0.35), 0 0 14px rgba(127, 212, 255, 0.18);
-    --dur-fast: 120ms;
-    --dur-base: 200ms;
-    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  }
 
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { overscroll-behavior: none; }
@@ -414,33 +371,11 @@
   }
   .tab.active { color: rgb(174, 230, 255); color: var(--accent-strong); }
   body.tab-mfd #statusStrip, body.tab-mfd #sections,
-  body.tab-mfd #addSectionRow, body.tab-mfd #editbar,
-  body.tab-map #statusStrip, body.tab-map #sections,
-  body.tab-map #addSectionRow, body.tab-map #editbar { display: none !important; }
+  body.tab-mfd #addSectionRow, body.tab-mfd #editbar { display: none !important; }
 
-  /* ---- map & charting ---- */
-  #mapview { display: none; padding: 10px 12px 20px 12px; background: rgb(6, 13, 18); background: var(--surface-1); }
-  #mapview.open { display: block; }
-  #mapcanvas {
-    width: 100%; display: block; background: rgb(2, 7, 11); background: var(--bg);
-    border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle); border-radius: 4px; border-radius: var(--radius-sm); margin-bottom: 10px;
-  }
-  .map-note { font-size: 11px; font-size: var(--text-xs); color: rgb(95, 124, 140); color: var(--text-muted); line-height: 1.5; margin-top: 4px; clear: both; }
-  .marker-row {
-    overflow: hidden; padding: 7px 0; border-bottom: 1px solid rgb(18, 34, 47); border-bottom: 1px solid var(--border-subtle);
-    font-size: 13px; font-size: var(--text-sm); color: rgb(223, 242, 255); color: var(--text-primary);
-  }
-  .marker-row .mname { font-weight: bold; }
-  .marker-row .mwhere { color: rgb(159, 185, 201); color: var(--text-secondary); font-size: 12px; font-size: var(--text-sm); }
-  .marker-row .mnote { color: rgb(95, 124, 140); color: var(--text-muted); font-size: 12px; font-size: var(--text-sm); }
-  .marker-row .mdel {
-    float: right; color: rgb(255, 157, 106); color: var(--warning); cursor: pointer; font-size: 15px; font-size: var(--text-md);
-    padding: 2px 6px;
-  }
-  #marker-name {
-    background: rgb(5, 8, 12); background: var(--bg); color: rgb(234, 247, 255); color: var(--text-primary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
-    border-radius: 4px; border-radius: var(--radius-sm); padding: 9px 8px; font-size: 14px; font-size: var(--text-md); width: 55%;
-    margin: 8px 6px 0 0;
+  .mfd-v.loc-tap {
+    cursor: pointer; color: rgb(127, 212, 255); color: var(--accent);
+    text-decoration: underline;
   }
   #mfd-conn { font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px; color: rgb(95, 124, 140); color: var(--text-muted); margin: 2px 0 10px 0; }
   #mfd-conn.live { color: rgb(74, 222, 128); color: var(--success); }
@@ -607,21 +542,13 @@
   }
 
   /* ---- live numbers: mono + tabular figures so digits do not jitter ---- */
-  .stat .v, #map-eta, #map-dist, #map-hdg {
+  .stat .v {
     font-family: Consolas, Menlo, monospace;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
   }
   .stat .v.sm { font-size: 15px; font-size: var(--text-md); }
 
-  /* ---- map connection state (classes set by renderMapInfo) ---- */
-  #map-conn {
-    float: right; font-size: 11px; font-size: var(--text-xs);
-    letter-spacing: 1px; color: rgb(95, 124, 140); color: var(--text-muted);
-  }
-  #map-conn.is-live { color: rgb(74, 222, 128); color: var(--success); }
-  #map-conn.is-mock { color: rgb(255, 215, 106); color: var(--warning); }
-  #map-conn.is-error { color: rgb(255, 106, 106); color: var(--danger); }
 </style>
 </head>
 <body class="tab-controls">
@@ -649,7 +576,7 @@
 
 <div id="tabbar" role="tablist">
   <span id="tabhl"></span>
-  <button type="button" class="tab active" id="tab-controls" role="tab" aria-selected="true">CONTROLS</button><button type="button" class="tab" id="tab-mfd" role="tab" aria-selected="false">MFD</button><button type="button" class="tab" id="tab-map" role="tab" aria-selected="false">MAP &amp; CHARTING</button>
+  <button type="button" class="tab active" id="tab-controls" role="tab" aria-selected="true">CONTROLS</button><button type="button" class="tab" id="tab-mfd" role="tab" aria-selected="false">MFD</button>
 </div>
 
 <div id="editbar">
@@ -686,6 +613,7 @@
   <div class="drawer-sec">DISPLAY</div>
   <label class="checkrow"><input type="checkbox" id="opt-statusstrip"> Status strip</label>
   <div class="hint">Tip: on the iPad, Add to Home Screen launches this panel full-screen (chromeless). Guided Access can lock it in place.</div>
+  <div class="hint">Map: open /map in Chrome on the gaming PC &mdash; the star map lives there now. Tap your location on the MFD tab and it flies there.</div>
 
   </div>
   <div class="dcard">
@@ -733,6 +661,12 @@
       <div class="mfd-row"><span class="mfd-k">MASTER MODE</span><span class="mfd-v" id="mfd-mode">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">FPS</span><span class="mfd-v" id="mfd-fps">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">PING</span><span class="mfd-v" id="mfd-ping">&mdash;</span></div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">NAVIGATION</div>
+      <div class="mfd-row"><span class="mfd-k">LOCATION</span><span class="mfd-v sm loc-tap" id="mfd-loc" title="Tap to fly the star map here">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">DESTINATION</span><span class="mfd-v sm" id="mfd-navdest">&mdash;</span></div>
+      <div class="hint">Tap LOCATION to fly the star map (on the gaming PC) to where you are.</div>
     </div>
     <div class="mfd-block">
       <div class="mfd-head">FLIGHT</div>
@@ -783,35 +717,6 @@
     </div>
   </div>
   <div class="hint">Read-only displays fed by the telemetry stream &mdash; nothing here fires an action. Close to return to the button panel.</div>
-</div>
-
-<div id="mapview" role="tabpanel" aria-label="Map and charting">
-  <div class="drawer-head">MAP &amp; CHARTING<span id="map-conn"></span></div>
-  <canvas id="mapcanvas" width="600" height="380"></canvas>
-  <div class="mfd-grid">
-    <div class="mfd-block">
-      <div class="mfd-head">NAVIGATION</div>
-      <div class="mfd-row"><span class="mfd-k">LOCATION</span><span class="mfd-v sm" id="map-loc">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">JURISDICTION</span><span class="mfd-v sm" id="map-jur">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">ARMISTICE</span><span class="mfd-v" id="map-arm">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">HEADING</span><span class="mfd-v" id="map-hdg">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">CONTRACT</span><span class="mfd-v sm" id="map-contract">&mdash;</span></div>
-    </div>
-    <div class="mfd-block">
-      <div class="mfd-head">QUANTUM</div>
-      <div class="mfd-row"><span class="mfd-k">DESTINATION</span><span class="mfd-v sm" id="map-dest">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">ETA</span><span class="mfd-v" id="map-eta">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">DIST REMAINING</span><span class="mfd-v" id="map-dist">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="map-qstate">&mdash;</span></div>
-    </div>
-    <div class="mfd-block" style="width:97%;">
-      <div class="mfd-head">MARKERS</div>
-      <div id="marker-list"></div>
-      <input id="marker-name" type="text" autocomplete="off" placeholder="Marker name (blank = place name)">
-      <button type="button" class="ship-btn" id="marker-add"><svg class="icon" aria-hidden="true"><use xlink:href="#i-pin" href="#i-pin"></use></svg> Mark current location</button>
-    </div>
-  </div>
-  <div class="map-note">Schematic chart: bodies are placed by orbit, not to scale, and do not move. The game feed names where you are (system, body, zone) but gives no coordinates, so your position is plotted on your current body and markers are pinned to theirs.</div>
 </div>
 
 <div id="picker" class="modal">
@@ -2208,7 +2113,7 @@ function switchTab(name) {
   currentTab = name;
   if (name !== "controls" && editMode) setEditMode(false);
   document.body.className = "tab-" + name;
-  var names = ["controls", "mfd", "map"];
+  var names = ["controls", "mfd"];
   for (var i = 0; i < names.length; i++) {
     var tab = document.getElementById("tab-" + names[i]);
     tab.className = "tab" + (name === names[i] ? " active" : "");
@@ -2218,27 +2123,37 @@ function switchTab(name) {
   positionTabHighlight();
   mfdOpen = (name === "mfd");
   document.getElementById("mfd").className = mfdOpen ? "open" : "";
-  document.getElementById("mapview").className =
-    (name === "map") ? "open" : "";
   if (mfdOpen) renderMfd();
-  if (name === "map") { loadMarkers(); drawMap(); }
 }
 function closeMfd() { switchTab("controls"); }
 document.getElementById("mfdClose").onclick = closeMfd;
+/* Tapping the MFD location asks the star map page (Chrome on the
+   gaming PC) to fly to the ship's current place. The bridge puts
+   the request in the SSE payload as map_focus; the map page acts
+   on it within a frame or two. */
+document.getElementById("mfd-loc").onclick = function () {
+  if (!lastFrame || !lastFrame.nav || !lastFrame.nav.location)
+    return;
+  var h = lastFrame.nav.location.hierarchy || [];
+  if (!h.length) return;
+  var place = h[h.length - 1].name || "";
+  if (!place) return;
+  post("/api/map-focus", { placeName: place }, function (status) {
+    if (status === 200) toast("Star map flying to " + esc(place));
+  });
+};
 document.getElementById("tab-controls").onclick = function () {
   switchTab("controls");
 };
 document.getElementById("tab-mfd").onclick = function () {
   switchTab("mfd");
 };
-document.getElementById("tab-map").onclick = function () {
-  switchTab("map");
-};
+
 /* Arrow keys move between tabs (and take focus with them). */
 document.getElementById("tabbar").onkeydown = function (ev) {
   var code = ev.keyCode || ev.which;
   if (code !== 37 && code !== 39) return;
-  var order = ["controls", "mfd", "map"];
+  var order = ["controls", "mfd"];
   var idx = order.indexOf(currentTab);
   if (idx < 0) idx = 0;
   idx = (idx + (code === 39 ? 1 : -1) + order.length) % order.length;
@@ -2442,6 +2357,20 @@ function renderMfd() {
   var dlock = s["vehicle.doors.lock"];
   mfdVal("mfd-doorlock", dlock ? esc(dlock) : "&mdash;",
          dlock === "LOCKED" ? "good" : "");
+  /* NAVIGATION — the location row is tappable: it asks the star
+     map page (on the gaming PC) to fly here via /api/map-focus. */
+  var nav = t.nav || {};
+  var nloc = nav.location || null;
+  var nnames = [];
+  if (nloc && nloc.hierarchy)
+    for (var ni = 0; ni < nloc.hierarchy.length; ni++)
+      nnames.push(nloc.hierarchy[ni].name || "");
+  mfdVal("mfd-loc", nnames.length ? esc(nnames.join(" › "))
+    : "&mdash;", "", "mfd-v sm");
+  mfdVal("mfd-navdest", nav.quantum && nav.quantum.destination
+    ? esc(nav.quantum.destination) : "&mdash;",
+    nav.quantum && nav.quantum.destination ? "info" : "",
+    "mfd-v sm");
 }
 setInterval(function () { if (mfdOpen) renderMfd(); }, 1000);
 
@@ -2491,386 +2420,11 @@ function startStream() {
     }
     applyStates();
     if (mfdOpen) renderMfd();
-    if (currentTab === "map") drawMap();
   };
 }
 
-/* ================= map & charting ================= */
-/* Schematic system charts. Bodies sit on fixed orbit rings at fixed
-   angles: a chart, not an ephemeris. The telemetry feed names the
-   ship's location (system / body / zone) but carries no coordinates,
-   so "you are here" is plotted on the current body. */
-var MAP_SYSTEMS = {
-  "Stanton": [
-    { id: "hurston", name: "Hurston", orbit: 0.30, ang: 0.7, r: 9,
-      color: "#c98a5a", moons: ["Aberdeen", "Magda", "Arial", "Ita"] },
-    { id: "crusader", name: "Crusader", orbit: 0.48, ang: 2.5, r: 13,
-      color: "#ddd6c4", moons: ["Celin", "Daymar", "Yela"] },
-    { id: "arccorp", name: "ArcCorp", orbit: 0.67, ang: 4.3, r: 8,
-      color: "#c96a55", moons: ["Lyria", "Wala"] },
-    { id: "microtech", name: "microTech", orbit: 0.90, ang: 5.6, r: 9,
-      color: "#d7ecf5", moons: ["Calliope", "Clio", "Euterpe"] }
-  ],
-  "Pyro": [
-    { id: "pyro1", name: "Pyro I", orbit: 0.15, ang: 1.1, r: 6,
-      color: "#e09a4e", moons: [] },
-    { id: "pyro2", name: "Pyro II", orbit: 0.28, ang: 3.3, r: 7,
-      color: "#a8b6ad", moons: [] },
-    { id: "pyro3", name: "Pyro III", orbit: 0.42, ang: 5.2, r: 7,
-      color: "#7fae7a", moons: [] },
-    { id: "pyro4", name: "Pyro IV", orbit: 0.58, ang: 0.4, r: 8,
-      color: "#b08968", moons: [] },
-    { id: "pyro5", name: "Pyro V", orbit: 0.74, ang: 2.2, r: 11,
-      color: "#c9b458", moons: [] },
-    { id: "pyro6", name: "Pyro VI", orbit: 0.90, ang: 4.4, r: 7,
-      color: "#9fb9c9", moons: [] }
-  ],
-  "Nyx": [
-    { id: "nyx1", name: "Nyx I", orbit: 0.30, ang: 0.9, r: 8,
-      color: "#b08968", moons: [] },
-    { id: "nyx2", name: "Nyx II", orbit: 0.52, ang: 2.9, r: 7,
-      color: "#8a97a5", moons: [] },
-    { id: "nyx3", name: "Nyx III", orbit: 0.72, ang: 4.7, r: 7,
-      color: "#a5c4de", moons: [] },
-    { id: "delamar", name: "Delamar", orbit: 0.90, ang: 5.9, r: 5,
-      color: "#c9b458", moons: [] }
-  ]
-};
-/* Stations / places the feed may name, mapped to their parent body. */
-var MAP_ALIASES = {
-  "portolisar": "crusader", "seraphimstation": "crusader",
-  "grimhex": "crusader", "everusharbor": "hurston",
-  "lorville": "hurston", "baijinipoint": "arccorp",
-  "porttressler": "microtech", "newbabbage": "microtech",
-  "levski": "delamar", "ruinstation": "pyro6",
-  "checkmatestation": "pyro4"
-};
-function mapNorm(s) {
-  return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-function mapBodyById(sysName, id) {
-  var bodies = MAP_SYSTEMS[sysName] || [];
-  for (var i = 0; i < bodies.length; i++)
-    if (bodies[i].id === id) return bodies[i];
-  return null;
-}
-function mapResolve(sysName, placeName) {
-  var n = mapNorm(placeName);
-  if (!n) return null;
-  var systems = (sysName && MAP_SYSTEMS[sysName])
-    ? [sysName] : Object.keys(MAP_SYSTEMS);
-  var s, i, m;
-  for (s = 0; s < systems.length; s++) {
-    var bodies = MAP_SYSTEMS[systems[s]];
-    for (i = 0; i < bodies.length; i++) {
-      if (mapNorm(bodies[i].name) === n || bodies[i].id === n)
-        return bodies[i];
-      for (m = 0; m < bodies[i].moons.length; m++)
-        if (mapNorm(bodies[i].moons[m]) === n) return bodies[i];
-    }
-  }
-  var alias = MAP_ALIASES[n];
-  if (alias) {
-    for (s = 0; s < systems.length; s++) {
-      var hit = mapBodyById(systems[s], alias);
-      if (hit) return hit;
-    }
-  }
-  return null;
-}
-function mapSystemOf(bodyId) {
-  for (var name in MAP_SYSTEMS)
-    if (mapBodyById(name, bodyId)) return name;
-  return null;
-}
-function navInfo() {
-  var out = { system: null, hereBody: null, hereName: "",
-              destBody: null, destName: "", loc: null, quantum: null,
-              heading: null, contract: null };
-  if (!lastFrame || !lastFrame.nav) return out;
-  var nav = lastFrame.nav;
-  out.loc = nav.location || null;
-  out.quantum = nav.quantum || null;
-  out.heading = (nav.heading_deg === undefined ||
-                 nav.heading_deg === null) ? null : nav.heading_deg;
-  out.contract = nav.contract || null;
-  var names = [];
-  if (out.loc && out.loc.hierarchy)
-    for (var i = 0; i < out.loc.hierarchy.length; i++)
-      names.push(out.loc.hierarchy[i].name || "");
-  if (names.length && MAP_SYSTEMS[names[0]]) out.system = names[0];
-  for (var j = names.length - 1; j >= 0; j--) {
-    var b = mapResolve(out.system, names[j]);
-    if (b) {
-      out.hereBody = b;
-      if (!out.system) out.system = mapSystemOf(b.id);
-      break;
-    }
-  }
-  out.hereName = names.length ? names[names.length - 1] : "";
-  if (out.quantum && out.quantum.destination) {
-    out.destName = out.quantum.destination;
-    out.destBody = mapResolve(out.system, out.destName);
-    if (out.destBody && !out.system)
-      out.system = mapSystemOf(out.destBody.id);
-  }
-  if (!out.system) out.system = "Stanton";
-  return out;
-}
-function fmtDist(m) {
-  if (m === null || m === undefined) return "&mdash;";
-  if (m >= 1e9) return (m / 1e9).toFixed(2) + " Gm";
-  if (m >= 1e6) return (m / 1e6).toFixed(1) + " Mm";
-  if (m >= 1e3) return (m / 1e3).toFixed(1) + " km";
-  return Math.round(m) + " m";
-}
-function fmtEta(s) {
-  if (s === null || s === undefined) return "&mdash;";
-  s = Math.max(0, Math.round(s));
-  var m = Math.floor(s / 60), r = s % 60;
-  return (m > 0 ? m + "m " : "") + (r < 10 && m > 0 ? "0" : "") + r + "s";
-}
-function compass(deg) {
-  var pts = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  return pts[Math.round((deg % 360) / 45) % 8];
-}
-var THEME_CACHE = {};
-function themeColor(name, fallback) {
-  if (!(name in THEME_CACHE)) {
-    var v = "";
-    try {
-      v = window.getComputedStyle(document.documentElement)
-        .getPropertyValue(name);
-    } catch (e) {}
-    v = v ? v.replace(/^\s+|\s+$/g, "") : "";
-    THEME_CACHE[name] = v || fallback;
-  }
-  return THEME_CACHE[name];
-}
-function renderMapInfo(info) {
-  var conn = document.getElementById("map-conn");
-  if (conn) {
-    if (!lastFrame) {
-      conn.innerHTML = "&#9679; NO DATA"; conn.className = "is-error";
-    } else if (lastFrame.live) {
-      conn.innerHTML = "&#9679; LIVE"; conn.className = "is-live";
-    } else {
-      conn.innerHTML = "&#9679; MOCK"; conn.className = "is-mock";
-    }
-  }
-  var names = [];
-  if (info.loc && info.loc.hierarchy)
-    for (var i = 0; i < info.loc.hierarchy.length; i++)
-      names.push(info.loc.hierarchy[i].name || "");
-  mfdVal("map-loc", names.length ? esc(names.join(" › "))
-    : "&mdash;", "", "mfd-v sm");
-  mfdVal("map-jur", info.loc && info.loc.jurisdiction
-    ? esc(info.loc.jurisdiction) : "&mdash;", "", "mfd-v sm");
-  mfdVal("map-arm", info.loc
-    ? (info.loc.armistice ? "YES" : "NO") : "&mdash;",
-    info.loc && info.loc.armistice ? "good" : "");
-  mfdVal("map-hdg", info.heading === null ? "&mdash;"
-    : Math.round(info.heading) + "&deg; " + compass(info.heading));
-  mfdVal("map-contract", info.contract && info.contract.title
-    ? esc(info.contract.title + (info.contract.objective
-        ? " — " + info.contract.objective : ""))
-    : "&mdash;", "", "mfd-v sm");
-  mfdVal("map-dest", info.destName ? esc(info.destName) : "&mdash;",
-         info.destName ? "info" : "", "mfd-v sm");
-  mfdVal("map-eta", info.quantum ? fmtEta(info.quantum.eta_s)
-    : "&mdash;");
-  mfdVal("map-dist", info.quantum ? fmtDist(info.quantum.remaining_m)
-    : "&mdash;");
-  mfdVal("map-qstate", lastFrame && lastFrame.quantum
-    ? esc(lastFrame.quantum) : "&mdash;",
-    lastFrame && (lastFrame.quantum === "In Quantum" ||
-                  lastFrame.quantum === "Spooling") ? "info" : "");
-}
-function drawMap() {
-  var cv = document.getElementById("mapcanvas");
-  if (!cv || currentTab !== "map") return;
-  var info = navInfo();
-  renderMapInfo(info);
-  var w = cv.clientWidth || 600;
-  var h = Math.max(300, Math.min(560, Math.round(w * 0.62)));
-  var dpr = (window.devicePixelRatio && window.devicePixelRatio > 1)
-    ? Math.min(2, window.devicePixelRatio) : 1;
-  if (cv.width !== Math.round(w * dpr) ||
-      cv.height !== Math.round(h * dpr)) {
-    cv.width = Math.round(w * dpr);
-    cv.height = Math.round(h * dpr);
-    cv.style.height = h + "px";
-  }
-  var ctx = cv.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.clearRect(0, 0, w, h);
-  var cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 34;
-  var bodies = MAP_SYSTEMS[info.system] || [];
-  var i, k, m, b, xy;
-  ctx.strokeStyle = themeColor("--border-subtle", "rgb(22, 48, 63)");
-  ctx.lineWidth = 1;
-  for (i = 0; i < bodies.length; i++) {
-    ctx.beginPath();
-    ctx.arc(cx, cy, bodies[i].orbit * R, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.fillStyle = themeColor("--warning", "rgb(255, 215, 106)");
-  ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = themeColor("--text-secondary", "rgb(159, 185, 201)");
-  ctx.font = "11px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(info.system.toUpperCase(), cx, cy + 22);
-  function bodyXY(bb) {
-    return [cx + Math.cos(bb.ang) * bb.orbit * R,
-            cy + Math.sin(bb.ang) * bb.orbit * R];
-  }
-  if (info.hereBody && info.destBody &&
-      info.hereBody.id !== info.destBody.id) {
-    var a = bodyXY(info.hereBody), d = bodyXY(info.destBody);
-    ctx.strokeStyle = themeColor("--accent", "rgb(127, 212, 255)");
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([6, 5]);
-    ctx.lineDashOffset = -((new Date().getTime() / 30) % 11);
-    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(d[0], d[1]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.beginPath();
-    ctx.arc(d[0], d[1], info.destBody.r + 6, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  for (k = 0; k < bodies.length; k++) {
-    b = bodies[k]; xy = bodyXY(b);
-    ctx.fillStyle = b.color;
-    ctx.beginPath(); ctx.arc(xy[0], xy[1], b.r, 0, Math.PI * 2);
-    ctx.fill();
-    for (m = 0; m < b.moons.length; m++) {
-      var ma = b.ang + m * 1.4 + 0.5;
-      ctx.fillStyle = themeColor("--text-muted", "rgb(143, 169, 186)");
-      ctx.beginPath();
-      ctx.arc(xy[0] + Math.cos(ma) * (b.r + 7),
-              xy[1] + Math.sin(ma) * (b.r + 7), 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = themeColor("--text-primary", "rgb(207, 232, 245)");
-    ctx.font = "11px sans-serif";
-    ctx.fillText(b.name, xy[0], xy[1] - b.r - 6);
-  }
-  ctx.fillStyle = themeColor("--warning", "rgb(255, 215, 106)");
-  for (var n = 0; n < mapMarkers.length; n++) {
-    var mk = mapMarkers[n];
-    if (mk.system && mk.system !== info.system) continue;
-    var mb = mapResolve(info.system, mk.body || mk.zone);
-    if (!mb) continue;
-    var mp = bodyXY(mb);
-    ctx.save();
-    ctx.translate(mp[0] + mb.r + 12 + (n % 5) * 6, mp[1] - mb.r - 6);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillRect(-3.5, -3.5, 7, 7);
-    ctx.restore();
-  }
-  if (info.hereBody) {
-    var hp = bodyXY(info.hereBody);
-    var pulse = 4 + 2.5 * (0.5 +
-      0.5 * Math.sin(new Date().getTime() / 350));
-    ctx.strokeStyle = themeColor("--accent", "rgb(127, 212, 255)");
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(hp[0], hp[1], info.hereBody.r + 5 + pulse, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = themeColor("--text-primary", "rgb(255, 255, 255)");
-    ctx.beginPath(); ctx.arc(hp[0], hp[1], 3, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (!lastFrame || !lastFrame.nav || !lastFrame.nav.location) {
-    ctx.fillStyle = themeColor("--text-muted", "rgb(95, 124, 140)");
-    ctx.font = "13px sans-serif";
-    ctx.fillText("NO LOCATION DATA — WAITING FOR THE GAME FEED",
-                 cx, cy - R - 12);
-  }
-}
-var mapMarkers = [];
-function loadMarkers() {
-  getJSON("/api/markers", function (status, data) {
-    if (status === 200 && data && data.markers) {
-      mapMarkers = data.markers;
-      renderMarkers();
-      if (currentTab === "map") drawMap();
-    }
-  });
-}
-function renderMarkers() {
-  var el = document.getElementById("marker-list");
-  if (!el) return;
-  if (!mapMarkers.length) {
-    el.innerHTML = "<div class=\"marker-row\"><span class=\"mwhere\">" +
-      "No markers yet. Mark where you parked, a good mining spot, " +
-      "a place to come back to.</span></div>";
-    return;
-  }
-  var html = "";
-  for (var i = 0; i < mapMarkers.length; i++) {
-    var mk = mapMarkers[i];
-    var parts = [];
-    if (mk.system) parts.push(mk.system);
-    if (mk.body) parts.push(mk.body);
-    if (mk.zone && mk.zone !== mk.body) parts.push(mk.zone);
-    html += "<div class=\"marker-row\"><button type=\"button\" class=\"mdel\" data-mid=\"" +
-      esc(mk.id) + "\" aria-label=\"Delete marker\">" + icon("trash") + "</button><span class=\"mname\">" +
-      esc(mk.name) + "</span> <span class=\"mwhere\">" +
-      esc(parts.join(" › ")) + "</span>" +
-      (mk.note ? "<div class=\"mnote\">" + esc(mk.note) + "</div>"
-               : "") + "</div>";
-  }
-  el.innerHTML = html;
-  var dels = el.querySelectorAll(".mdel");
-  for (var j = 0; j < dels.length; j++) {
-    dels[j].onclick = function () {
-      var mid = this.getAttribute("data-mid");
-      post("/api/markers", { action: "delete", id: mid },
-        function (status, data) {
-          if (status === 200 && data && data.markers) {
-            mapMarkers = data.markers;
-            renderMarkers();
-            drawMap();
-          } else {
-            toast("Could not delete that marker", true);
-          }
-        });
-    };
-  }
-}
-document.getElementById("marker-add").onclick = function () {
-  var info = navInfo();
-  if (!info.loc || !info.loc.hierarchy || !info.loc.hierarchy.length) {
-    toast("No location from the game yet — nothing to mark", true);
-    return;
-  }
-  var names = [];
-  for (var i = 0; i < info.loc.hierarchy.length; i++)
-    names.push(info.loc.hierarchy[i].name || "");
-  var input = document.getElementById("marker-name");
-  var name = input.value.replace(/^\s+|\s+$/g, "");
-  if (!name) name = info.hereName || "Marker";
-  post("/api/markers", {
-    name: name,
-    system: info.system || names[0] || "",
-    body: info.hereBody ? info.hereBody.name : (names[1] || ""),
-    zone: names[names.length - 1] || "",
-    note: ""
-  }, function (status, data) {
-    if (status === 200 && data && data.markers) {
-      mapMarkers = data.markers;
-      input.value = "";
-      renderMarkers();
-      drawMap();
-      toast("Marker saved: " + name);
-    } else {
-      toast("Could not save that marker", true);
-    }
-  });
-};
 window.addEventListener("resize", function () {
   positionTabHighlight();
-  if (currentTab === "map") drawMap();
 });
 window.addEventListener("load", positionTabHighlight);
 
@@ -2879,7 +2433,6 @@ markShip("galaxy");
 loadHiddenSections();
 loadLayout();
 loadActions();
-loadMarkers();
 pollConnection();
 setInterval(pollConnection, 3000);
 startStream();

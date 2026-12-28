@@ -26,7 +26,15 @@ are persisted server-side in BRIDGE_STATE_FILE so they survive page
 reloads and container restarts without editing .env.
 
 Endpoints:
-  GET  /                 panel page
+  GET  /                 panel page (iPad)
+  GET  /map              star map page (gaming-PC Chrome)
+  GET  /theme.css, /vendor/leaflet/leaflet.js,
+       /vendor/leaflet/leaflet.css
+                         static files — a fixed dictionary of exact
+                         paths only (STATIC_FILES); anything else 404s
+  POST /api/map-focus    {"placeName": "..."} — the iPad asks the map
+                         page to fly to a place; the latest focus rides
+                         the SSE payload as "map_focus" {place, n}
   GET  /api/actions      triggerable actions (live list when connected,
                          otherwise the mock 24); each action carries its
                          "holdable" flag
@@ -89,9 +97,20 @@ LAYOUT_FILE = os.environ.get(
     "BRIDGE_LAYOUT_FILE", os.path.join(HERE, "layout.json"))
 MARKERS_FILE = os.environ.get(
     "BRIDGE_MARKERS_FILE", os.path.join(HERE, "markers.json"))
-# In Docker the page is copied next to the server; locally it lives in ../panel
-PAGE_CANDIDATES = [os.path.join(HERE, "index.html"),
-                   os.path.join(HERE, "..", "panel", "index.html")]
+# Static files: a fixed dictionary of exact request paths -> (file
+# name relative to the panel dir, Content-Type). Paths are NEVER built
+# from the request; anything not listed here 404s. In Docker the files
+# are copied next to the server; locally they live in ../panel.
+STATIC_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/map": ("map.html", "text/html; charset=utf-8"),
+    "/theme.css": ("theme.css", "text/css"),
+    "/vendor/leaflet/leaflet.js":
+        (os.path.join("vendor", "leaflet", "leaflet.js"),
+         "application/javascript"),
+    "/vendor/leaflet/leaflet.css":
+        (os.path.join("vendor", "leaflet", "leaflet.css"), "text/css"),
+}
 
 sys.path.insert(0, os.path.join(HERE, "gen"))
 try:
@@ -1496,12 +1515,39 @@ LIVE = LiveClient(SETTINGS)
 
 # ------------------------------------------------------------------- server
 
-def load_page():
-    for path in PAGE_CANDIDATES:
+def load_static(relpath):
+    """Read one of the fixed static files: next to the server first
+    (Docker), then under ../panel (local checkout)."""
+    for path in (os.path.join(HERE, relpath),
+                 os.path.join(HERE, "..", "panel", relpath)):
         if os.path.exists(path):
             with open(path, "rb") as fh:
                 return fh.read()
-    return b"<h1>Panel page not found</h1>"
+    return None
+
+
+class MapFocus:
+    """The latest place the iPad asked the map page to fly to.
+    A monotonically increasing counter lets the map page tell a new
+    request from the one it already handled."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.place = ""
+        self.n = 0
+
+    def set(self, place):
+        with self.lock:
+            self.place = place
+            self.n += 1
+            return {"place": self.place, "n": self.n}
+
+    def snapshot(self):
+        with self.lock:
+            return {"place": self.place, "n": self.n}
+
+
+MAP_FOCUS = MapFocus()
 
 
 def connection_view():
@@ -1544,8 +1590,13 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def do_GET(self):
-        if self.path in ("/", "/index.html"):
-            self._send(200, load_page(), "text/html; charset=utf-8")
+        if self.path in STATIC_FILES:
+            relpath, ctype = STATIC_FILES[self.path]
+            body = load_static(relpath)
+            if body is None:
+                self._send(404, {"error": "not found"})
+            else:
+                self._send(200, body, ctype)
         elif self.path == "/api/actions":
             st = LIVE.status()
             if st["state"] == "live" and LIVE.actions:
@@ -1594,6 +1645,8 @@ class Handler(BaseHTTPRequestHandler):
                 # Lets screens notice a layout saved elsewhere and
                 # reload it (see the panel's SSE handler).
                 payload["layout_rev"] = LAYOUT.rev()
+                # Latest iPad map-focus request (see /api/map-focus).
+                payload["map_focus"] = MAP_FOCUS.snapshot()
                 self.wfile.write(
                     ("data: " + json.dumps(payload) + "\n\n").encode())
                 self.wfile.flush()
@@ -1619,6 +1672,14 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True, "layout": saved})
         elif self.path == "/api/markers":
             self._markers(data)
+        elif self.path == "/api/map-focus":
+            place = _clean_str(data.get("placeName"), 80)
+            if not place:
+                self._send(400, {"ok": False,
+                                 "error": "placeName required"})
+                return
+            self._send(200, {"ok": True,
+                             "map_focus": MAP_FOCUS.set(place)})
         elif self.path == "/api/connection":
             self._connection(data)
         elif self.path == "/api/ship":

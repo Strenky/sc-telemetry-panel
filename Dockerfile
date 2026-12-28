@@ -6,6 +6,10 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY bridge/server.py /app/server.py
 COPY bridge/gen /app/gen
 COPY panel/index.html /app/index.html
+COPY panel/map.html /app/map.html
+COPY panel/theme.css /app/theme.css
+COPY panel/vendor/leaflet/leaflet.js /app/vendor/leaflet/leaflet.js
+COPY panel/vendor/leaflet/leaflet.css /app/vendor/leaflet/leaflet.css
 
 EXPOSE 8420
 CMD ["python3", "/app/server.py"]

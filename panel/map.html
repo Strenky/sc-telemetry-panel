@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SC Star Map — Telemetry Panel</title>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<style>
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: flex; flex-direction: column;
+    background: #04070b; background: var(--bg);
+    background-image: radial-gradient(ellipse at top, rgba(127, 212, 255, 0.08), rgba(127, 212, 255, 0) 55%);
+    color: #eaf7ff; color: var(--text-primary);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family: var(--font-ui);
+    overflow: hidden;
+  }
+  header {
+    height: 46px; flex: 0 0 46px; display: flex; align-items: center;
+    gap: 12px; padding: 0 14px;
+    background: #08131c; background: var(--surface-1);
+    border-bottom: 1px solid #1c3448; border-bottom: 1px solid var(--border-subtle);
+  }
+  header .sysname {
+    font-size: 18px; font-size: var(--text-lg); font-weight: 700;
+    letter-spacing: 2px; text-transform: uppercase;
+  }
+  header .ship {
+    color: #87a5ba; color: var(--text-muted);
+    font-size: 13px; font-size: var(--text-sm);
+  }
+  header .spacer { flex: 1; }
+  header .hintline {
+    color: #87a5ba; color: var(--text-muted);
+    font-size: 11px; font-size: var(--text-xs);
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 3px 11px 3px 9px; border-radius: 999px;
+    background: #0c1a26; background: var(--surface-2);
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+    font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px;
+    font-weight: 700; color: #87a5ba; color: var(--text-muted);
+  }
+  .pill .pdot { width: 8px; height: 8px; border-radius: 999px; background: #87a5ba; background: var(--text-muted); }
+  .pill.live { color: #4ade80; color: var(--success); border-color: #4ade80; border-color: var(--success); }
+  .pill.live .pdot { background: #4ade80; background: var(--success); box-shadow: 0 0 7px rgba(74, 222, 128, 0.9); }
+  .pill.mock { color: #ffd76a; color: var(--warning); border-color: #ffd76a; border-color: var(--warning); }
+  .pill.mock .pdot { background: #ffd76a; background: var(--warning); }
+  .pill.connecting { color: #ffd76a; color: var(--warning); border-color: #ffd76a; border-color: var(--warning); }
+  .pill.connecting .pdot { background: #ffd76a; background: var(--warning); animation: pdotpulse 1s infinite; }
+  .pill.error { color: #ff6a6a; color: var(--danger); border-color: #ff6a6a; border-color: var(--danger); }
+  .pill.error .pdot { background: #ff6a6a; background: var(--danger); }
+  @keyframes pdotpulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  main { flex: 1; display: flex; min-height: 0; }
+  #map { flex: 1; background: #04070b; background: var(--bg); }
+  aside {
+    flex: 0 0 318px; width: 318px; overflow-y: auto;
+    padding: 12px; box-sizing: border-box;
+    background: #08131c; background: var(--surface-1);
+    border-left: 1px solid #1c3448; border-left: 1px solid var(--border-subtle);
+  }
+  .card {
+    background: #0c1a26; background: var(--surface-2);
+    border: 1px solid #1c3448; border: 1px solid var(--border-subtle);
+    border-radius: 10px; border-radius: var(--radius-md);
+    padding: 10px 14px 12px; margin-bottom: 12px;
+  }
+  .card h2 {
+    margin: 2px 0 8px; font-size: 11px; font-size: var(--text-xs);
+    letter-spacing: 2px; color: #7fd4ff; color: var(--accent);
+    font-weight: 700;
+  }
+  .row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+  .row .k {
+    color: #87a5ba; color: var(--text-muted);
+    font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px;
+    padding-top: 2px; white-space: nowrap;
+  }
+  .row .v {
+    font-size: 15px; font-size: var(--text-md); text-align: right;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+    word-break: break-word;
+  }
+  .row .v.sm { font-size: 13px; font-size: var(--text-sm); font-family: inherit; }
+  .row .v.good { color: #4ade80; color: var(--success); }
+  .row .v.info { color: #7fd4ff; color: var(--accent); }
+  .note {
+    color: #87a5ba; color: var(--text-muted);
+    font-size: 11px; font-size: var(--text-xs); line-height: 1.5;
+  }
+  .mkadd { display: flex; gap: 8px; margin-bottom: 8px; }
+  .mkadd input {
+    flex: 1; min-width: 0; padding: 7px 9px;
+    background: #08131c; background: var(--surface-1);
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+    border-radius: 6px; border-radius: var(--radius-sm);
+    color: #eaf7ff; color: var(--text-primary);
+    font-size: 13px; font-size: var(--text-sm);
+  }
+  .mkadd button, .mdel {
+    background: rgba(127, 212, 255, 0.13); background: var(--accent-soft);
+    border: 1px solid #7fd4ff; border: 1px solid var(--accent);
+    color: #eaf7ff; color: var(--text-primary);
+    border-radius: 6px; border-radius: var(--radius-sm);
+    padding: 7px 12px; cursor: pointer;
+    font-size: 13px; font-size: var(--text-sm);
+  }
+  .marker-row {
+    padding: 7px 0; border-top: 1px solid #1c3448;
+    border-top: 1px solid var(--border-subtle);
+  }
+  .marker-row:first-of-type { border-top: none; }
+  .marker-row .mname { font-weight: 700; font-size: 13px; font-size: var(--text-sm); }
+  .marker-row .mwhere { color: #87a5ba; color: var(--text-muted); font-size: 11px; font-size: var(--text-xs); margin-left: 6px; }
+  .marker-row .mnote { color: #b7d2e2; color: var(--text-secondary); font-size: 11px; font-size: var(--text-xs); margin-top: 2px; }
+  .mdel { float: right; padding: 2px 8px; font-size: 11px; }
+
+  /* Leaflet skinning */
+  .leaflet-container { background: #04070b; background: var(--bg); font-family: inherit; }
+  .leaflet-bar a {
+    background: #0c1a26; background: var(--surface-2);
+    color: #eaf7ff; color: var(--text-primary);
+    border-color: #1c3448; border-color: var(--border-subtle);
+  }
+  .leaflet-bar a:hover { background: #122636; background: var(--surface-3); }
+  .body-label {
+    color: #eaf7ff; color: var(--text-primary);
+    font-size: 12px; letter-spacing: 0.4px; white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7);
+    transform: translate(-50%, -160%); text-align: center;
+    pointer-events: none;
+  }
+  .sys-label {
+    color: #b7d2e2; color: var(--text-secondary);
+    font-size: 11px; letter-spacing: 2px; white-space: nowrap;
+    text-transform: uppercase; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    transform: translate(-50%, 90%); text-align: center;
+    pointer-events: none;
+  }
+  .mk-label {
+    color: #ffd76a; color: var(--warning);
+    font-size: 11px; white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    transform: translate(10px, -50%);
+    pointer-events: none;
+  }
+  .mk-diamond {
+    position: absolute; left: -5px; top: -5px; width: 9px; height: 9px;
+    background: #ffd76a; background: var(--warning);
+    transform: rotate(45deg);
+    box-shadow: 0 0 6px rgba(255, 215, 106, 0.55);
+  }
+  /* the only two animations on this page: the here pulse and the
+     route dash. Both pause while the window is hidden. */
+  .here-pulse {
+    position: absolute; left: 0; top: 0; width: 36px; height: 36px;
+    margin: -18px 0 0 -18px; border-radius: 50%;
+    border: 2px solid #7fd4ff; border: 2px solid var(--accent);
+    animation: herepulse 2.1s ease-out infinite;
+  }
+  .here-core {
+    position: absolute; left: 0; top: 0; width: 7px; height: 7px;
+    margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #fff;
+    box-shadow: 0 0 6px rgba(127, 212, 255, 0.9);
+  }
+  @keyframes herepulse {
+    0% { transform: scale(0.4); opacity: 0.95; }
+    70% { transform: scale(1.2); opacity: 0; }
+    100% { transform: scale(1.2); opacity: 0; }
+  }
+  .route-line { animation: dashmove 1.1s linear infinite; }
+  @keyframes dashmove { to { stroke-dashoffset: -16; } }
+  body.paused .here-pulse, body.paused .route-line,
+  body.paused .pill.connecting .pdot { animation-play-state: paused; }
+</style>
+</head>
+<body>
+<header>
+  <span class="pill mock" id="pill"><span class="pdot"></span><span id="pillText">MOCK</span></span>
+  <span class="sysname" id="sysName">Stanton</span>
+  <span class="ship" id="shipName"></span>
+  <span class="spacer"></span>
+  <span class="hintline">Schematic chart — bodies placed by orbit, not to scale. The feed names places; it gives no coordinates.</span>
+</header>
+<main>
+  <div id="map"></div>
+  <aside>
+    <div class="card">
+      <h2>NAVIGATION</h2>
+      <div class="row"><span class="k">LOCATION</span><span class="v sm" id="nav-loc">—</span></div>
+      <div class="row"><span class="k">JURISDICTION</span><span class="v sm" id="nav-jur">—</span></div>
+      <div class="row"><span class="k">ARMISTICE</span><span class="v" id="nav-arm">—</span></div>
+      <div class="row"><span class="k">HEADING</span><span class="v" id="nav-hdg">—</span></div>
+      <div class="row"><span class="k">CONTRACT</span><span class="v sm" id="nav-contract">—</span></div>
+    </div>
+    <div class="card">
+      <h2>QUANTUM</h2>
+      <div class="row"><span class="k">DESTINATION</span><span class="v sm" id="q-dest">—</span></div>
+      <div class="row"><span class="k">ETA</span><span class="v" id="q-eta">—</span></div>
+      <div class="row"><span class="k">DIST REMAINING</span><span class="v" id="q-dist">—</span></div>
+      <div class="row"><span class="k">STATE</span><span class="v" id="q-state">—</span></div>
+    </div>
+    <div class="card">
+      <h2>MARKERS</h2>
+      <div class="mkadd">
+        <input id="marker-name" type="text" placeholder="Name this place (optional)">
+        <button type="button" id="marker-add">Mark</button>
+      </div>
+      <div id="marker-list"></div>
+      <div class="note">Markers pin to the body you are on — the feed names places but gives no coordinates.</div>
+    </div>
+  </aside>
+</main>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script>
+"use strict";
+/* ================= chart data (moved from panel/index.html) ===== */
+/* Schematic system charts. Bodies sit on fixed orbit rings at fixed
+   angles: a chart, not an ephemeris. The telemetry feed names the
+   ship's location (system / body / zone) but carries no coordinates,
+   so "you are here" is plotted on the current body. */
+const MAP_SYSTEMS = {
+  "Stanton": [
+    { id: "hurston", name: "Hurston", orbit: 0.30, ang: 0.7, r: 9,
+      color: "#c98a5a", moons: ["Aberdeen", "Magda", "Arial", "Ita"] },
+    { id: "crusader", name: "Crusader", orbit: 0.48, ang: 2.5, r: 13,
+      color: "#ddd6c4", moons: ["Cellin", "Daymar", "Yela"] },
+    { id: "arccorp", name: "ArcCorp", orbit: 0.67, ang: 4.3, r: 8,
+      color: "#c96a55", moons: ["Lyria", "Wala"] },
+    { id: "microtech", name: "microTech", orbit: 0.90, ang: 5.6, r: 9,
+      color: "#d7ecf5", moons: ["Calliope", "Clio", "Euterpe"] }
+  ],
+  "Pyro": [
+    { id: "pyro1", name: "Pyro I", orbit: 0.15, ang: 1.1, r: 6,
+      color: "#e09a4e", moons: [] },
+    { id: "pyro2", name: "Pyro II", orbit: 0.28, ang: 3.3, r: 7,
+      color: "#a8b6ad", moons: [] },
+    { id: "pyro3", name: "Pyro III", orbit: 0.42, ang: 5.2, r: 7,
+      color: "#7fae7a", moons: [] },
+    { id: "pyro4", name: "Pyro IV", orbit: 0.58, ang: 0.4, r: 8,
+      color: "#b08968", moons: [] },
+    { id: "pyro5", name: "Pyro V", orbit: 0.74, ang: 2.2, r: 11,
+      color: "#c9b458", moons: [] },
+    { id: "pyro6", name: "Pyro VI", orbit: 0.90, ang: 4.4, r: 7,
+      color: "#9fb9c9", moons: [] }
+  ],
+  "Nyx": [
+    { id: "nyx1", name: "Nyx I", orbit: 0.30, ang: 0.9, r: 8,
+      color: "#b08968", moons: [] },
+    { id: "nyx2", name: "Nyx II", orbit: 0.52, ang: 2.9, r: 7,
+      color: "#8a97a5", moons: [] },
+    { id: "nyx3", name: "Nyx III", orbit: 0.72, ang: 4.7, r: 7,
+      color: "#a5c4de", moons: [] },
+    { id: "delamar", name: "Delamar", orbit: 0.90, ang: 5.9, r: 5,
+      color: "#c9b458", moons: [] }
+  ]
+};
+/* Stations / places the feed may name, mapped to their parent body. */
+const MAP_ALIASES = {
+  "portolisar": "crusader", "seraphimstation": "crusader",
+  "grimhex": "crusader", "everusharbor": "hurston",
+  "lorville": "hurston", "baijinipoint": "arccorp",
+  "porttressler": "microtech", "newbabbage": "microtech",
+  "levski": "delamar", "ruinstation": "pyro6",
+  "checkmatestation": "pyro4"
+};
+const mapNorm = (s) =>
+  String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+function mapBodyById(sysName, id) {
+  for (const b of MAP_SYSTEMS[sysName] || [])
+    if (b.id === id) return b;
+  return null;
+}
+function mapResolve(sysName, placeName) {
+  const n = mapNorm(placeName);
+  if (!n) return null;
+  const systems = (sysName && MAP_SYSTEMS[sysName])
+    ? [sysName] : Object.keys(MAP_SYSTEMS);
+  for (const sys of systems) {
+    for (const b of MAP_SYSTEMS[sys]) {
+      if (mapNorm(b.name) === n || b.id === n) return b;
+      for (const m of b.moons) if (mapNorm(m) === n) return b;
+    }
+  }
+  const alias = MAP_ALIASES[n];
+  if (alias) {
+    for (const sys of systems) {
+      const hit = mapBodyById(sys, alias);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+function mapSystemOf(bodyId) {
+  for (const name of Object.keys(MAP_SYSTEMS))
+    if (mapBodyById(name, bodyId)) return name;
+  return null;
+}
+function navInfo(frame) {
+  const out = { system: null, hereBody: null, hereName: "",
+                destBody: null, destName: "", loc: null,
+                quantum: null, heading: null, contract: null };
+  if (!frame || !frame.nav) return out;
+  const nav = frame.nav;
+  out.loc = nav.location || null;
+  out.quantum = nav.quantum || null;
+  out.heading = (nav.heading_deg === undefined ||
+                 nav.heading_deg === null) ? null : nav.heading_deg;
+  out.contract = nav.contract || null;
+  const names = [];
+  if (out.loc && out.loc.hierarchy)
+    for (const h of out.loc.hierarchy) names.push(h.name || "");
+  if (names.length && MAP_SYSTEMS[names[0]]) out.system = names[0];
+  for (let j = names.length - 1; j >= 0; j--) {
+    const b = mapResolve(out.system, names[j]);
+    if (b) {
+      out.hereBody = b;
+      if (!out.system) out.system = mapSystemOf(b.id);
+      break;
+    }
+  }
+  out.hereName = names.length ? names[names.length - 1] : "";
+  if (out.quantum && out.quantum.destination) {
+    out.destName = out.quantum.destination;
+    out.destBody = mapResolve(out.system, out.destName);
+    if (out.destBody && !out.system)
+      out.system = mapSystemOf(out.destBody.id);
+  }
+  if (!out.system) out.system = "Stanton";
+  return out;
+}
+function fmtDist(m) {
+  if (m === null || m === undefined) return "—";
+  if (m >= 1e9) return (m / 1e9).toFixed(2) + " Gm";
+  if (m >= 1e6) return (m / 1e6).toFixed(1) + " Mm";
+  if (m >= 1e3) return (m / 1e3).toFixed(1) + " km";
+  return Math.round(m) + " m";
+}
+function fmtEta(s) {
+  if (s === null || s === undefined) return "—";
+  s = Math.max(0, Math.round(s));
+  const m = Math.floor(s / 60), r = s % 60;
+  return (m > 0 ? m + "m " : "") + (r < 10 && m > 0 ? "0" : "") + r + "s";
+}
+function compass(deg) {
+  const pts = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return pts[Math.round((deg % 360) / 45) % 8];
+}
+const themeColor = (name, fallback) => {
+  const v = getComputedStyle(document.documentElement)
+    .getPropertyValue(name).trim();
+  return v || fallback;
+};
+
+/* ================= the map ===================================== */
+/* CRS.Simple schematic space: 1000 x 1000 units, star at centre.
+   Leaflet's SVG renderer only; layers rebuild ONLY when the thing
+   they show actually changes (system / here / destination /
+   markers), so an idle map costs the game nothing. */
+const C = 500, R = 460;
+const latLng = (b) => L.latLng(
+  C - Math.sin(b.ang) * b.orbit * R,
+  C + Math.cos(b.ang) * b.orbit * R);
+const CENTER = L.latLng(C, C);
+
+const map = L.map("map", {
+  crs: L.CRS.Simple,
+  renderer: L.svg(),
+  minZoom: -2, maxZoom: 3,
+  zoomSnap: 0.25, zoomDelta: 0.5,
+  wheelPxPerZoomLevel: 90,
+  maxBounds: [[-160, -160], [1160, 1160]],
+  maxBoundsViscosity: 0.6,
+  keyboard: true,
+  attributionControl: false
+});
+map.fitBounds([[0, 0], [1000, 1000]]);
+
+const staticLayer = L.layerGroup().addTo(map);
+const dynLayer = L.layerGroup().addTo(map);
+const markerLayer = L.layerGroup().addTo(map);
+
+let shownSystem = null;
+function buildStatic(sysName) {
+  staticLayer.clearLayers();
+  const bodies = MAP_SYSTEMS[sysName] || [];
+  const orbitCol = themeColor("--border-subtle", "#1c3448");
+  for (const b of bodies) {
+    staticLayer.addLayer(L.circle(CENTER, {
+      radius: b.orbit * R, color: orbitCol, weight: 1,
+      fill: false, interactive: false
+    }));
+  }
+  staticLayer.addLayer(L.circleMarker(CENTER, {
+    radius: 7, color: themeColor("--warning", "#ffd76a"),
+    fillColor: themeColor("--warning", "#ffd76a"),
+    fillOpacity: 1, weight: 1, interactive: false
+  }));
+  staticLayer.addLayer(L.marker(CENTER, {
+    interactive: false,
+    icon: L.divIcon({ className: "sys-label",
+                      html: sysName, iconSize: [0, 0] })
+  }));
+  for (const b of bodies) {
+    const ll = latLng(b);
+    staticLayer.addLayer(L.circleMarker(ll, {
+      radius: Math.max(4, b.r * 1.5),
+      color: "rgba(0,0,0,0.35)", weight: 1,
+      fillColor: b.color, fillOpacity: 1, interactive: false
+    }));
+    b.moons.forEach((m, i) => {
+      const ma = b.ang + i * 1.4 + 0.5;
+      const mll = L.latLng(
+        ll.lat - Math.sin(ma) * (b.r * 1.5 + 9),
+        ll.lng + Math.cos(ma) * (b.r * 1.5 + 9));
+      staticLayer.addLayer(L.circleMarker(mll, {
+        radius: 2.5, color: "rgba(0,0,0,0)",
+        fillColor: themeColor("--text-muted", "#87a5ba"),
+        fillOpacity: 1, weight: 0, interactive: false
+      }));
+    });
+    staticLayer.addLayer(L.marker(ll, {
+      interactive: false,
+      icon: L.divIcon({ className: "body-label",
+                        html: b.name, iconSize: [0, 0] })
+    }));
+  }
+  shownSystem = sysName;
+}
+
+/* You-are-here + quantum route; rebuilt only when here/dest change. */
+let dynKey = "";
+function buildDyn(info) {
+  const key = (info.hereBody ? info.hereBody.id : "-") + ">" +
+              (info.destBody ? info.destBody.id : "-");
+  if (key === dynKey && info.system === shownSystem) return;
+  dynKey = key;
+  dynLayer.clearLayers();
+  const accent = themeColor("--accent", "#7fd4ff");
+  if (info.hereBody && info.destBody &&
+      info.hereBody.id !== info.destBody.id) {
+    dynLayer.addLayer(L.polyline(
+      [latLng(info.hereBody), latLng(info.destBody)], {
+        color: accent, weight: 2, dashArray: "8 8",
+        className: "route-line", interactive: false
+      }));
+    dynLayer.addLayer(L.circleMarker(latLng(info.destBody), {
+      radius: info.destBody.r * 1.5 + 7, color: accent, weight: 1.5,
+      fill: false, interactive: false
+    }));
+  }
+  if (info.hereBody) {
+    dynLayer.addLayer(L.marker(latLng(info.hereBody), {
+      interactive: false,
+      icon: L.divIcon({
+        className: "here-wrap",
+        html: '<span class="here-pulse"></span>' +
+              '<span class="here-core"></span>',
+        iconSize: [0, 0]
+      })
+    }));
+  }
+}
+
+/* ================= markers ===================================== */
+let mapMarkers = [];
+let markersKey = "";
+function renderMarkerLayer() {
+  const key = mapMarkers.map((m) => m.id).join(",") + "|" +
+              (shownSystem || "");
+  if (key === markersKey) return;
+  markersKey = key;
+  markerLayer.clearLayers();
+  mapMarkers.forEach((mk, n) => {
+    if (mk.system && shownSystem && mk.system !== shownSystem)
+      return;
+    const b = mapResolve(shownSystem, mk.body || mk.zone);
+    if (!b) return;
+    const ll = latLng(b);
+    const off = L.latLng(ll.lat + b.r * 1.5 + 14 + (n % 5) * 7,
+                         ll.lng + b.r * 1.5 + 14 + (n % 5) * 7);
+    markerLayer.addLayer(L.marker(off, {
+      interactive: false,
+      icon: L.divIcon({ className: "mk-wrap",
+                        html: '<span class="mk-diamond"></span>',
+                        iconSize: [0, 0] })
+    }));
+    markerLayer.addLayer(L.marker(off, {
+      interactive: false,
+      icon: L.divIcon({ className: "mk-label",
+                        html: mk.name, iconSize: [0, 0] })
+    }));
+  });
+}
+function renderMarkerList() {
+  const el = document.getElementById("marker-list");
+  if (!mapMarkers.length) {
+    el.innerHTML = '<div class="note">No markers yet. Mark where ' +
+      'you parked, a good mining spot, a place to come back to.</div>';
+    return;
+  }
+  el.innerHTML = "";
+  for (const mk of mapMarkers) {
+    const row = document.createElement("div");
+    row.className = "marker-row";
+    const parts = [];
+    if (mk.system) parts.push(mk.system);
+    if (mk.body) parts.push(mk.body);
+    if (mk.zone && mk.zone !== mk.body) parts.push(mk.zone);
+    const del = document.createElement("button");
+    del.type = "button"; del.className = "mdel"; del.textContent = "✕";
+    del.title = "Delete marker";
+    del.addEventListener("click", () => deleteMarker(mk.id));
+    const nm = document.createElement("span");
+    nm.className = "mname"; nm.textContent = mk.name;
+    const wh = document.createElement("span");
+    wh.className = "mwhere"; wh.textContent = parts.join(" › ");
+    row.appendChild(del); row.appendChild(nm); row.appendChild(wh);
+    if (mk.note) {
+      const nt = document.createElement("div");
+      nt.className = "mnote"; nt.textContent = mk.note;
+      row.appendChild(nt);
+    }
+    el.appendChild(row);
+  }
+}
+async function loadMarkers() {
+  try {
+    const r = await fetch("/api/markers");
+    const data = await r.json();
+    if (data && data.markers) {
+      mapMarkers = data.markers;
+      renderMarkerLayer();
+      renderMarkerList();
+    }
+  } catch (e) { /* bridge hiccup; next action retries */ }
+}
+async function deleteMarker(id) {
+  try {
+    const r = await fetch("/api/markers", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete", id })
+    });
+    const data = await r.json();
+    if (data && data.markers) {
+      mapMarkers = data.markers;
+      markersKey = "";           /* force layer rebuild */
+      renderMarkerLayer();
+      renderMarkerList();
+    }
+  } catch (e) { /* ignore */ }
+}
+let lastInfo = null;
+document.getElementById("marker-add").addEventListener("click",
+  async () => {
+    const info = lastInfo;
+    if (!info || !info.loc || !info.loc.hierarchy ||
+        !info.loc.hierarchy.length) return;
+    const names = info.loc.hierarchy.map((h) => h.name || "");
+    const input = document.getElementById("marker-name");
+    const name = input.value.trim() || info.hereName || "Marker";
+    try {
+      const r = await fetch("/api/markers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          system: info.system || names[0] || "",
+          body: info.hereBody ? info.hereBody.name
+                               : (names[1] || ""),
+          zone: names[names.length - 1] || "",
+          note: ""
+        })
+      });
+      const data = await r.json();
+      if (data && data.markers) {
+        mapMarkers = data.markers;
+        input.value = "";
+        markersKey = "";
+        renderMarkerLayer();
+        renderMarkerList();
+      }
+    } catch (e) { /* ignore */ }
+  });
+
+/* ================= readouts ==================================== */
+const setText = (id, txt) => {
+  const el = document.getElementById(id);
+  if (el && el.textContent !== txt) el.textContent = txt;
+};
+function renderCards(frame, info) {
+  const names = [];
+  if (info.loc && info.loc.hierarchy)
+    for (const h of info.loc.hierarchy) names.push(h.name || "");
+  setText("nav-loc", names.length ? names.join(" › ") : "—");
+  setText("nav-jur", info.loc && info.loc.jurisdiction
+    ? info.loc.jurisdiction : "—");
+  const arm = document.getElementById("nav-arm");
+  const armTxt = info.loc ? (info.loc.armistice ? "YES" : "NO") : "—";
+  if (arm.textContent !== armTxt) arm.textContent = armTxt;
+  arm.className = "v" + (info.loc && info.loc.armistice
+    ? " good" : "");
+  setText("nav-hdg", info.heading === null ? "—"
+    : Math.round(info.heading) + "° " + compass(info.heading));
+  setText("nav-contract", info.contract && info.contract.title
+    ? info.contract.title + (info.contract.objective
+        ? " — " + info.contract.objective : "")
+    : "—");
+  setText("q-dest", info.destName || "—");
+  setText("q-eta", info.quantum ? fmtEta(info.quantum.eta_s) : "—");
+  setText("q-dist", info.quantum
+    ? fmtDist(info.quantum.remaining_m) : "—");
+  setText("q-state", frame && frame.quantum ? frame.quantum : "—");
+  setText("sysName", info.system || "Stanton");
+  setText("shipName", frame && frame.ship ? frame.ship : "");
+}
+
+/* ================= connection pill ============================= */
+function setPill(frame) {
+  const state = frame && frame.conn_state ? frame.conn_state
+    : frame && frame.live ? "live" : "mock";
+  const cls = state === "live" ? "live"
+    : state === "connecting" ? "connecting"
+    : state === "error" ? "error" : "mock";
+  const pill = document.getElementById("pill");
+  const want = "pill " + cls;
+  if (pill.className !== want) pill.className = want;
+  setText("pillText", cls.toUpperCase());
+}
+
+/* ================= cross-device focus ========================== */
+let lastFocusN = 0;
+let focusHoldUntil = 0;
+function handleFocus(frame) {
+  const f = frame && frame.map_focus;
+  if (!f || !f.n || f.n === lastFocusN) return;
+  lastFocusN = f.n;
+  if (!f.place) return;
+  const body = mapResolve(shownSystem, f.place) ||
+               mapResolve(null, f.place);
+  if (!body) return;
+  const sys = mapSystemOf(body.id);
+  if (sys && sys !== shownSystem) {
+    buildStatic(sys);
+    dynKey = "";                 /* force route/here rebuild */
+    if (lastInfo) buildDyn(lastInfo);
+    markersKey = "";
+    renderMarkerLayer();
+    /* Don't let the ship's own system snap the chart straight back. */
+    focusHoldUntil = Date.now() + 15000;
+  }
+  map.flyTo(latLng(body),
+            Math.max(map.getZoom(), 0.5),
+            { duration: 0.8 });
+}
+
+/* ================= stream ====================================== */
+const es = new EventSource("/api/telemetry");
+es.onmessage = (ev) => {
+  let frame;
+  try { frame = JSON.parse(ev.data); } catch (e) { return; }
+  lastInfo = navInfo(frame);
+  setPill(frame);
+  renderCards(frame, lastInfo);
+  if (lastInfo.system && lastInfo.system !== shownSystem &&
+      Date.now() > focusHoldUntil) {
+    buildStatic(lastInfo.system);
+    dynKey = "";
+    markersKey = "";
+  }
+  buildDyn(lastInfo);
+  renderMarkerLayer();
+  handleFocus(frame);
+};
+
+/* Pause every CSS animation while hidden/minimised. */
+document.addEventListener("visibilitychange", () => {
+  document.body.classList.toggle("paused", document.hidden);
+});
+window.addEventListener("resize", () => map.invalidateSize());
+
+buildStatic("Stanton");
+loadMarkers();
+</script>
+</body>
+</html>
