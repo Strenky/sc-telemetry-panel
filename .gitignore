@@ -5,3 +5,6 @@ connection.json
 # Persisted panel layout (runtime state, edited from the panel).
 layout.json
 __pycache__/
+
+# local dated backups
+*.bak-*
