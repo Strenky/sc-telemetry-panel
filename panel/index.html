@@ -33,6 +33,17 @@
     outline: 2px solid rgb(127, 212, 255); outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  /* keyboard focus gets a stronger ring; the plain :focus rule
+     above is the fallback for browsers without :focus-visible */
+  button:focus-visible, input:focus-visible, select:focus-visible,
+  textarea:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid rgb(174, 230, 255);
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+    -webkit-box-shadow: 0 0 0 4px rgba(127, 212, 255, 0.25);
+    box-shadow: 0 0 0 4px rgba(127, 212, 255, 0.25);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
   .icon { width: 15px; height: 15px; fill: currentColor; vertical-align: -2px; }
   .bar-btn .icon { width: 16px; height: 16px; vertical-align: -3px; }
   .sctl .icon, .btn .ectl .icon { width: 13px; height: 13px; vertical-align: -2px; }
@@ -41,6 +52,8 @@
   /* ---- top bar (48px, translucent blur, status pill) ---- */
   #topbar {
     position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 40;
+    padding-left: 0; padding-left: env(safe-area-inset-left, 0px);
+    padding-right: 0; padding-right: env(safe-area-inset-right, 0px);
     background: rgb(8, 19, 28); background: var(--surface-1);
     background: rgba(8, 19, 28, 0.88);
     -webkit-backdrop-filter: blur(10px) saturate(1.25);
@@ -89,7 +102,8 @@
   }
   .bar-spacer { display: inline-block; width: 12px; }
   .bar-btn {
-    float: right; display: inline-block; padding: 6px 12px; margin: 9px 0 0 6px;
+    float: right; display: inline-block; padding: 6px 12px; margin: 2px 0 0 6px;
+    min-width: 44px; min-height: 44px; box-sizing: border-box;
     background: rgb(13, 26, 36); background: var(--surface-2); color: rgb(159, 185, 201); color: var(--text-secondary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
     border-radius: 6px; border-radius: var(--radius-sm); font-size: 14px; font-size: var(--text-md); cursor: pointer; line-height: 1;
   }
@@ -131,6 +145,7 @@
   .group-title .stitle { vertical-align: middle; }
   .sctl {
     display: inline-block; padding: 3px 9px; margin-left: 6px;
+    min-height: 44px; box-sizing: border-box;
     background: rgb(13, 26, 36); background: var(--surface-2); color: rgb(159, 185, 201); color: var(--text-secondary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
     border-radius: 4px; border-radius: var(--radius-sm); font-size: 12px; font-size: var(--text-sm); cursor: pointer; letter-spacing: 0;
     text-transform: none; vertical-align: middle;
@@ -194,6 +209,47 @@
     border: 1px solid rgb(255, 215, 106); border: 1px solid var(--warning);
     border-radius: 999px; padding: 1px 6px;
   }
+  /* state dot: a second, non-colour signal — filled means on,
+     hollow means off, so state never rides on colour alone */
+  .btn .sdot {
+    position: absolute; top: 6px; right: 6px; width: 9px; height: 9px;
+    border-radius: 999px; background: transparent;
+    border: 2px solid rgb(87, 117, 138); border: 2px solid var(--text-muted);
+    box-sizing: border-box;
+  }
+  .btn.on .sdot {
+    background: rgb(74, 222, 128); background: var(--success);
+    border-color: rgb(74, 222, 128); border-color: var(--success);
+    -webkit-box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+    box-shadow: 0 0 6px rgba(74, 222, 128, 0.8);
+  }
+  .btn.transition .sdot {
+    background: rgb(255, 215, 106); background: var(--warning);
+    border-color: rgb(255, 215, 106); border-color: var(--warning);
+  }
+  /* danger hold-to-confirm ring: fills over the hold duration */
+  .btn .holdring {
+    position: absolute; top: 5px; left: 5px; width: 26px; height: 26px;
+    -webkit-transform: rotate(-90deg); transform: rotate(-90deg);
+    opacity: 0; pointer-events: none;
+  }
+  .btn.holding .holdring { opacity: 1; }
+  .btn .holdring .hr-bg {
+    fill: none; stroke: rgba(255, 106, 106, 0.25); stroke-width: 3;
+  }
+  .btn .holdring .hr-fg {
+    fill: none; stroke: rgb(255, 106, 106); stroke: var(--danger);
+    stroke-width: 3; stroke-linecap: round;
+    stroke-dasharray: 100.5; stroke-dashoffset: 100.5;
+    -webkit-transition: stroke-dashoffset 120ms; transition: stroke-dashoffset 120ms;
+    -webkit-transition: stroke-dashoffset var(--dur-fast) var(--ease); transition: stroke-dashoffset var(--dur-fast) var(--ease);
+  }
+  .btn.holding .holdring .hr-fg {
+    stroke-dashoffset: 0;
+    -webkit-transition: stroke-dashoffset 600ms linear; transition: stroke-dashoffset 600ms linear;
+  }
+  .btn { -webkit-touch-callout: none; }
+
   /* state light: a 4px bar along the bottom edge, readable across the desk */
   .btn .statebar {
     position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
@@ -251,8 +307,17 @@
   }
   .btn.editing { border-style: dashed; cursor: default; }
   .btn.missing { opacity: 0.5; border-color: rgb(107, 52, 16); border-color: var(--border-strong); color: rgb(255, 157, 106); color: var(--warning); }
+  /* edit controls live in their own toolbar strip on the tile,
+     grouped and full-size instead of squeezed beside the label */
+  .btn .edit-tools {
+    display: block; width: 100%; box-sizing: border-box;
+    margin-top: 8px; padding-top: 8px; text-align: center;
+    border-top: 1px dashed rgb(35, 70, 92);
+    border-top: 1px dashed var(--border-strong);
+  }
   .btn .ectl {
-    display: inline-block; padding: 2px 8px; margin: 6px 2px 0 2px;
+    display: inline-block; padding: 2px 8px; margin: 0 3px;
+    min-width: 44px; min-height: 44px; box-sizing: border-box;
     background: rgb(10, 20, 29); background: var(--surface-1); color: rgb(159, 185, 201); color: var(--text-secondary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
     border-radius: 4px; border-radius: var(--radius-sm); font-size: 13px; font-size: var(--text-sm); cursor: pointer;
   }
@@ -341,6 +406,25 @@
     padding: 10px 12px 20px 12px; overflow: hidden;
   }
   #mfd.open { display: block; }
+  /* tab pages fade in on switch (the animation restarts when the
+     page flips from display:none back to shown) */
+  #sections, #mfd.open {
+    -webkit-animation: pagein 120ms ease-out; animation: pagein 120ms ease-out;
+    -webkit-animation: pagein var(--dur-fast) var(--ease); animation: pagein var(--dur-fast) var(--ease);
+  }
+  @-webkit-keyframes pagein { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pagein { from { opacity: 0; } to { opacity: 1; } }
+  /* drawer and dialog buttons keep full-size touch targets */
+  #drawer button, .modal-card button { min-height: 44px; }
+
+  /* Reduced motion: nothing slides, pulses or fades. The map page
+     applies the same rule to its flights and pulses. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      -webkit-animation: none !important; animation: none !important;
+      -webkit-transition: none !important; transition: none !important;
+    }
+  }
   #mfdClose { display: none; }
 
   /* ---- top tabs: one segmented control, sliding highlight ---- */
@@ -454,6 +538,11 @@
   .mfd-face .fill.bad { background: rgb(255, 106, 106); background: var(--danger); }
   @media (max-width: 600px) {
     .mfd-block { width: 98%; }
+    /* phones: two tile columns, and the top bar drops FPS / ping */
+    .grid.cols3, .grid.cols4, .grid.cols5, .grid.cols6 {
+      grid-template-columns: repeat(2, 1fr);
+    }
+    #barStats { display: none; }
   }
 
   /* ---- modals (picker / tile editor) ---- */
@@ -515,6 +604,7 @@
   /* ---- toast: a pill at bottom centre that slides up ---- */
   #toast {
     position: fixed; left: 50%; bottom: 14px; z-index: 55;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px));
     max-width: 92%; text-align: center;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     background: rgb(10, 20, 29); background: var(--surface-1);
@@ -568,7 +658,7 @@
 </svg>
 
 <div id="topbar">
-  <span class="pill mock" id="connPill"><span class="pdot"></span><span id="connPillText">MOCK</span></span><span id="barShip">&mdash;</span><span id="barProfile"></span><span id="barStats"></span>
+  <span class="pill mock" id="connPill" aria-live="polite"><span class="pdot"></span><span id="connPillText">MOCK</span></span><span id="barShip">&mdash;</span><span id="barProfile"></span><span id="barStats"></span>
   <button type="button" class="bar-btn" id="drawerBtn" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use xlink:href="#i-gear" href="#i-gear"></use></svg></button>
   <button type="button" class="bar-btn" id="editBtn" title="Edit layout" aria-label="Edit layout"><svg class="icon" aria-hidden="true"><use xlink:href="#i-pencil" href="#i-pencil"></use></svg></button>
   <button type="button" class="bar-btn" id="fsBtn" title="Toggle full screen" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use xlink:href="#i-fs" href="#i-fs"></use></svg></button>
@@ -1327,13 +1417,19 @@ function renderSections() {
       html += (editMode ? '<div class="btn"' : '<button type="button" class="btn"') +
         ' data-tile="1" data-si="' + si + '" data-bi="' + bi + '">' +
         '<span class="blabel">' + esc(btn.label || (act ? act.label : btn.action)) + '</span>' +
-        '<span class="badge"></span>';
+        '<span class="badge"></span><span class="sdot"></span>';
       if (act && act.holdable) html += '<span class="holdtag">HOLD</span>';
       html += '<span class="statebar"><span class="sfill"></span></span>';
+      if (isDangerAction(btn, act)) {
+        html += '<svg class="holdring" viewBox="0 0 36 36" aria-hidden="true">' +
+          '<circle class="hr-bg" cx="18" cy="18" r="16"></circle>' +
+          '<circle class="hr-fg" cx="18" cy="18" r="16"></circle></svg>';
+      }
       if (editMode) {
-        html += '<button type="button" class="ectl" data-op="left" aria-label="Move button left">' + icon("left") + '</button>' +
+        html += '<span class="edit-tools">' +
+          '<button type="button" class="ectl" data-op="left" aria-label="Move button left">' + icon("left") + '</button>' +
           '<button type="button" class="ectl" data-op="right" aria-label="Move button right">' + icon("right") + '</button>' +
-          '<button type="button" class="ectl danger" data-op="del" aria-label="Delete button">' + icon("trash") + '</button>';
+          '<button type="button" class="ectl danger" data-op="del" aria-label="Delete button">' + icon("trash") + '</button></span>';
         if (!act) html += '<div style="font-size:11px;">missing in game</div>';
       }
       html += editMode ? "</div>" : "</button>";
@@ -1352,7 +1448,7 @@ function renderSections() {
     var b = prof.sections[parseInt(el.getAttribute("data-si"), 10)]
       .buttons[parseInt(el.getAttribute("data-bi"), 10)];
     tiles.push({
-      el: el, btn: b, fired: false, missing: !resolveAction(b),
+      el: el, btn: b, fired: false, holding: false, missing: !resolveAction(b),
       danger: isDangerAction(b, resolveAction(b)),
       badgeEl: el.getElementsByClassName("badge")[0] || null,
       fillEl: el.getElementsByClassName("sfill")[0] || null
@@ -1402,8 +1498,118 @@ document.getElementById("sections").onclick = function (ev) {
     openTileEditor(si, bi);
     return;
   }
+  /* Danger tiles never fire from a plain click — the hold
+     handlers below are the only path that fires them. */
+  if (tileDanger(si, bi)) return;
   fireTile(node, si, bi);
 };
+
+/* ================= danger hold-to-confirm ====================== */
+/* A danger tile fires only after a press-and-hold of HOLD_MS,
+   by mouse, touch or keyboard, while its ring fills. Releasing
+   early cancels; a short tap just toasts "Hold to confirm". */
+var HOLD_MS = 600;
+var holdReg = null, holdTimer = null, holdDone = false;
+var lastTouchEndAt = 0;
+function regFor(si, bi) {
+  for (var i = 0; i < tiles.length; i++) {
+    var el = tiles[i].el;
+    if (parseInt(el.getAttribute("data-si"), 10) === si &&
+        parseInt(el.getAttribute("data-bi"), 10) === bi)
+      return tiles[i];
+  }
+  return null;
+}
+function tileDanger(si, bi) {
+  var reg = regFor(si, bi);
+  return !!(reg && reg.danger);
+}
+function holdBegin(node, si, bi) {
+  if (editMode) return;
+  var reg = regFor(si, bi);
+  if (!reg || !reg.danger || holdReg === reg) return;
+  holdEnd(false);
+  holdReg = reg;
+  holdDone = false;
+  reg.holding = true;
+  applyTileState(reg);
+  holdTimer = setTimeout(function () {
+    holdDone = true;
+    reg.holding = false;
+    applyTileState(reg);
+    fireTile(node, si, bi);
+    holdReg = null;
+    holdTimer = null;
+  }, HOLD_MS);
+}
+function holdEnd(wasShortTap) {
+  if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  if (holdReg) {
+    var reg = holdReg;
+    holdReg = null;
+    if (reg.holding) {
+      reg.holding = false;
+      applyTileState(reg);
+    }
+    if (wasShortTap && !holdDone) toast("Hold to confirm");
+  }
+  holdDone = false;
+}
+function holdTargetNode(ev) {
+  var t = ev.target || ev.srcElement;
+  if (!t) return null;
+  return closestAttr(t, "data-tile");
+}
+function holdCoords(node) {
+  return [parseInt(node.getAttribute("data-si"), 10),
+          parseInt(node.getAttribute("data-bi"), 10)];
+}
+var sectionsEl = document.getElementById("sections");
+sectionsEl.addEventListener("touchstart", function (ev) {
+  var node = holdTargetNode(ev);
+  if (!node) return;
+  var c = holdCoords(node);
+  if (tileDanger(c[0], c[1]) && ev.preventDefault)
+    ev.preventDefault();
+  holdBegin(node, c[0], c[1]);
+}, false);
+sectionsEl.addEventListener("touchend", function () {
+  lastTouchEndAt = new Date().getTime();
+  if (holdReg) holdEnd(true);
+}, false);
+sectionsEl.addEventListener("touchcancel", function () {
+  holdEnd(false);
+}, false);
+sectionsEl.addEventListener("touchmove", function () {
+  if (holdReg) holdEnd(false);
+}, false);
+sectionsEl.addEventListener("mousedown", function (ev) {
+  /* ignore the synthetic mouse events that follow a touch */
+  if (new Date().getTime() - lastTouchEndAt < 700) return;
+  var node = holdTargetNode(ev);
+  if (!node) return;
+  var c = holdCoords(node);
+  holdBegin(node, c[0], c[1]);
+}, false);
+sectionsEl.addEventListener("mouseup", function () {
+  if (holdReg) holdEnd(true);
+}, false);
+document.addEventListener("mouseup", function () {
+  if (holdReg) holdEnd(false);
+}, false);
+sectionsEl.addEventListener("keydown", function (ev) {
+  var code = ev.keyCode || ev.which;
+  if (code !== 13 && code !== 32) return;
+  var node = holdTargetNode(ev);
+  if (!node) return;
+  var c = holdCoords(node);
+  holdBegin(node, c[0], c[1]);
+}, false);
+sectionsEl.addEventListener("keyup", function (ev) {
+  var code = ev.keyCode || ev.which;
+  if (code !== 13 && code !== 32) return;
+  if (holdReg) holdEnd(true);
+}, false);
 
 function fireTile(el, si, bi) {
   var prof = profileById(displayedProfile);
@@ -1481,6 +1687,7 @@ function applyTileState(reg) {
   var sc = stateClassFor(reg.btn, states);
   if (sc.cls) cls += " " + sc.cls;
   if (reg.fired) cls += " fired";
+  if (reg.holding) cls += " holding";
   if (reg.missing && editMode) cls += " missing";
   if (reg.danger) cls += " danger-act";
   /* Quantum spool progress: while a quantum-bound tile is in
@@ -2124,6 +2331,7 @@ function switchTab(name) {
   mfdOpen = (name === "mfd");
   document.getElementById("mfd").className = mfdOpen ? "open" : "";
   if (mfdOpen) renderMfd();
+  else if (lastFrame) applyStates();
 }
 function closeMfd() { switchTab("controls"); }
 document.getElementById("mfdClose").onclick = closeMfd;
@@ -2195,6 +2403,7 @@ function mfdDash() {
   if (facesEl) facesEl.innerHTML = "";
 }
 function renderMfd() {
+  if (docHidden) return;
   var conn = document.getElementById("mfd-conn");
   var stale = !lastFrame || !lastFrameAt ||
     (new Date().getTime() - lastFrameAt > 2500);
@@ -2382,6 +2591,18 @@ function startStream() {
     try { t = JSON.parse(ev.data); } catch (e) { return; }
     lastFrame = t;
     lastFrameAt = new Date().getTime();
+    if (docHidden) return;  /* rendering resumes on return */
+    handleFrame(t);
+  };
+}
+/* Rendering pauses while the page is hidden; the latest frame is
+   kept and painted once when the page comes back. */
+var docHidden = !!document.hidden;
+document.addEventListener("visibilitychange", function () {
+  docHidden = document.hidden;
+  if (!docHidden && lastFrame) handleFrame(lastFrame);
+});
+function handleFrame(t) {
     document.getElementById("s-ship").innerHTML = esc(t.ship);
     document.getElementById("s-speed").innerHTML = Math.round(t.speed_ms);
     var q = document.getElementById("s-quantum");
@@ -2418,9 +2639,8 @@ function startStream() {
         renderDrawerProfiles();
       }
     }
-    applyStates();
+    if (currentTab !== "mfd") applyStates();
     if (mfdOpen) renderMfd();
-  };
 }
 
 window.addEventListener("resize", function () {

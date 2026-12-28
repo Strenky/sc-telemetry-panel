@@ -20,6 +20,8 @@
   header {
     height: 46px; flex: 0 0 46px; display: flex; align-items: center;
     gap: 12px; padding: 0 14px;
+    padding-left: 14px; padding-left: env(safe-area-inset-left, 14px);
+    padding-right: 14px; padding-right: env(safe-area-inset-right, 14px);
     background: #08131c; background: var(--surface-1);
     border-bottom: 1px solid #1c3448; border-bottom: 1px solid var(--border-subtle);
   }
@@ -328,6 +330,70 @@
   @keyframes dashmove { to { stroke-dashoffset: -16; } }
   body.paused .here-pulse, body.paused .route-line,
   body.paused .pill.connecting .pdot { animation-play-state: paused; }
+
+  /* keyboard focus: a clear ring, with the plain :focus rule as
+     the fallback where :focus-visible is unknown */
+  button:focus, input:focus {
+    outline: 2px solid #7fd4ff; outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:focus-visible, input:focus-visible {
+    outline: 2px solid #aee6ff; outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(127, 212, 255, 0.25);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+
+  /* full-size touch targets */
+  #crumbs { flex: 0 0 50px; }
+  .crumb, #backBtn, #recenterBtn {
+    min-height: 44px; box-sizing: border-box;
+    display: inline-flex; align-items: center;
+  }
+  .sysseg button { min-height: 44px; }
+  .sel-actions button { min-height: 44px; }
+  .mkadd button, .mkadd input { min-height: 44px; box-sizing: border-box; }
+  .mdel { min-width: 44px; min-height: 44px; }
+  .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
+
+  /* wide screens: the map takes two thirds, cards the rest */
+  @media (min-width: 1024px) {
+    aside { flex: 0 0 33.333%; width: auto; }
+  }
+
+  /* the place list for screen readers and keyboard users:
+     visually hidden until something inside it takes focus */
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%);
+    white-space: nowrap; list-style: none; padding: 0;
+  }
+  .visually-hidden:focus-within {
+    left: 8px; top: 104px; width: 300px; height: auto;
+    max-height: 60%; overflow-y: auto; clip: auto; clip-path: none;
+    white-space: normal; z-index: 1200; padding: 10px;
+    background: #08131c; background: var(--surface-1);
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+    border-radius: 10px; border-radius: var(--radius-md);
+  }
+  .visually-hidden li { margin: 2px 0; }
+  .visually-hidden button {
+    font: inherit; width: 100%; text-align: left; cursor: pointer;
+    padding: 8px 10px; min-height: 44px;
+    background: #0c1a26; background: var(--surface-2);
+    color: #eaf7ff; color: var(--text-primary);
+    border: 1px solid #1c3448; border: 1px solid var(--border-subtle);
+    border-radius: 6px; border-radius: var(--radius-sm);
+  }
+
+  /* Reduced motion: no pulses, no dash crawl, no fades. The
+     flight helpers also switch to instant jumps in JS. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      -webkit-animation: none !important; animation: none !important;
+      -webkit-transition: none !important; transition: none !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -341,6 +407,7 @@
 </header>
 <nav id="crumbs"><span id="crumbtrail"></span><button type="button" id="recenterBtn" style="display:none">◎ Recenter</button><button type="button" id="backBtn" disabled>‹ Back</button></nav>
 <main>
+  <ul id="sr-places" class="visually-hidden" aria-label="Places in this view"></ul>
   <div id="map"></div>
   <aside>
     <div class="card" id="selCard">
@@ -682,9 +749,17 @@ function galaxyLL(sys) {
 }
 
 /* ================= the map ===================================== */
+var REDUCED_MOTION = false;
+try {
+  REDUCED_MOTION = window.matchMedia(
+    "(prefers-reduced-motion: reduce)").matches;
+} catch (e) {}
 var map = L.map("map", {
   crs: L.CRS.Simple,
   renderer: L.svg(),
+  fadeAnimation: !REDUCED_MOTION,
+  zoomAnimation: !REDUCED_MOTION,
+  markerZoomAnimation: !REDUCED_MOTION,
   minZoom: -2, maxZoom: 4,
   zoomSnap: 0.25, zoomDelta: 0.5,
   wheelPxPerZoomLevel: 90,
@@ -1121,17 +1196,17 @@ var instantNav = false;
 var lastFrame = null;
 
 function flyToLL(ll, z) {
-  if (instantNav) { map.setView(ll, z); return; }
+  if (instantNav || REDUCED_MOTION) { map.setView(ll, z); return; }
   programmaticMove = true;
   map.flyTo(ll, z, { duration: 0.8 });
 }
 function flyToFrame() {
-  if (instantNav) { map.fitBounds(BOUNDS); return; }
+  if (instantNav || REDUCED_MOTION) { map.fitBounds(BOUNDS); return; }
   programmaticMove = true;
   map.flyToBounds(BOUNDS, { duration: 0.8 });
 }
 function flyToBoundsLL(bounds) {
-  if (instantNav) {
+  if (instantNav || REDUCED_MOTION) {
     map.fitBounds(bounds, { padding: [70, 70] });
     return;
   }
@@ -1171,6 +1246,43 @@ function afterNav() {
   writeHash();
   saveLocal();
   updateSelectionUI();
+  updateSrPlaces();
+}
+/* A plain list of the places in the current view, for screen
+   readers and keyboard users; each entry selects its place.
+   Visually hidden until it takes keyboard focus. */
+function updateSrPlaces() {
+  var ul = document.getElementById("sr-places");
+  if (!ul) return;
+  ul.innerHTML = "";
+  function add(label, fn) {
+    var li = document.createElement("li");
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.addEventListener("click", fn);
+    li.appendChild(b);
+    ul.appendChild(li);
+  }
+  var i;
+  if (view.level === "galaxy") {
+    for (i = 0; i < MAP_UNIVERSE.systems.length; i++) {
+      (function (sys) {
+        add(sys.name + " — star system", function () {
+          selectSystem(sys.id, "list");
+        });
+      })(MAP_UNIVERSE.systems[i]);
+    }
+    return;
+  }
+  var list = PLACES_BY_SYSTEM[view.systemId] || [];
+  for (i = 0; i < list.length; i++) {
+    (function (place) {
+      add(place.name + " — " +
+          (TYPE_LABELS[place.type] || place.type),
+          function () { selectPlace(place.id, "list"); });
+    })(list[i]);
+  }
 }
 function enterSystem(sysId) {
   view.level = "system";
@@ -1730,6 +1842,15 @@ es.onmessage = function (ev) {
   var frame;
   try { frame = JSON.parse(ev.data); } catch (e) { return; }
   lastFrame = frame;
+  if (document.hidden) return;  /* rendered on return, below */
+  processFrame(frame);
+};
+/* Rendering pauses while the window is hidden; the latest frame
+   is painted once when it comes back. */
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && lastFrame) processFrame(lastFrame);
+});
+function processFrame(frame) {
   var info = navInfo(frame);
   lastInfo = info;
   setPill(frame);
@@ -1768,7 +1889,7 @@ es.onmessage = function (ev) {
       fitHereDest(info);
   }
   handleFocus(frame);
-};
+}
 
 /* Pause every CSS animation while hidden/minimised. */
 document.addEventListener("visibilitychange", function () {
