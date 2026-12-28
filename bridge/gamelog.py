@@ -151,3 +151,20 @@ def parse_lines(lines):
         if event:
             events.append(event)
     return events
+
+
+# Orbital markers are not events (a body registers six of them at
+# a time; they would flood the events card). The bridge counts
+# them per parent body instead, so the map can draw the ticks.
+_OM_RE = re.compile(
+    r"<OM Nav Point Registering> OM (\d+) parent (\d+) type (\d+)")
+
+
+def parse_om_line(line):
+    """Return {"om_id", "parent_id"} for an orbital-marker
+    registration line, else None. Ids are the game's raw entity
+    ids; naming the parent is the caller's problem."""
+    m = _OM_RE.search(line)
+    if not m:
+        return None
+    return {"om_id": m.group(1), "parent_id": m.group(2)}

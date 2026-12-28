@@ -13,6 +13,7 @@ asserted outright.
 import os
 import sys
 import unittest
+from collections import defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -94,6 +95,32 @@ class SampleTests(unittest.TestCase):
             self.assertIn(expected, found,
                           "expected %s events in the sample" % expected)
         print("sample events by type: %s" % (found,))
+
+
+class OrbitalMarkerTests(unittest.TestCase):
+    def test_verbatim_line(self):
+        line = ("<2026-12-28T19:54:15.047Z> [Notice] "
+                "<OM Nav Point Registering> OM 995515422418 "
+                "parent 991536242194 type 2 hasQuantumTravelData 1 "
+                "server 0 client 1 [Team_CGP4][QuantumTravel]")
+        om = gamelog.parse_om_line(line)
+        self.assertEqual(om["om_id"], "995515422418")
+        self.assertEqual(om["parent_id"], "991536242194")
+        # an OM line is not an event
+        self.assertIsNone(gamelog.parse_line(line))
+
+    def test_sample_parents_have_six_each(self):
+        parents = defaultdict(set)
+        with open(SAMPLE) as fh:
+            for line in fh:
+                om = gamelog.parse_om_line(line)
+                if om:
+                    parents[om["parent_id"]].add(om["om_id"])
+        self.assertTrue(parents)
+        for parent, oms in parents.items():
+            self.assertEqual(len(oms), 6,
+                             "parent %s has %d OMs" %
+                             (parent, len(oms)))
 
 
 if __name__ == "__main__":

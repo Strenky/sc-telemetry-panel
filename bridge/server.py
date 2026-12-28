@@ -253,9 +253,11 @@ def _default_states():
 # route to chart without the game. Distances are plausible, not real.
 MOCK_ROUTE = [
     {"system": "Stanton", "body": "Crusader", "zone": "Port Olisar",
-     "dest": "Hurston", "dist_m": 19540000000.0},
+     "dest": "Hurston", "dest_id": "mock-hurston",
+     "dist_m": 19540000000.0},
     {"system": "Stanton", "body": "Hurston", "zone": "Everus Harbor",
-     "dest": "Crusader", "dist_m": 19540000000.0},
+     "dest": "Crusader", "dest_id": "mock-crusader",
+     "dist_m": 19540000000.0},
 ]
 
 
@@ -533,7 +535,8 @@ class MockState:
                                    "name": leg["system"]}],
                     "jurisdiction": None, "armistice": False},
                 "quantum": {
-                    "destination": leg["dest"], "destination_id": "",
+                    "destination": leg["dest"],
+                    "destination_id": leg["dest_id"],
                     "eta_s": round(48.0 * frac, 1),
                     "remaining_m": round(leg["dist_m"] * frac)},
                 "heading_deg": round(self.heading, 1),
@@ -542,7 +545,8 @@ class MockState:
             }
         quantum = None
         if self.quantum == "Spooling":
-            quantum = {"destination": leg["dest"], "destination_id": "",
+            quantum = {"destination": leg["dest"],
+                       "destination_id": leg["dest_id"],
                        "eta_s": None, "remaining_m": None}
         return {
             "location": {
@@ -1610,11 +1614,98 @@ GAMELOG_PATH = os.environ.get("BRIDGE_GAMELOG_PATH", "")
 _agent_last_post = [0.0]  # time.time() of the last accepted POST
 
 
+class OmStore:
+    """Orbital-marker counts per parent body, from the Game.log
+    OM Nav Point registrations. Parents are the game's raw entity
+    ids; the panel maps them to chart places through the ids it
+    learns from the feed. rev bumps whenever a count changes, and
+    rides the telemetry stream so the panel refetches on change."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.parents = {}
+        self.rev = 0
+
+    def add(self, parent_id, om_id):
+        with self.lock:
+            seen = self.parents.setdefault(parent_id, set())
+            if om_id not in seen:
+                seen.add(om_id)
+                self.rev += 1
+
+    def snapshot(self):
+        with self.lock:
+            return {"parents": {k: len(v)
+                                for k, v in self.parents.items()},
+                    "rev": self.rev}
+
+
+OMS = OmStore()
+
+QTNAMES_FILE = os.environ.get("BRIDGE_QTNAMES_FILE", "") or \
+    os.path.join(os.path.dirname(os.path.abspath(MARKERS_FILE)),
+                 "qtnames.json")
+
+
+class QtNameStore:
+    """Quantum-target id -> destination name pairs, learned by the
+    panel from the telemetry feed (a Game.log quantum_target event
+    carries only a point id; the feed's quantum.destination names
+    it). Persisted next to markers.json so names survive restarts
+    and later events resolve. The token is never involved: this is
+    the panel's own LAN API, like markers."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.names = {}
+        try:
+            with open(QTNAMES_FILE) as fh:
+                data = json.load(fh)
+            if isinstance(data, dict) and \
+                    isinstance(data.get("names"), dict):
+                self.names = {str(k): str(v)
+                              for k, v in data["names"].items()}
+        except Exception:
+            self.names = {}
+
+    def _persist(self):
+        tmp = QTNAMES_FILE + ".tmp"
+        try:
+            parent = os.path.dirname(QTNAMES_FILE)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent)
+            with open(tmp, "w") as fh:
+                json.dump({"names": self.names}, fh)
+            os.replace(tmp, QTNAMES_FILE)
+        except Exception as exc:
+            print("[bridge] could not persist qtnames: %s" % exc)
+
+    def all(self):
+        with self.lock:
+            return dict(self.names)
+
+    def put(self, qid, name):
+        with self.lock:
+            if self.names.get(qid) == name:
+                return False
+            self.names[qid] = name
+            self._persist()
+            return True
+
+
+QTNAMES = QtNameStore()
+
+
 def ingest_lines(lines):
-    """Parse raw Game.log lines into the event store.
-    Returns how many events the lines produced."""
+    """Parse raw Game.log lines into the event store (and the
+    orbital-marker counts). Returns how many events the lines
+    produced."""
     count = 0
     for line in lines:
+        om = gamelog.parse_om_line(line)
+        if om:
+            OMS.add(om["parent_id"], om["om_id"])
+            continue
         event = gamelog.parse_line(line)
         if event:
             EVENTS.add(event)
@@ -1739,6 +1830,12 @@ class MockEventGenerator(threading.Thread):
             return {"type": "location", "time": self._now(),
                     "place": place, "label": "Entered " + place}
         if kind == 1:
+            if step % 12 == 1:
+                # A bare point id, like the real log: the panel
+                # resolves it from the feed's destination_id.
+                return {"type": "quantum_target",
+                        "time": self._now(),
+                        "point_id": "mock-hurston"}
             return {"type": "quantum_target", "time": self._now(),
                     "place": place}
         if kind == 2:
@@ -1845,6 +1942,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, LAYOUT.get())
         elif path == "/api/markers":
             self._send(200, {"markers": MARKERS.list()})
+        elif path == "/api/oms":
+            self._send(200, OMS.snapshot())
+        elif path == "/api/qtnames":
+            self._send(200, {"names": QTNAMES.all()})
         elif path == "/api/connection":
             self._send(200, connection_view())
         elif path == "/api/telemetry":
@@ -1876,6 +1977,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Newest Game.log event id, so pages fetch
                 # /api/events only when it moves.
                 payload["events_rev"] = EVENTS.latest_id()
+                payload["om_rev"] = OMS.rev
                 payload["gamelog"] = gamelog_status()
                 self.wfile.write(
                     ("data: " + json.dumps(payload) + "\n\n").encode())
@@ -1905,6 +2007,15 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"ok": True, "layout": saved})
         elif path == "/api/markers":
             self._markers(data)
+        elif path == "/api/qtnames":
+            qid = _clean_str(data.get("id"), 80)
+            name = _clean_str(data.get("name"), 80)
+            if not qid or not name:
+                self._send(400, {"ok": False,
+                                 "error": "id and name required"})
+                return
+            QTNAMES.put(qid, name)
+            self._send(200, {"ok": True})
         elif path == "/api/map-focus":
             place = _clean_str(data.get("placeName"), 80)
             if not place:
@@ -2052,6 +2163,18 @@ if __name__ == "__main__":
     if TAILER:
         TAILER.start()
     MockEventGenerator().start()
+    # Mock orbital markers: six around every planet and moon, in
+    # the chart's place ids, so the map's OM ticks can be
+    # exercised without the game. Real counts arrive from the
+    # log agent (or the shared-folder tailer) keyed by game ids.
+    for _body in ("hurston", "crusader", "arccorp", "microtech",
+                  "aberdeen", "magda", "arial", "ita", "cellin",
+                  "daymar", "yela", "lyria", "wala", "calliope",
+                  "clio", "euterpe", "pyro1", "pyro2", "pyro3",
+                  "pyro4", "pyro5", "pyro6", "nyx1", "nyx2",
+                  "nyx3", "delamar"):
+        for _n in range(6):
+            OMS.add(_body, "%s-om%d" % (_body, _n))
     if snap["desired"]:
         LIVE.start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

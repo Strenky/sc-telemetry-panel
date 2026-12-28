@@ -19,7 +19,7 @@
   }
   header {
     height: 46px; flex: 0 0 46px; display: flex; align-items: center;
-    gap: 12px; padding: 0 14px;
+    gap: 12px; padding: 0 14px; min-width: 0;
     padding-left: 14px; padding-left: env(safe-area-inset-left, 14px);
     padding-right: 14px; padding-right: env(safe-area-inset-right, 14px);
     background: #08131c; background: var(--surface-1);
@@ -32,12 +32,20 @@
   header .ship {
     color: #87a5ba; color: var(--text-muted);
     font-size: 13px; font-size: var(--text-sm);
+    white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; min-width: 0;
   }
-  header .spacer { flex: 1; }
+  header .spacer { flex: 1; min-width: 0; }
   header .hintline {
     color: #87a5ba; color: var(--text-muted);
     font-size: 11px; font-size: var(--text-xs); white-space: nowrap;
+    /* truncates instead of pushing the page wider than the
+       window (the hint and the Back button were cut off) */
+    overflow: hidden; text-overflow: ellipsis; min-width: 0;
   }
+  header .sysname { white-space: nowrap; min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; }
+  .pill, .sysseg { flex: 0 0 auto; }
   .pill {
     display: inline-flex; align-items: center; gap: 7px;
     padding: 3px 11px 3px 9px; border-radius: 999px;
@@ -81,7 +89,7 @@
   /* breadcrumbs */
   #crumbs {
     flex: 0 0 38px; display: flex; align-items: center; gap: 6px;
-    padding: 0 12px;
+    padding: 0 12px; min-width: 0;
     background: #08131c; background: var(--surface-1);
     border-bottom: 1px solid #1c3448; border-bottom: 1px solid var(--border-subtle);
   }
@@ -107,7 +115,9 @@
     border: 1px solid #2c506e; border: 1px solid var(--border-strong);
   }
   #backBtn[disabled] { opacity: 0.35; cursor: default; }
-  #crumbtrail { display: flex; align-items: center; gap: 6px; }
+  #crumbtrail { display: flex; align-items: center; gap: 6px;
+    min-width: 0; overflow: hidden; }
+  #backBtn, #recenterBtn { flex: 0 0 auto; }
   #recenterBtn {
     margin-left: auto; font: inherit; cursor: pointer;
     padding: 4px 14px; border-radius: 999px; font-size: 12px;
@@ -160,6 +170,7 @@
   #filterbar {
     display: flex; gap: 6px; align-items: center;
     padding: 6px 12px; overflow-x: auto;
+    box-sizing: border-box; max-width: 100%; min-width: 0;
     background: #08131c; background: var(--surface-1);
     border-bottom: 1px solid #1c3448;
     border-bottom: 1px solid var(--border-subtle);
@@ -243,8 +254,10 @@
     header .hintline { display: none; }
   }
 
-  main { flex: 1; display: flex; min-height: 0; }
-  #map { flex: 1; background: #04070b; background: var(--bg); }
+  main { flex: 1; display: flex; min-height: 0; min-width: 0; }
+  #map { flex: 1; min-width: 0;
+    background: #04070b; background: var(--bg); }
+  html { overflow-x: clip; }
   aside {
     flex: 0 0 318px; width: 318px; overflow-y: auto;
     padding: 12px; box-sizing: border-box;
@@ -347,7 +360,8 @@
     color: #eaf7ff; color: var(--text-primary);
     font-size: 12px; letter-spacing: 0.4px; white-space: nowrap;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7);
-    transform: translate(-50%, -170%); text-align: center;
+    /* beside the disc, not over it */
+    transform: translate(24px, -50%); text-align: left;
     pointer-events: none;
   }
   .sys-label {
@@ -390,6 +404,38 @@
     background: #4ade80; background: var(--success);
     box-shadow: 0 0 6px rgba(74, 222, 128, 0.5);
   }
+  .lag-icon {
+    position: absolute; left: -4px; top: -4px; width: 7px; height: 7px;
+    border: 1.5px solid #7fd4ff; border: 1.5px solid var(--accent);
+    transform: rotate(45deg); opacity: 0.85;
+  }
+  /* the ship in deep space (feed knows only the system): an
+     arrow turned to the ship's heading, not a pulse on the star */
+  .ship-arrow {
+    display: inline-block;
+    color: #aee6ff; color: var(--accent-strong);
+    font-size: 17px; line-height: 1;
+    text-shadow: 0 0 6px rgba(127, 212, 255, 0.8),
+      0 1px 4px rgba(0, 0, 0, 0.9);
+    transform-origin: 50% 50%;
+  }
+  .space-label {
+    color: #b7d2e2; color: var(--text-secondary);
+    font-size: 12px; letter-spacing: 0.4px; white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    transform: translate(-50%, 130%); text-align: center;
+    pointer-events: none;
+  }
+  .om-label {
+    color: #87a5ba; color: var(--text-muted);
+    font-size: 9px; white-space: nowrap;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    transform: translate(-50%, -50%); text-align: center;
+    pointer-events: none;
+  }
+  /* moon dots show at system zoom and hand over to the real
+     moon shapes once zoomed in */
+  .leaflet-container.zoomed-in .moon-dot { display: none; }
   .mk-label {
     color: #ffd76a; color: var(--warning);
     font-size: 11px; white-space: nowrap;
@@ -514,10 +560,11 @@
       <div id="sel-services"></div>
       <div id="sel-markers" class="note"></div>
       <div class="sel-actions">
-        <button type="button" id="sel-mark" disabled>Mark this place</button>
+        <button type="button" id="sel-mark" disabled>Pick a planet or station</button>
         <button type="button" id="sel-spool" disabled>Spool quantum</button>
-        <button type="button" id="sel-route" disabled>Route here</button>
+        <button type="button" id="sel-route" disabled>Pick a planet or station</button>
       </div>
+      <div id="sel-spoolstate" class="note"></div>
       <div id="sel-routebox" style="display:none">
         <ol id="sel-routesteps"></ol>
         <div class="note">Set this destination in the game's map.</div>
@@ -549,7 +596,7 @@
       <div class="note">Markers pin to the place you are at — the feed names places but gives no coordinates.</div>
     </div>
     <div class="card">
-      <h2>Events <span id="evStatus"></span></h2>
+      <h2>EVENTS <span id="evStatus"></span></h2>
       <div id="evList"><p class="note">No events yet.</p></div>
     </div>
   </aside>
@@ -582,11 +629,11 @@ var MAP_UNIVERSE = {
   ],
   places: [
     /* ---- Stanton planets ---- */
-    P("hurston", "Hurston", "planet", "stanton", 0.30, 0.7,
+    P("hurston", "Hurston", "planet", "stanton", 0.30, 0.35,
       { r: 9, color: "#c98a5a" }),
-    P("crusader", "Crusader", "planet", "stanton", 0.48, 2.5,
+    P("crusader", "Crusader", "planet", "stanton", 0.48, 3.35,
       { r: 13, color: "#ddd6c4" }),
-    P("arccorp", "ArcCorp", "planet", "stanton", 0.67, 4.3,
+    P("arccorp", "ArcCorp", "planet", "stanton", 0.67, 0.85,
       { r: 8, color: "#c96a55" }),
     P("microtech", "microTech", "planet", "stanton", 0.90, 5.6,
       { r: 9, color: "#d7ecf5" }),
@@ -662,9 +709,38 @@ var MAP_UNIVERSE = {
     P("jp-pyro-nyx", "Nyx Jump Point", "jump point", "pyro",
       1.1, 2.1),
     P("jp-nyx-pyro", "Pyro Jump Point", "jump point", "nyx",
-      1.1, 5.6)
-    /* TODO: Lagrange points (HUR-L1 and friends) not charted yet —
-       confirm the current set before adding. */
+      1.1, 5.6),
+    /* ---- Stanton gateway stations (outer ring; chart angles
+       are schematic) ---- */
+    P("gateway-pyro", "Pyro Gateway", "station", "stanton", 1.02,
+      0.9, { aliases: ["pyrogateway"] }),
+    P("gateway-terra", "Terra Gateway", "station", "stanton",
+      1.02, 3.5, { aliases: ["terragateway"] }),
+    P("gateway-magnus", "Magnus Gateway", "station", "stanton",
+      1.02, 5.4, { aliases: ["magnusgateway"] }),
+    /* ---- Stanton Lagrange points: L1/L2 just inside/outside
+       the planet's angle, L3 opposite, L4/L5 at +/-60 degrees.
+       Pyro and Nyx sets are TODO placeholders in places.json. */
+    P("hur-l1", "HUR-L1", "lagrange", "stanton", 0.255, 0.35),
+    P("hur-l2", "HUR-L2", "lagrange", "stanton", 0.345, 0.35),
+    P("hur-l3", "HUR-L3", "lagrange", "stanton", 0.30, 3.492),
+    P("hur-l4", "HUR-L4", "lagrange", "stanton", 0.30, 1.397),
+    P("hur-l5", "HUR-L5", "lagrange", "stanton", 0.30, -0.697),
+    P("cru-l1", "CRU-L1", "lagrange", "stanton", 0.435, 3.35),
+    P("cru-l2", "CRU-L2", "lagrange", "stanton", 0.525, 3.35),
+    P("cru-l3", "CRU-L3", "lagrange", "stanton", 0.48, 6.492),
+    P("cru-l4", "CRU-L4", "lagrange", "stanton", 0.48, 4.397),
+    P("cru-l5", "CRU-L5", "lagrange", "stanton", 0.48, 2.303),
+    P("arc-l1", "ARC-L1", "lagrange", "stanton", 0.625, 0.85),
+    P("arc-l2", "ARC-L2", "lagrange", "stanton", 0.715, 0.85),
+    P("arc-l3", "ARC-L3", "lagrange", "stanton", 0.67, 3.992),
+    P("arc-l4", "ARC-L4", "lagrange", "stanton", 0.67, 1.897),
+    P("arc-l5", "ARC-L5", "lagrange", "stanton", 0.67, -0.197),
+    P("mic-l1", "MIC-L1", "lagrange", "stanton", 0.855, 5.6),
+    P("mic-l2", "MIC-L2", "lagrange", "stanton", 0.945, 5.6),
+    P("mic-l3", "MIC-L3", "lagrange", "stanton", 0.90, 8.742),
+    P("mic-l4", "MIC-L4", "lagrange", "stanton", 0.90, 6.647),
+    P("mic-l5", "MIC-L5", "lagrange", "stanton", 0.90, 4.553)
   ]
 };
 /* Jump links between systems. TODO: confirm — Stanton to Pyro and
@@ -786,6 +862,10 @@ function mapResolve(sysName, placeName) {
   }
   return null;
 }
+/* Game entity id -> chart place, learned from the feed (see
+   navInfo). The OM counts and quantum point ids are keyed by
+   these raw ids. */
+var idToPlace = {};
 function navInfo(frame) {
   var out = { system: null, systemId: null, herePlace: null,
               hereName: "", destPlace: null, destName: "",
@@ -815,6 +895,11 @@ function navInfo(frame) {
             mapResolve(out.system, entries[j].name);
     if (b) {
       out.herePlace = b;
+      /* Learn the game's raw id for this place (the OM
+         registrations and quantum point ids use the same id
+         space), so those ids can be named later. */
+      if (entries[j].id && !systemIdFromName(entries[j].id))
+        idToPlace[entries[j].id] = b;
       if (!out.systemId) {
         out.systemId = systemOfPlace(b);
         if (out.systemId)
@@ -828,6 +913,8 @@ function navInfo(frame) {
   if (out.quantum && out.quantum.destination) {
     out.destName = out.quantum.destination;
     out.destPlace = mapResolve(out.system, out.destName);
+    if (out.destPlace && out.quantum.destination_id)
+      idToPlace[out.quantum.destination_id] = out.destPlace;
     if (out.destPlace && !out.systemId) {
       out.systemId = systemOfPlace(out.destPlace);
       if (out.systemId)
@@ -936,6 +1023,7 @@ var systemLayer = L.layerGroup();
 var childLayer = L.layerGroup();
 var dynLayer = L.layerGroup();
 var markerLayer = L.layerGroup();
+var moonDotLayer = L.layerGroup();
 var routeLayer = L.layerGroup();
 var selLayer = L.layerGroup();
 
@@ -1043,7 +1131,9 @@ var builtSystemId = null;
 function childIcon(place) {
   var shape = place.type === "station"
     ? '<span class="st-diamond"></span>'
-    : '<span class="lz-square"></span>';
+    : place.type === "lagrange"
+      ? '<span class="lag-icon"></span>'
+      : '<span class="lz-square"></span>';
   return L.divIcon({
     className: "child-icon",
     html: shape + '<span class="place-label">' +
@@ -1054,6 +1144,7 @@ function childIcon(place) {
 function buildSystem(sysId) {
   systemLayer.clearLayers();
   childLayer.clearLayers();
+  moonDotLayer.clearLayers();
   placeLayers = {};
   computePositions(sysId);
   builtSystemId = sysId;
@@ -1117,6 +1208,14 @@ function buildSystem(sysId) {
         });
         childLayer.addLayer(moon);
         regPlaceLayer(place.id, moon);
+        /* a plain dot for the moon at system zoom, so it is
+           clear there is more to drill into; the zoomed-in CSS
+           hands over to the real shape above */
+        moonDotLayer.addLayer(L.circleMarker(ll, {
+          radius: 2.5, color: "rgba(0,0,0,0)", weight: 0,
+          fillColor: muted, fillOpacity: 0.85,
+          interactive: false, className: "moon-dot"
+        }));
         var mlabel = L.marker(ll, {
           interactive: false,
           icon: L.divIcon({ className: "child-icon",
@@ -1158,6 +1257,38 @@ function buildSystem(sysId) {
       }
     })(list[i]);
   }
+  /* Orbital markers: small ticks around each body that has
+     them, counts from the Game.log OM registrations the bridge
+     tallied. Labelled OM-1..OM-6 only when there are six. */
+  for (i = 0; i < list.length; i++) {
+    p = list[i];
+    var omc = omCounts[p.id];
+    if (!omc || (p.type !== "planet" && p.type !== "moon"))
+      continue;
+    var cLL = PLACE_LL[p.id];
+    var tickR = (p.type === "planet"
+      ? Math.max(6, p.r * 1.5) : 5) + 9;
+    for (var k = 0; k < omc; k++) {
+      var ang2 = (k / omc) * Math.PI * 2;
+      var ca = Math.cos(ang2), sa = Math.sin(ang2);
+      childLayer.addLayer(L.polyline([
+        L.latLng(cLL.lat + sa * (tickR - 3),
+                 cLL.lng + ca * (tickR - 3)),
+        L.latLng(cLL.lat + sa * (tickR + 3),
+                 cLL.lng + ca * (tickR + 3))
+      ], { color: muted, weight: 1.5, interactive: false,
+           className: "child-shape" }));
+      if (omc === 6)
+        childLayer.addLayer(L.marker(
+          L.latLng(cLL.lat + sa * (tickR + 11),
+                   cLL.lng + ca * (tickR + 11)), {
+            interactive: false,
+            icon: L.divIcon({ className: "child-icon om-label",
+                              html: "OM-" + (k + 1),
+                              iconSize: [0, 0] })
+          }));
+    }
+  }
   applyServiceFilter();
 }
 
@@ -1188,35 +1319,108 @@ function refreshDyn() {
   if (!lastInfo) return;
   buildDyn(lastInfo);
 }
+/* The last place below system level the feed resolved: the body
+   or station the ship actually left from. When the feed later
+   reports only the system (deep space), the ship is drawn from
+   here, never from the star. */
+var lastBody = null;
+var jumpTrack = { key: "", startRemaining: null };
+function jumpProgress(info) {
+  if (!info.quantum || info.quantum.remaining_m == null ||
+      !jumpTrack.startRemaining)
+    return 0;
+  var p = 1 - info.quantum.remaining_m / jumpTrack.startRemaining;
+  return p < 0 ? 0 : (p > 1 ? 1 : p);
+}
+/* Where the ship is drawn: {ll, mode}. "place": the feed
+   resolved a body or station. "ship": the feed knows only the
+   system — the ship sits at its origin, or interpolated along
+   the jump from origin to destination. "space": no known
+   origin — no marker and no line, just the destination ring
+   and an "In space" label. */
+function shipPos(info) {
+  if (info.herePlace) {
+    var ll = hereLatLng(info);
+    return ll ? { ll: ll, mode: "place" } : null;
+  }
+  if (!info.systemId || info.systemId !== view.systemId)
+    return null;
+  var origin = (lastBody &&
+    systemOfPlace(lastBody) === info.systemId) ? lastBody : null;
+  var oLL = origin ? PLACE_LL[origin.id] : null;
+  if (info.destPlace && oLL) {
+    var dLL = PLACE_LL[info.destPlace.id];
+    if (dLL) {
+      var pr = jumpProgress(info);
+      return { ll: L.latLng(
+        oLL.lat + (dLL.lat - oLL.lat) * pr,
+        oLL.lng + (dLL.lng - oLL.lng) * pr), mode: "ship" };
+    }
+  }
+  if (oLL) return { ll: oLL, mode: "ship" };
+  return { ll: L.latLng(C, C), mode: "space" };
+}
 function buildDyn(info) {
   if (view.level === "galaxy") return;
-  var hll = hereLatLng(info);
+  var pos = shipPos(info);
   var dll = info.destPlace ? PLACE_LL[info.destPlace.id] : null;
-  var key = (hll ? hll.lat + "," + hll.lng : "-") + ">" +
+  var key = (pos ? pos.mode + "@" + pos.ll.lat.toFixed(1) + "," +
+             pos.ll.lng.toFixed(1) : "-") + ">" +
             (info.destPlace ? info.destPlace.id : "-") + "|" +
             (view.systemId || "");
   if (key === dynKey) return;
   dynKey = key;
   dynLayer.clearLayers();
   var accent = themeColor("--accent", "#7fd4ff");
-  if (hll && dll && info.destPlace &&
-      (!info.herePlace || info.herePlace.id !== info.destPlace.id)) {
-    dynLayer.addLayer(L.polyline([hll, dll], {
-      color: accent, weight: 2, dashArray: "8 8",
-      className: "route-line", interactive: false
-    }));
+  if (dll && info.destPlace) {
     dynLayer.addLayer(L.circleMarker(dll, {
       radius: (info.destPlace.r ? info.destPlace.r * 1.5 : 6) + 7,
       color: accent, weight: 1.5, fill: false, interactive: false
     }));
   }
-  if (hll) {
-    dynLayer.addLayer(L.marker(hll, {
+  if (!pos) return;
+  if (pos.mode === "place") {
+    if (dll && info.destPlace &&
+        info.herePlace.id !== info.destPlace.id)
+      dynLayer.addLayer(L.polyline([pos.ll, dll], {
+        color: accent, weight: 2, dashArray: "8 8",
+        className: "route-line", interactive: false
+      }));
+    dynLayer.addLayer(L.marker(pos.ll, {
       interactive: false,
       icon: L.divIcon({
         className: "here-wrap",
         html: '<span class="here-pulse"></span>' +
               '<span class="here-core"></span>',
+        iconSize: [0, 0]
+      })
+    }));
+  } else if (pos.mode === "ship") {
+    var origin = (lastBody &&
+      systemOfPlace(lastBody) === info.systemId) ? lastBody : null;
+    var oLL = origin ? PLACE_LL[origin.id] : null;
+    if (dll && oLL)
+      dynLayer.addLayer(L.polyline([oLL, dll], {
+        color: accent, weight: 2, dashArray: "8 8",
+        className: "route-line", interactive: false
+      }));
+    var rot = info.heading != null ? info.heading : 0;
+    dynLayer.addLayer(L.marker(pos.ll, {
+      interactive: false,
+      icon: L.divIcon({
+        className: "ship-wrap",
+        html: '<span class="ship-arrow" style="transform: ' +
+              'rotate(' + rot + 'deg)">▲</span>',
+        iconSize: [0, 0]
+      })
+    }));
+  } else {
+    /* mode "space": the destination ring above, plus the label */
+    dynLayer.addLayer(L.marker(L.latLng(C, C), {
+      interactive: false,
+      icon: L.divIcon({
+        className: "space-label",
+        html: esc("In space, " + (info.system || "")),
         iconSize: [0, 0]
       })
     }));
@@ -1433,10 +1637,11 @@ function setFollow(on) {
 function applyLayers() {
   var want = view.level === "galaxy"
     ? [galaxyLayer, galaxyDyn, routeLayer, selLayer]
-    : [systemLayer, childLayer, dynLayer, markerLayer,
-       routeLayer, selLayer];
+    : [systemLayer, childLayer, moonDotLayer, dynLayer,
+       markerLayer, routeLayer, selLayer];
   var all = [galaxyLayer, galaxyDyn, systemLayer, childLayer,
-             dynLayer, markerLayer, routeLayer, selLayer];
+             moonDotLayer, dynLayer, markerLayer, routeLayer,
+             selLayer];
   for (var i = 0; i < all.length; i++) {
     if (want.indexOf(all[i]) >= 0) {
       if (!map.hasLayer(all[i])) map.addLayer(all[i]);
@@ -1595,7 +1800,7 @@ map.on("click", function () {
 /* ================= selection UI ================================ */
 var TYPE_LABELS = { "planet": "Planet", "moon": "Moon",
   "station": "Station", "landing zone": "Landing Zone",
-  "jump point": "Jump Point" };
+  "jump point": "Jump Point", "lagrange": "Lagrange Point" };
 function updateSelectionUI() {
   selLayer.clearLayers();
   var ringCol = themeColor("--accent-strong", "#aee6ff");
@@ -1644,10 +1849,16 @@ function renderSelCard() {
     metaEl.textContent = "Tap a place on the chart, a marker, or " +
       "your location to select it.";
     markBtn.disabled = true;
-    if (routeBtn) routeBtn.disabled = true;
+    markBtn.textContent = "Pick a planet or station";
+    if (routeBtn) {
+      routeBtn.disabled = true;
+      routeBtn.textContent = "Pick a planet or station";
+    }
     if (rbox) rbox.style.display = "none";
     return;
   }
+  markBtn.textContent = "Mark this place";
+  if (routeBtn) routeBtn.textContent = "Route here";
   if (svcEl && place && place.services && place.services.length) {
     var chips = "";
     for (var si = 0; si < place.services.length; si++)
@@ -1690,6 +1901,8 @@ function renderSelCard() {
     nameEl.textContent = sys.name;
     metaEl.textContent = "Star system";
     markBtn.disabled = true;
+    markBtn.textContent = "Pick a planet or station";
+    if (routeBtn) routeBtn.textContent = "Pick a planet or station";
   }
   if (lastInfo) {
     if (place && lastInfo.herePlace &&
@@ -1934,8 +2147,8 @@ function drawRoute() {
     }
   } else if (view.systemId) {
     if (lastInfo && lastInfo.systemId === view.systemId) {
-      var hll = hereLatLng(lastInfo);
-      if (hll) pts.push(hll);
+      var spos = shipPos(lastInfo);
+      if (spos && spos.mode !== "space") pts.push(spos.ll);
     }
     for (i = 0; i < route.steps.length; i++) {
       sp = PLACE_BY_ID[route.steps[i].placeId];
@@ -2020,7 +2233,13 @@ function findQuantumAction() {
 function renderSpoolState(frame) {
   var btn = document.getElementById("sel-spool");
   if (!btn) return;
-  var label = "Spool quantum";
+  /* The button keeps its name; the state shows under it. */
+  if (btn.textContent !== "Spool quantum")
+    btn.textContent = "Spool quantum";
+  btn.disabled = !quantumActionId;
+  var stateEl = document.getElementById("sel-spoolstate");
+  if (!stateEl) return;
+  var label = "";
   var st = frame && frame.states ?
     frame.states["vehicle.quantum.state"] : null;
   var ratio = frame && frame.states ?
@@ -2034,8 +2253,7 @@ function renderSpoolState(frame) {
     else if (frame && frame.quantum && frame.quantum !== "Idle")
       label = frame.quantum;
   }
-  if (btn.textContent !== label) btn.textContent = label;
-  btn.disabled = !quantumActionId;
+  if (stateEl.textContent !== label) stateEl.textContent = label;
 }
 document.getElementById("sel-spool").addEventListener("click",
   function () {
@@ -2075,17 +2293,14 @@ document.getElementById("sel-mark").addEventListener("click",
 /* ================= follow / free-look ========================== */
 function fitHereDest(info) {
   if (!info) return;
-  var h = null;
-  if (info.herePlace && PLACE_LL[info.herePlace.id])
-    h = PLACE_LL[info.herePlace.id];
-  else if (info.systemId && info.systemId === view.systemId)
-    h = L.latLng(C, C);
-  if (!h) return;
+  var spos = shipPos(info);
+  if (!spos || spos.mode === "space") return;
+  var h = spos.ll;
   if (info.destPlace && PLACE_LL[info.destPlace.id] &&
       (!info.herePlace ||
        info.destPlace.id !== info.herePlace.id)) {
     flyToBoundsLL(L.latLngBounds([h, PLACE_LL[info.destPlace.id]]));
-  } else if (info.herePlace) {
+  } else {
     flyToLL(h, Math.max(map.getZoom(), 0.75));
   }
 }
@@ -2252,10 +2467,20 @@ function renderNavLoc(info) {
   if (info.loc && info.loc.hierarchy)
     for (var i = 0; i < info.loc.hierarchy.length; i++)
       names.push(info.loc.hierarchy[i].name || "");
-  var sig = names.join(">");
+  /* System-only feed (deep space): say so, naming the last
+     place when we have one. */
+  var spaceLabel = null;
+  if (names.length === 1 && info.systemId && !info.herePlace) {
+    var near = (lastBody &&
+      systemOfPlace(lastBody) === info.systemId) ? lastBody : null;
+    spaceLabel = near ? "In space near " + near.name
+                      : "In space, " + (info.system || names[0]);
+  }
+  var sig = spaceLabel || names.join(">");
   if (el.getAttribute("data-sig") === sig) return;
   el.setAttribute("data-sig", sig);
   el.innerHTML = "";
+  if (spaceLabel) { el.textContent = spaceLabel; return; }
   if (!names.length) { el.textContent = "—"; return; }
   names.forEach(function (nm, idx) {
     if (idx) {
@@ -2357,13 +2582,45 @@ function fetchEvents() {
       renderEvents();
     });
 }
+/* Quantum-target point id -> destination name. The log carries
+   only the id; the telemetry feed names it (destination_id +
+   destination). The panel learns the pair and posts it to the
+   bridge, which persists it next to markers.json, so later
+   events — and later sessions — resolve. A raw id is never
+   shown; the fallback is "Quantum target set". */
+var qtNames = {};
+function learnQtName(id, name) {
+  if (!id || !name || qtNames[id] === name) return;
+  qtNames[id] = name;
+  xhrJSON("POST", "/api/qtnames", { id: id, name: name },
+          function () {});
+  renderEvents();
+}
+function loadQtNames() {
+  xhrJSON("GET", "/api/qtnames", null, function (status, data) {
+    if (status !== 200 || !data || !data.names) return;
+    var grew = false;
+    for (var k in data.names)
+      if (qtNames[k] !== data.names[k]) {
+        qtNames[k] = data.names[k];
+        grew = true;
+      }
+    if (grew) renderEvents();
+  });
+}
+function qtTargetName(ev) {
+  if (ev.place) return ev.place;
+  if (ev.point_id && qtNames[ev.point_id])
+    return qtNames[ev.point_id];
+  return null;
+}
 function evText(ev) {
   switch (ev.type) {
     case "location":
       return ev.label || ("Entered " + (ev.place || ""));
     case "quantum_target":
-      return "Quantum target: " +
-        (ev.place || ("point " + (ev.point_id || "?")));
+      var nm = qtTargetName(ev);
+      return nm ? "Quantum target: " + nm : "Quantum target set";
     case "quantum_arrived":
       return ev.place ? ("Arrived at " + ev.place)
                       : "Arrived at destination";
@@ -2377,6 +2634,66 @@ function evText(ev) {
       return "Contract failed: " + (ev.title || "");
   }
   return ev.type;
+}
+function evKey(ev) {
+  return ev.type + "|" +
+    (ev.place || ev.point_id || ev.vehicle || ev.label || "");
+}
+/* Display rows: repeats of the same type and subject within 10
+   seconds collapse into one row with a count, and an arrival
+   completes the quantum_target row it belongs to — one row per
+   jump, ending as "Arrived at <place>". */
+function buildEventRows() {
+  var rows = [];
+  var i, ev, last, t;
+  for (i = 0; i < evItems.length; i++) {
+    ev = evItems[i];
+    t = Date.parse(ev.time || "");
+    last = rows.length ? rows[rows.length - 1] : null;
+    if (last && last.key === evKey(ev) && !isNaN(t) &&
+        !isNaN(last.lastT) && t >= last.lastT &&
+        t - last.lastT <= 10000) {
+      last.count++;
+      last.lastT = t;
+      last.ev = ev;
+      continue;
+    }
+    rows.push({ key: evKey(ev), type: ev.type, ev: ev,
+                firstT: t, lastT: t, count: 1, arrived: null });
+  }
+  var out = [];
+  for (i = 0; i < rows.length; i++) {
+    var row = rows[i];
+    if (row.type === "quantum_arrived") {
+      var host = null;
+      for (var j = out.length - 1; j >= 0; j--)
+        if (out[j].type === "quantum_target" && !out[j].arrived) {
+          host = out[j];
+          break;
+        }
+      if (host) { host.arrived = row; continue; }
+    }
+    out.push(row);
+  }
+  return out;
+}
+function evRowText(row) {
+  if (row.type === "quantum_target") {
+    var nm = qtTargetName(row.ev);
+    if (row.arrived)
+      return "Arrived at " + (nm ||
+        (row.arrived.ev && row.arrived.ev.place) ||
+        "destination");
+    return nm ? "Quantum to " + nm : "Quantum target set";
+  }
+  return evText(row.ev);
+}
+function evRowPlace(row) {
+  if (row.type === "quantum_target") {
+    var nm = qtTargetName(row.ev);
+    return nm ? mapResolve(null, nm) : null;
+  }
+  return row.ev.place ? mapResolve(null, row.ev.place) : null;
 }
 function evWhen(iso) {
   var t = Date.parse(iso || "");
@@ -2394,39 +2711,72 @@ function renderEvents() {
   var box = document.getElementById("evList");
   if (!box) return;
   box.innerHTML = "";
-  if (!evItems.length) {
+  var rows = buildEventRows();
+  if (!rows.length) {
     box.innerHTML = '<p class="note">No events yet.</p>';
     return;
   }
-  var start = Math.max(0, evItems.length - 30);
-  for (var i = evItems.length - 1; i >= start; i--) {
-    (function (ev) {
-      var place = ev.place ? mapResolve(null, ev.place) : null;
-      var row;
+  var start = Math.max(0, rows.length - 30);
+  for (var i = rows.length - 1; i >= start; i--) {
+    (function (row) {
+      var place = evRowPlace(row);
+      var rowEl;
       if (place) {
-        row = document.createElement("button");
-        row.type = "button";
-        row.addEventListener("click", function () {
+        rowEl = document.createElement("button");
+        rowEl.type = "button";
+        rowEl.addEventListener("click", function () {
           selectPlace(place.id, "events");
         });
       } else {
-        row = document.createElement("div");
+        rowEl = document.createElement("div");
       }
-      row.className = "ev-row";
+      rowEl.className = "ev-row";
       var ic = document.createElement("span");
       ic.className = "ev-ic";
-      ic.textContent = EV_ICONS[ev.type] || "•";
+      ic.textContent =
+        EV_ICONS[row.arrived ? "quantum_arrived" : row.type] ||
+        "•";
       var tx = document.createElement("span");
       tx.className = "ev-tx";
-      tx.textContent = evText(ev);
+      tx.textContent = evRowText(row) +
+        (row.count > 1 ? " ×" + row.count : "");
       var wh = document.createElement("span");
       wh.className = "ev-when";
-      wh.textContent = evWhen(ev.time);
-      row.appendChild(ic);
-      row.appendChild(tx);
-      row.appendChild(wh);
-      box.appendChild(row);
-    })(evItems[i]);
+      wh.textContent = evWhen(row.ev.time);
+      rowEl.appendChild(ic);
+      rowEl.appendChild(tx);
+      rowEl.appendChild(wh);
+      box.appendChild(rowEl);
+    })(rows[i]);
+  }
+}
+
+/* ================= orbital markers ============================= */
+/* Counts per parent body from the bridge (Game.log OM
+   registrations). Parents arrive as raw game ids; the chart
+   learns id -> place from the feed (idToPlace). In mock mode
+   the bridge keys them by place id directly. */
+var omCounts = {};
+var omRaw = {};
+var lastOmRev = -1;
+function fetchOms() {
+  xhrJSON("GET", "/api/oms", null, function (status, data) {
+    if (status !== 200 || !data || !data.parents) return;
+    omRaw = data.parents;
+    resolveOms();
+  });
+}
+function resolveOms() {
+  var next = {};
+  for (var raw in omRaw) {
+    var p = PLACE_BY_ID[raw] || idToPlace[raw];
+    if (p) next[p.id] = omRaw[raw];
+  }
+  if (JSON.stringify(next) === JSON.stringify(omCounts)) return;
+  omCounts = next;
+  if (dataReady && view.level !== "galaxy" && view.systemId) {
+    buildSystem(view.systemId);
+    drawRoute();
   }
 }
 /* Relative times stay honest while the page sits open. */
@@ -2455,12 +2805,34 @@ document.addEventListener("visibilitychange", function () {
 function processFrame(frame) {
   var info = navInfo(frame);
   lastInfo = info;
+  /* Ship-position bookkeeping: the last resolved place is the
+     origin for deep-space drawing; the jump's starting
+     remaining_m anchors the along-track progress. */
+  if (info.herePlace) lastBody = info.herePlace;
+  var dkey = info.destPlace ? info.destPlace.id : "";
+  if (info.quantum && info.destPlace &&
+      info.quantum.remaining_m != null) {
+    if (jumpTrack.key !== dkey)
+      jumpTrack = { key: dkey,
+                    startRemaining: info.quantum.remaining_m };
+  } else if (!info.quantum) {
+    jumpTrack = { key: "", startRemaining: null };
+  }
+  if (info.quantum && info.quantum.destination_id &&
+      info.quantum.destination)
+    learnQtName(info.quantum.destination_id,
+                info.quantum.destination);
+  resolveOms();
   if (frame.gamelog != null && frame.gamelog !== lastGamelog) {
     lastGamelog = frame.gamelog;
     renderEvents();
   }
   if (frame.events_rev != null && frame.events_rev !== evSeen)
     fetchEvents();
+  if (frame.om_rev != null && frame.om_rev !== lastOmRev) {
+    lastOmRev = frame.om_rev;
+    fetchOms();
+  }
   setPill(frame);
   renderCards(frame, info);
   renderSysSeg(info);
@@ -2551,6 +2923,7 @@ function normalizeUniverse(data) {
   }
   for (i = 0; i < data.places.length; i++) {
     r = data.places[i];
+    if (r.todo) continue;  /* placeholder, not charted yet */
     var extra = {};
     if (r.r) extra.r = r.r;
     if (r.color) extra.color = r.color;
@@ -2574,6 +2947,8 @@ xhrJSON("GET", "/data/places.json", null,
 setTimeout(startWithData, 2500);
 loadMarkers();
 fetchEvents();
+loadQtNames();
+fetchOms();
 findQuantumAction();
 </script>
 </body>
