@@ -62,6 +62,20 @@ Endpoints:
                          and reload the layout themselves.
   POST /api/ship         {"ship": "galaxy"|"mole"}  switch mock ship
   POST /api/trigger      {"id": "<action>"}         trigger action -> ack
+  GET  /api/events?since=<id>
+                         parsed Game.log events (bridge/gamelog.py)
+                         newer than the given id, plus the newest id
+                         as "latest". The SSE payload carries the
+                         newest id as "events_rev" so pages know
+                         when to fetch. Sources: the log agent
+                         (POST below), the bridge's own tailer when
+                         BRIDGE_GAMELOG_PATH is set, or mock events
+                         when no log is configured.
+  POST /api/events       {"lines": ["...", ...]} — the log agent on
+                         the gaming PC posts new Game.log lines.
+                         Requires the X-Bridge-Token header to match
+                         BRIDGE_EVENTS_TOKEN (401 otherwise; the
+                         token is never logged).
 
 Layout model (docs/panel-layout-strategy.md): a button is a reference —
 {"action": live action id, "mockAction": optional mock-mode alias id,
@@ -73,6 +87,7 @@ the active profile: layout "pinnedProfile" (manual override) wins, else
 "autoFollowShip" follows the stream, else "activeProfile".
 """
 
+import hmac
 import json
 import os
 import random
@@ -80,7 +95,10 @@ import socket
 import sys
 import threading
 import time
+import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import gamelog
 
 PORT = int(os.environ.get("BRIDGE_PORT", "8420"))
 # MOCK_MODE=false means "try to be live": the bridge auto-connects on
@@ -1550,6 +1568,201 @@ class MapFocus:
 MAP_FOCUS = MapFocus()
 
 
+# ------------------------------------------------------- game log events
+
+class EventStore:
+    """The last 300 parsed Game.log events. Each stored event gets
+    an increasing id so pages can ask only for what is newer than
+    the last id they saw (GET /api/events?since=<id>)."""
+
+    MAX = 300
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.events = []
+        self.next_id = 1
+
+    def add(self, event):
+        with self.lock:
+            stored = dict(event)
+            stored["id"] = self.next_id
+            self.next_id += 1
+            self.events.append(stored)
+            if len(self.events) > self.MAX:
+                del self.events[:len(self.events) - self.MAX]
+            return stored
+
+    def since(self, since_id):
+        with self.lock:
+            return [dict(e) for e in self.events
+                    if e["id"] > since_id]
+
+    def latest_id(self):
+        with self.lock:
+            return self.next_id - 1
+
+
+EVENTS = EventStore()
+EVENTS_TOKEN = os.environ.get("BRIDGE_EVENTS_TOKEN", "")
+GAMELOG_PATH = os.environ.get("BRIDGE_GAMELOG_PATH", "")
+_agent_last_post = [0.0]  # time.time() of the last accepted POST
+
+
+def ingest_lines(lines):
+    """Parse raw Game.log lines into the event store.
+    Returns how many events the lines produced."""
+    count = 0
+    for line in lines:
+        event = gamelog.parse_line(line)
+        if event:
+            EVENTS.add(event)
+            count += 1
+    return count
+
+
+class GameLogTailer(threading.Thread):
+    """Tails BRIDGE_GAMELOG_PATH (a read-only mount of the game's
+    LIVE folder) without ever writing to it. Polls the size every
+    500ms and reads only new bytes; when the file shrinks or is
+    replaced (the game restarts and writes a fresh log), reading
+    starts again from the top. While the file is unreachable the
+    status reads "not_found" and the retry interval is 10s, with
+    one console line per transition, never a stream of errors."""
+
+    def __init__(self, path):
+        threading.Thread.__init__(self)
+        self.daemon = True
+        self.path = path
+        self.status = "not_found"
+
+    def run(self):
+        fh = None
+        offset = 0
+        ino = None
+        buf = ""
+        while True:
+            try:
+                pst = os.stat(self.path)
+            except OSError:
+                if fh is not None:
+                    try:
+                        fh.close()
+                    except OSError:
+                        pass
+                    fh = None
+                if self.status != "not_found":
+                    self.status = "not_found"
+                    print("[bridge] game log not found: %s "
+                          "(retrying every 10s)" % self.path)
+                time.sleep(10)
+                continue
+            self.status = "ok"
+            try:
+                if fh is None:
+                    fh = open(self.path, "rb")
+                    ino = pst.st_ino
+                    fh.seek(0, os.SEEK_END)  # only new lines
+                    offset = fh.tell()
+                    print("[bridge] tailing game log: %s"
+                          % self.path)
+                elif pst.st_ino != ino or pst.st_size < offset:
+                    fh.close()
+                    fh = open(self.path, "rb")
+                    ino = pst.st_ino
+                    offset = 0
+                    buf = ""
+                    print("[bridge] game log replaced; reading "
+                          "from the top")
+                if pst.st_size > offset:
+                    fh.seek(offset)
+                    data = fh.read()
+                    offset = fh.tell()
+                    if data:
+                        buf += data.decode("utf-8", "replace")
+                        parts = buf.split("\n")
+                        buf = parts.pop()
+                        ingest_lines([p.rstrip("\r")
+                                      for p in parts])
+            except OSError:
+                try:
+                    fh.close()
+                except OSError:
+                    pass
+                fh = None
+                time.sleep(1)
+                continue
+            time.sleep(0.5)
+
+
+TAILER = GameLogTailer(GAMELOG_PATH) if GAMELOG_PATH else None
+
+
+def gamelog_status():
+    """Where events are coming from, for the connection view and
+    the SSE payload: "ok" (tailing the file), "not_found",
+    "agent" (the log agent posted recently), "mock", or "off"."""
+    if GAMELOG_PATH:
+        return TAILER.status if TAILER else "not_found"
+    if _agent_last_post[0] and \
+            time.time() - _agent_last_post[0] < 90:
+        return "agent"
+    if LIVE.status()["state"] != "live":
+        return "mock"
+    return "off"
+
+
+class MockEventGenerator(threading.Thread):
+    """When no log is configured and the bridge is serving mock
+    telemetry, invent plausible events on a loose timer, in the
+    same shapes the parser produces, so the EVENTS card can be
+    exercised without the game."""
+
+    PLACES = ["Seraphim Station", "Everus Harbor", "Delamar",
+              "Levski", "Crusader", "Hurston"]
+    TITLES = ["Vanduul-Tech Smugglers", "Missing Shipment",
+              "Bounty Certification", "Cargo Run: Scrap"]
+
+    def __init__(self):
+        threading.Thread.__init__(self)
+        self.daemon = True
+
+    def _now(self):
+        return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+    def _event(self, step):
+        kind = step % 6
+        place = self.PLACES[step % len(self.PLACES)]
+        title = self.TITLES[step % len(self.TITLES)]
+        if kind == 0:
+            return {"type": "location", "time": self._now(),
+                    "place": place, "label": "Entered " + place}
+        if kind == 1:
+            return {"type": "quantum_target", "time": self._now(),
+                    "place": place}
+        if kind == 2:
+            return {"type": "quantum_arrived", "time": self._now(),
+                    "place": place, "ship": "ANVL_Liberator"}
+        if kind == 3:
+            return {"type": "contract_accepted",
+                    "time": self._now(), "title": title}
+        if kind == 4:
+            return {"type": "contract_objective",
+                    "time": self._now(),
+                    "objective": "Deliver the cargo to " + place}
+        return {"type": "contract_completed", "time": self._now(),
+                "title": title}
+
+    def run(self):
+        step = 0
+        time.sleep(6)
+        while True:
+            if not GAMELOG_PATH and \
+                    LIVE.status()["state"] != "live":
+                EVENTS.add(self._event(step))
+                step += 1
+            time.sleep(random.uniform(18, 40))
+
+
 def connection_view():
     snap = SETTINGS.snapshot()
     st = LIVE.status()
@@ -1563,6 +1776,7 @@ def connection_view():
         "grpc_available": GRPC_AVAILABLE,
         "passphrase_set": SETTINGS.passphrase_set(),
         "mock_env": MOCK_MODE,
+        "gamelog": gamelog_status(),
     }
 
 
@@ -1590,14 +1804,24 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def do_GET(self):
-        if self.path in STATIC_FILES:
-            relpath, ctype = STATIC_FILES[self.path]
+        parts = urllib.parse.urlsplit(self.path)
+        path = parts.path
+        if path in STATIC_FILES:
+            relpath, ctype = STATIC_FILES[path]
             body = load_static(relpath)
             if body is None:
                 self._send(404, {"error": "not found"})
             else:
                 self._send(200, body, ctype)
-        elif self.path == "/api/actions":
+        elif path == "/api/events":
+            query = urllib.parse.parse_qs(parts.query)
+            try:
+                since = int(query.get("since", ["0"])[0])
+            except (TypeError, ValueError):
+                since = 0
+            self._send(200, {"events": EVENTS.since(since),
+                             "latest": EVENTS.latest_id()})
+        elif path == "/api/actions":
             st = LIVE.status()
             if st["state"] == "live" and LIVE.actions:
                 groups = {}
@@ -1615,13 +1839,13 @@ class Handler(BaseHTTPRequestHandler):
                          "holdable": bool(a.get("holdable"))})
                 self._send(200, {"mock": True, "live": False,
                                  "groups": groups})
-        elif self.path == "/api/layout":
+        elif path == "/api/layout":
             self._send(200, LAYOUT.get())
-        elif self.path == "/api/markers":
+        elif path == "/api/markers":
             self._send(200, {"markers": MARKERS.list()})
-        elif self.path == "/api/connection":
+        elif path == "/api/connection":
             self._send(200, connection_view())
-        elif self.path == "/api/telemetry":
+        elif path == "/api/telemetry":
             self._telemetry()
         else:
             self._send(404, {"error": "not found"})
@@ -1647,6 +1871,10 @@ class Handler(BaseHTTPRequestHandler):
                 payload["layout_rev"] = LAYOUT.rev()
                 # Latest iPad map-focus request (see /api/map-focus).
                 payload["map_focus"] = MAP_FOCUS.snapshot()
+                # Newest Game.log event id, so pages fetch
+                # /api/events only when it moves.
+                payload["events_rev"] = EVENTS.latest_id()
+                payload["gamelog"] = gamelog_status()
                 self.wfile.write(
                     ("data: " + json.dumps(payload) + "\n\n").encode())
                 self.wfile.flush()
@@ -1656,9 +1884,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         data = self._body_json()
-        if self.path == "/api/trigger":
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/api/events":
+            self._events_post(data)
+        elif path == "/api/trigger":
             self._trigger(data)
-        elif self.path == "/api/layout":
+        elif path == "/api/layout":
             try:
                 saved = LAYOUT.save(data)
             except LayoutConflict as exc:
@@ -1670,9 +1901,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, {"ok": False, "error": str(exc)})
                 return
             self._send(200, {"ok": True, "layout": saved})
-        elif self.path == "/api/markers":
+        elif path == "/api/markers":
             self._markers(data)
-        elif self.path == "/api/map-focus":
+        elif path == "/api/map-focus":
             place = _clean_str(data.get("placeName"), 80)
             if not place:
                 self._send(400, {"ok": False,
@@ -1680,9 +1911,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._send(200, {"ok": True,
                              "map_focus": MAP_FOCUS.set(place)})
-        elif self.path == "/api/connection":
+        elif path == "/api/connection":
             self._connection(data)
-        elif self.path == "/api/ship":
+        elif path == "/api/ship":
             if STATE.set_ship(data.get("ship", "")):
                 self._send(200, {"ok": True, "ship": data["ship"]})
             else:
@@ -1719,6 +1950,28 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True, "mock": True, "live": False,
                          "id": match["id"], "label": match["label"],
                          "message": "Bridge received: " + match["label"]})
+
+    def _events_post(self, data):
+        """The log agent on the gaming PC posts new Game.log lines.
+        The shared token is required and is never logged; an unset
+        token on the bridge rejects everything."""
+        token = self.headers.get("X-Bridge-Token") or ""
+        if not EVENTS_TOKEN or \
+                not hmac.compare_digest(token, EVENTS_TOKEN):
+            self._send(401, {"ok": False,
+                             "error": "unauthorized"})
+            return
+        lines = data.get("lines")
+        if not isinstance(lines, list):
+            self._send(400, {"ok": False,
+                             "error": "lines required"})
+            return
+        clean = [str(line) for line in lines[:2000]]
+        count = ingest_lines(clean)
+        _agent_last_post[0] = time.time()
+        self._send(200, {"ok": True, "received": len(clean),
+                         "events": count,
+                         "latest": EVENTS.latest_id()})
 
     def _markers(self, data):
         if data.get("action") == "delete":
@@ -1791,6 +2044,12 @@ if __name__ == "__main__":
           "[env mock=%s, target %s:%d, desired=%s, grpc=%s]"
           % (PORT, MOCK_MODE, snap["host"], snap["port"],
              snap["desired"], GRPC_AVAILABLE))
+    print("[bridge] game log events: path=%s, agent token %s"
+          % (GAMELOG_PATH or "(none)",
+             "set" if EVENTS_TOKEN else "unset"))
+    if TAILER:
+        TAILER.start()
+    MockEventGenerator().start()
     if snap["desired"]:
         LIVE.start()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

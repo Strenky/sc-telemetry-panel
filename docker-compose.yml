@@ -50,10 +50,24 @@ services:
       TELEMETRY_HOST: "${TELEMETRY_HOST:-host.docker.internal}"
       TELEMETRY_PORT: "${TELEMETRY_PORT:-2942}"
       TELEMETRY_PASSPHRASE: "${TELEMETRY_PASSPHRASE:-}"
+      # --- Game log events -------------------------------------------------
+      # Shared token the log agent on the gaming PC presents when it
+      # posts Game.log lines to /api/events. Set it in .env; posts
+      # are rejected (401) while it is unset. Never committed.
+      BRIDGE_EVENTS_TOKEN: "${BRIDGE_EVENTS_TOKEN:-}"
+      # Alternative to the agent: the bridge tails this file itself
+      # (a read-only mount of the game's LIVE folder, see the volume
+      # below and the README). Empty = not configured.
+      BRIDGE_GAMELOG_PATH: "${BRIDGE_GAMELOG_PATH:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - bridge-data:/data
+      # Game log via a shared folder (alternative to the log agent):
+      # mount the gaming PC's LIVE share, connected in Finder so it
+      # appears under /Volumes, read-only into the container, and set
+      # BRIDGE_GAMELOG_PATH=/gamelog/Game.log in .env.
+      # - /Volumes/StarCitizen/LIVE:/gamelog:ro
     restart: unless-stopped
 
 volumes:

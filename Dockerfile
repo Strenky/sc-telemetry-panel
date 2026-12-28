@@ -4,6 +4,7 @@ WORKDIR /app
 COPY bridge/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 COPY bridge/server.py /app/server.py
+COPY bridge/gamelog.py /app/gamelog.py
 COPY bridge/gen /app/gen
 COPY panel/index.html /app/index.html
 COPY panel/map.html /app/map.html

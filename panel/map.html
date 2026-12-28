@@ -214,6 +214,35 @@
     color: #87a5ba; color: var(--text-muted);
     font-size: 11px; font-size: var(--text-xs); line-height: 1.5;
   }
+  /* EVENTS card (Game.log events from the bridge) */
+  #evStatus {
+    float: right; text-transform: none; letter-spacing: 0;
+    color: #ffd76a; color: var(--warning);
+    font-size: 11px; font-size: var(--text-xs);
+  }
+  .ev-row {
+    display: flex; align-items: baseline; gap: 8px; width: 100%;
+    padding: 7px 2px; text-align: left;
+    border-top: 1px solid #1c3448; border-top: 1px solid var(--border-subtle);
+    background: none; color: inherit; font: inherit;
+  }
+  button.ev-row { cursor: pointer; min-height: 44px; align-items: center; }
+  button.ev-row:hover .ev-tx {
+    color: #aee6ff; color: var(--accent-strong);
+    text-decoration: underline;
+  }
+  .ev-ic {
+    flex: 0 0 18px; text-align: center;
+    color: #7fd4ff; color: var(--accent);
+  }
+  .ev-tx { flex: 1; min-width: 0; word-break: break-word; }
+  .ev-when {
+    flex: 0 0 auto;
+    color: #87a5ba; color: var(--text-muted);
+    font-size: 11px; font-size: var(--text-xs);
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-family: var(--font-mono);
+  }
   .mkadd { display: flex; gap: 8px; margin-bottom: 8px; }
   .mkadd input {
     flex: 1; min-width: 0; padding: 7px 9px;
@@ -444,6 +473,10 @@
       </div>
       <div id="marker-list"></div>
       <div class="note">Markers pin to the place you are at — the feed names places but gives no coordinates.</div>
+    </div>
+    <div class="card">
+      <h2>Events <span id="evStatus"></span></h2>
+      <div id="evList"><p class="note">No events yet.</p></div>
     </div>
   </aside>
 </main>
@@ -1868,6 +1901,112 @@ function handleFocus(frame) {
   selectPlace(place.id, "panel");
 }
 
+/* ================= events (Game.log) =========================== */
+/* The bridge parses Game.log lines into events (see
+   bridge/gamelog.py). The SSE payload carries the newest event id
+   as events_rev; when it moves, only the newer events are fetched.
+   Location and quantum rows whose place resolves on the chart are
+   buttons and fly the map there through selectPlace(). */
+var evSeen = 0;
+var evItems = [];
+var lastGamelog = "";
+var EV_ICONS = {
+  location: "⌖", quantum_target: "➤", quantum_arrived: "✔",
+  contract_accepted: "✎", contract_objective: "➜",
+  contract_completed: "★", contract_failed: "✖"
+};
+function fetchEvents() {
+  xhr("GET", "/api/events?since=" + evSeen, null,
+    function (ok, data) {
+      if (!ok || !data || !data.events) return;
+      var i, ev;
+      for (i = 0; i < data.events.length; i++) {
+        ev = data.events[i];
+        evItems.push(ev);
+        if (ev.id > evSeen) evSeen = ev.id;
+      }
+      if (evItems.length > 300)
+        evItems = evItems.slice(evItems.length - 300);
+      renderEvents();
+    });
+}
+function evText(ev) {
+  switch (ev.type) {
+    case "location":
+      return ev.label || ("Entered " + (ev.place || ""));
+    case "quantum_target":
+      return "Quantum target: " +
+        (ev.place || ("point " + (ev.point_id || "?")));
+    case "quantum_arrived":
+      return ev.place ? ("Arrived at " + ev.place)
+                      : "Arrived at destination";
+    case "contract_accepted":
+      return "Contract accepted: " + (ev.title || "");
+    case "contract_objective":
+      return "Objective: " + (ev.objective || "");
+    case "contract_completed":
+      return "Contract completed: " + (ev.title || "");
+    case "contract_failed":
+      return "Contract failed: " + (ev.title || "");
+  }
+  return ev.type;
+}
+function evWhen(iso) {
+  var t = Date.parse(iso || "");
+  if (isNaN(t)) return "";
+  var s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return Math.floor(s / 86400) + " d ago";
+}
+function renderEvents() {
+  var st = el("evStatus");
+  if (st) st.textContent =
+    lastGamelog === "not_found" ? "Game log: not found" : "";
+  var box = el("evList");
+  if (!box) return;
+  box.innerHTML = "";
+  if (!evItems.length) {
+    box.innerHTML = '<p class="note">No events yet.</p>';
+    return;
+  }
+  var start = Math.max(0, evItems.length - 30);
+  for (var i = evItems.length - 1; i >= start; i--) {
+    (function (ev) {
+      var place = ev.place ? mapResolve(null, ev.place) : null;
+      var row;
+      if (place) {
+        row = document.createElement("button");
+        row.type = "button";
+        row.addEventListener("click", function () {
+          selectPlace(place.id, "events");
+        });
+      } else {
+        row = document.createElement("div");
+      }
+      row.className = "ev-row";
+      var ic = document.createElement("span");
+      ic.className = "ev-ic";
+      ic.textContent = EV_ICONS[ev.type] || "•";
+      var tx = document.createElement("span");
+      tx.className = "ev-tx";
+      tx.textContent = evText(ev);
+      var wh = document.createElement("span");
+      wh.className = "ev-when";
+      wh.textContent = evWhen(ev.time);
+      row.appendChild(ic);
+      row.appendChild(tx);
+      row.appendChild(wh);
+      box.appendChild(row);
+    })(evItems[i]);
+  }
+}
+/* Relative times stay honest while the page sits open. */
+setInterval(function () {
+  if (!document.hidden && evItems.length) renderEvents();
+}, 30000);
+
 /* ================= stream ====================================== */
 var prevShipSystemId = null;
 var lastRouteKey = "";
@@ -1887,6 +2026,12 @@ document.addEventListener("visibilitychange", function () {
 function processFrame(frame) {
   var info = navInfo(frame);
   lastInfo = info;
+  if (frame.gamelog != null && frame.gamelog !== lastGamelog) {
+    lastGamelog = frame.gamelog;
+    renderEvents();
+  }
+  if (frame.events_rev != null && frame.events_rev !== evSeen)
+    fetchEvents();
   setPill(frame);
   renderCards(frame, info);
   renderSysSeg(info);
@@ -1937,6 +2082,7 @@ window.addEventListener("resize", function () {
 buildGalaxy();
 buildSysSeg();
 loadMarkers();
+fetchEvents();
 findQuantumAction();
 instantNav = true;
 if (!applyHash() && !restoreLocal()) {

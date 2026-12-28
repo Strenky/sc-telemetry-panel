@@ -131,6 +131,60 @@ Mock data is served whenever no live stream is flowing, whatever
 `MOCK_MODE` says, and the panel's badge shows MOCK DATA in that case —
 so a dead game connection can never look like real telemetry.
 
+## Game log from the gaming PC
+
+The telemetry stream doesn't carry everything: contract updates,
+quantum targets and arrivals, and location changes are written to
+the game's `Game.log` instead. The bridge parses those lines
+(`bridge/gamelog.py`, patterns built from a real sample in
+`bridge/samples/`) and shows them in the map page's **EVENTS** card.
+There are two ways to feed it the log; the agent is the default
+because it asks nothing of the game's folder sharing.
+
+### Default: the log agent on the gaming PC
+
+`bridge/log_agent.py` is a tiny standard-library script that tails
+`Game.log` once a second at below-normal priority (no GPU, well
+under 1% CPU) and posts new lines to the bridge. It needs a shared
+token: set `BRIDGE_EVENTS_TOKEN` in the bridge's `.env` to a long
+random string, recreate the container (`docker compose up -d`), then
+on the gaming PC run:
+
+```
+python log_agent.py --log "C:\Program Files\Roberts Space Industries\StarCitizen\LIVE\Game.log" --bridge http://192.168.1.114:8420 --token <the same token>
+```
+
+(Copy `log_agent.py` to the gaming PC first; the `--log` default is
+already the standard install path, so it can be left out.) The
+bridge rejects posts without the right token (401) and never logs
+it. If the bridge is unreachable the agent keeps at most the last
+200 lines and retries; when the game restarts and writes a fresh
+log, the agent reads the new file from the top.
+
+### Alternative: a read-only shared folder
+
+Nothing runs on the gaming PC with this option; the bridge tails
+the file itself.
+
+1. On Windows, share only the game's `LIVE` folder
+   (`C:\Program Files\Roberts Space Industries\StarCitizen\LIVE`)
+   as read-only, and only to one user.
+2. On the Mac, connect to it in Finder (Go → Connect to Server,
+   `smb://<gaming-pc>/<share name>`) so it appears under `/Volumes`.
+3. In `docker-compose.yml`, uncomment the read-only bind mount so
+   the share appears in the container as `/gamelog`, set
+   `BRIDGE_GAMELOG_PATH=/gamelog/Game.log` in `.env`, and restart
+   (`docker compose up -d`).
+
+The bridge checks the file's size every 500ms and reads only new
+bytes; a replaced file (game restart) is read again from the top,
+and the file is never written to. If the share is unreachable, the
+EVENTS card shows "Game log: not found" and the bridge retries
+every 10 seconds.
+
+With neither option configured, mock mode invents plausible events
+on a loose timer so the card can be tested without the game.
+
 ## Panel layout: profiles, sections, stateful buttons
 
 The button grid is driven by a **layout document** stored server-side
@@ -156,6 +210,14 @@ reference to a game action plus an optional **state binding**.
   sections), per-section rename / column count / reorder / delete, an
   add-button picker fed by the real action list, and add-section /
   add-profile. Every change auto-saves to the bridge.
+- **Multi-screen safety**: the layout document carries a revision
+  (`rev`) that increments on every accepted save. A screen left open
+  on an old layout cannot overwrite a newer one — its save is refused
+  (HTTP 409), it refreshes to the saved layout, and it tells you to
+  redo that edit. Screens also notice layout changes made elsewhere
+  (the telemetry stream carries `layout_rev`) and reload the layout
+  automatically. After upgrading the bridge, refresh each open panel
+  screen once so it picks up the new page.
 - **Stateful tiles**: the SSE payload carries a `states` dict built
   from the proto's vehicle state (lights, gear/VTOL deployment, door
   open/lock, power bools, master mode, quantum, IFCS `Availability`
