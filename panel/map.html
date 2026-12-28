@@ -98,13 +98,82 @@
   }
   .crumb-sep { color: #87a5ba; color: var(--text-muted); font-size: 12px; }
   #backBtn {
-    margin-left: auto; font: inherit; cursor: pointer;
+    font: inherit; cursor: pointer;
     padding: 4px 14px; border-radius: 999px; font-size: 12px;
     background: #0c1a26; background: var(--surface-2);
     color: #eaf7ff; color: var(--text-primary);
     border: 1px solid #2c506e; border: 1px solid var(--border-strong);
   }
   #backBtn[disabled] { opacity: 0.35; cursor: default; }
+  #crumbtrail { display: flex; align-items: center; gap: 6px; }
+  #recenterBtn {
+    margin-left: auto; font: inherit; cursor: pointer;
+    padding: 4px 14px; border-radius: 999px; font-size: 12px;
+    background: rgba(127, 212, 255, 0.13); background: var(--accent-soft);
+    color: #aee6ff; color: var(--accent-strong);
+    border: 1px solid #7fd4ff; border: 1px solid var(--accent);
+  }
+  #backBtn { margin-left: 8px; }
+  #crumbs #recenterBtn[style*="none"] + #backBtn { margin-left: auto; }
+
+  /* selection card */
+  .sel-name { font-size: 15px; font-size: var(--text-md); font-weight: 700; }
+  .flag {
+    display: inline-block; margin: 6px 6px 0 0; padding: 2px 9px;
+    border-radius: 999px; font-size: 11px; font-size: var(--text-xs);
+    letter-spacing: 0.5px;
+    background: rgba(127, 212, 255, 0.13); background: var(--accent-soft);
+    color: #aee6ff; color: var(--accent-strong);
+    border: 1px solid #7fd4ff; border: 1px solid var(--accent);
+  }
+  .flag.here {
+    background: rgba(74, 222, 128, 0.13);
+    color: #4ade80; color: var(--success);
+    border-color: #4ade80; border-color: var(--success);
+  }
+  #sel-markers { margin-top: 6px; }
+  .sel-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .sel-actions button {
+    flex: 1; font: inherit; cursor: pointer; padding: 8px 10px;
+    border-radius: 6px; border-radius: var(--radius-sm);
+    font-size: 13px; font-size: var(--text-sm);
+    background: #122636; background: var(--surface-3);
+    color: #eaf7ff; color: var(--text-primary);
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+  }
+  .sel-actions button[disabled] { opacity: 0.4; cursor: default; }
+  #sel-spool.fired { animation: selfired 0.45s ease-out; }
+  @keyframes selfired {
+    0% { box-shadow: 0 0 0 0 rgba(127, 212, 255, 0.55); }
+    100% { box-shadow: 0 0 0 9px rgba(127, 212, 255, 0); }
+  }
+
+  /* tappable readout values */
+  .locseg, .tappable { cursor: pointer; }
+  .locseg:hover, .tappable:hover { text-decoration: underline; }
+  #nav-loc::before, #q-dest::before {
+    content: ""; display: inline-block; width: 10px; height: 10px;
+    margin-right: 5px; vertical-align: -1px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%237fd4ff' d='M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z'/%3E%3C/svg%3E");
+    background-size: contain; background-repeat: no-repeat;
+  }
+  .marker-row { cursor: pointer; border-radius: 6px; padding-left: 6px; padding-right: 6px; }
+  .marker-row:hover .mname { text-decoration: underline; }
+  .marker-row.sel {
+    background: rgba(127, 212, 255, 0.13); background: var(--accent-soft);
+  }
+
+  /* narrow screens: cards go below the map */
+  @media (max-width: 920px) {
+    main { flex-direction: column; }
+    #map { flex: 1 1 55%; min-height: 280px; }
+    aside {
+      flex: 1 1 45%; width: auto; overflow-y: auto;
+      border-left: none;
+      border-top: 1px solid #1c3448; border-top: 1px solid var(--border-subtle);
+    }
+    header .hintline { display: none; }
+  }
 
   main { flex: 1; display: flex; min-height: 0; }
   #map { flex: 1; background: #04070b; background: var(--bg); }
@@ -270,10 +339,21 @@
   <span class="spacer"></span>
   <span class="hintline">Schematic chart — not to scale. Tap a system, then a planet, to drill in.</span>
 </header>
-<nav id="crumbs"></nav>
+<nav id="crumbs"><span id="crumbtrail"></span><button type="button" id="recenterBtn" style="display:none">◎ Recenter</button><button type="button" id="backBtn" disabled>‹ Back</button></nav>
 <main>
   <div id="map"></div>
   <aside>
+    <div class="card" id="selCard">
+      <h2>SELECTED</h2>
+      <div id="sel-name" class="sel-name">Nothing selected</div>
+      <div id="sel-meta" class="note">Tap a place on the chart, a marker, or your location to select it.</div>
+      <div id="sel-flags"></div>
+      <div id="sel-markers" class="note"></div>
+      <div class="sel-actions">
+        <button type="button" id="sel-mark" disabled>Mark this place</button>
+        <button type="button" id="sel-spool" disabled>Spool quantum</button>
+      </div>
+    </div>
     <div class="card">
       <h2>NAVIGATION</h2>
       <div class="row"><span class="k">LOCATION</span><span class="v sm" id="nav-loc">—</span></div>
@@ -284,7 +364,7 @@
     </div>
     <div class="card">
       <h2>QUANTUM</h2>
-      <div class="row"><span class="k">DESTINATION</span><span class="v sm" id="q-dest">—</span></div>
+      <div class="row"><span class="k">DESTINATION</span><span class="v sm tappable" id="q-dest">—</span></div>
       <div class="row"><span class="k">ETA</span><span class="v" id="q-eta">—</span></div>
       <div class="row"><span class="k">DIST REMAINING</span><span class="v" id="q-dist">—</span></div>
       <div class="row"><span class="k">STATE</span><span class="v" id="q-state">—</span></div>
@@ -622,6 +702,7 @@ var systemLayer = L.layerGroup();
 var childLayer = L.layerGroup();
 var dynLayer = L.layerGroup();
 var markerLayer = L.layerGroup();
+var selLayer = L.layerGroup();
 
 /* View state: level is galaxy | system | body | place. */
 var view = { level: "galaxy", systemId: null, bodyId: null,
@@ -669,7 +750,7 @@ function buildGalaxy() {
       });
       core.on("click", function () {
         noteLayerTap();
-        enterSystem(sys.id);
+        selectSystem(sys.id, "map");
       });
       galaxyLayer.addLayer(core);
       galaxyLayer.addLayer(L.marker(ll, {
@@ -752,7 +833,7 @@ function buildSystem(sysId) {
         });
         circ.on("click", function () {
           noteLayerTap();
-          focusBody(place);
+          selectPlace(place.id, "map");
         });
         systemLayer.addLayer(circ);
         systemLayer.addLayer(L.marker(ll, {
@@ -769,7 +850,7 @@ function buildSystem(sysId) {
         });
         moon.on("click", function () {
           noteLayerTap();
-          focusPlace(place);
+          selectPlace(place.id, "map");
         });
         childLayer.addLayer(moon);
         childLayer.addLayer(L.marker(ll, {
@@ -786,7 +867,7 @@ function buildSystem(sysId) {
         });
         jp.on("click", function () {
           noteLayerTap();
-          focusPlace(place);
+          selectPlace(place.id, "map");
         });
         childLayer.addLayer(jp);
         childLayer.addLayer(L.marker(ll, {
@@ -801,7 +882,7 @@ function buildSystem(sysId) {
         var mk = L.marker(ll, { icon: childIcon(place) });
         mk.on("click", function () {
           noteLayerTap();
-          focusPlace(place);
+          selectPlace(place.id, "map");
         });
         childLayer.addLayer(mk);
       }
@@ -867,6 +948,13 @@ function buildDyn(info) {
 /* ================= markers ===================================== */
 var mapMarkers = [];
 var markersKey = "";
+/* A marker's place: the zone is the most specific name it carries,
+   so resolve that first, then the body. */
+function markerPlace(mk) {
+  if (!mk) return null;
+  return mapResolve(mk.system, mk.zone) ||
+         mapResolve(mk.system, mk.body);
+}
 function renderMarkerLayer() {
   if (view.level === "galaxy" || !view.systemId) {
     if (markersKey !== "off") {
@@ -882,8 +970,7 @@ function renderMarkerLayer() {
   markerLayer.clearLayers();
   mapMarkers.forEach(function (mk, n) {
     if (mk.system && mapNorm(mk.system) !== view.systemId) return;
-    var b = mapResolve(SYSTEM_BY_ID[view.systemId].name,
-                       mk.body || mk.zone);
+    var b = markerPlace(mk);
     if (!b || !PLACE_LL[b.id]) return;
     var base = PLACE_LL[b.id];
     var off = L.latLng(base.lat + (b.r ? b.r * 1.5 : 6) + 14 +
@@ -913,7 +1000,14 @@ function renderMarkerList() {
   el.innerHTML = "";
   mapMarkers.forEach(function (mk) {
     var row = document.createElement("div");
-    row.className = "marker-row";
+    var mp = markerPlace(mk);
+    row.className = "marker-row" +
+      (mp && typeof mapSel !== "undefined" &&
+       mapSel.placeId === mp.id ? " sel" : "");
+    row.addEventListener("click", function () {
+      var p = markerPlace(mk);
+      if (p) selectPlace(p.id, "markers");
+    });
     var parts = [];
     if (mk.system) parts.push(mk.system);
     if (mk.body) parts.push(mk.body);
@@ -923,7 +1017,8 @@ function renderMarkerList() {
     del.className = "mdel";
     del.textContent = "✕";
     del.title = "Delete marker";
-    del.addEventListener("click", function () {
+    del.addEventListener("click", function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
       deleteMarker(mk.id);
     });
     var nm = document.createElement("span");
@@ -966,6 +1061,7 @@ function loadMarkers() {
       mapMarkers = data.markers;
       renderMarkerLayer();
       renderMarkerList();
+      if (typeof renderSelCard === "function") renderSelCard();
     }
   });
 }
@@ -978,6 +1074,7 @@ function deleteMarker(id) {
         markersKey = "";
         renderMarkerLayer();
         renderMarkerList();
+        if (typeof renderSelCard === "function") renderSelCard();
       }
     });
 }
@@ -1011,13 +1108,56 @@ document.getElementById("marker-add").addEventListener("click",
 </script>
 <script>
 "use strict";
+/* ================= selection =================================== */
+/* One selection for the whole panel. selectPlace() and its system
+   and galaxy siblings are the only code that changes it; the map
+   highlight, breadcrumbs, info card and list highlights all read
+   mapSel. source says where the change came from: map, panel,
+   markers, crumbs, back, hash or restore. */
+var mapSel = { systemId: null, placeId: null, source: null };
+var followMode = true;
+var programmaticMove = false;
+var instantNav = false;
+var lastFrame = null;
+
+function flyToLL(ll, z) {
+  if (instantNav) { map.setView(ll, z); return; }
+  programmaticMove = true;
+  map.flyTo(ll, z, { duration: 0.8 });
+}
+function flyToFrame() {
+  if (instantNav) { map.fitBounds(BOUNDS); return; }
+  programmaticMove = true;
+  map.flyToBounds(BOUNDS, { duration: 0.8 });
+}
+function flyToBoundsLL(bounds) {
+  if (instantNav) {
+    map.fitBounds(bounds, { padding: [70, 70] });
+    return;
+  }
+  programmaticMove = true;
+  map.flyToBounds(bounds, { padding: [70, 70], duration: 0.8 });
+}
+map.on("moveend", function () { programmaticMove = false; });
+/* A pan or zoom the panel did not ask for means free-look. */
+function maybeFreeLook() {
+  if (!programmaticMove && followMode) setFollow(false);
+}
+map.on("dragstart", maybeFreeLook);
+map.on("zoomstart", maybeFreeLook);
+function setFollow(on) {
+  followMode = on;
+  document.getElementById("recenterBtn").style.display =
+    on ? "none" : "";
+}
+
 /* ================= navigation ================================== */
 function applyLayers() {
   var want = view.level === "galaxy"
-    ? [galaxyLayer, galaxyDyn]
-    : [systemLayer, childLayer, dynLayer, markerLayer];
+    ? [galaxyLayer, galaxyDyn, selLayer]
+    : [systemLayer, childLayer, dynLayer, markerLayer, selLayer];
   var all = [galaxyLayer, galaxyDyn, systemLayer, childLayer,
-             dynLayer, markerLayer];
+             dynLayer, markerLayer, selLayer];
   for (var i = 0; i < all.length; i++) {
     if (want.indexOf(all[i]) >= 0) {
       if (!map.hasLayer(all[i])) map.addLayer(all[i]);
@@ -1025,6 +1165,12 @@ function applyLayers() {
       map.removeLayer(all[i]);
     }
   }
+}
+function afterNav() {
+  renderCrumbs();
+  writeHash();
+  saveLocal();
+  updateSelectionUI();
 }
 function enterSystem(sysId) {
   view.level = "system";
@@ -1037,9 +1183,9 @@ function enterSystem(sysId) {
   markersKey = "";
   refreshDyn();
   renderMarkerLayer();
-  map.flyToBounds(BOUNDS, { duration: 0.8 });
-  renderCrumbs();
+  flyToFrame();
   setText("sysName", SYSTEM_BY_ID[sysId].name);
+  afterNav();
 }
 function focusBody(place) {
   var sysId = systemOfPlace(place);
@@ -1053,9 +1199,9 @@ function focusBody(place) {
   markersKey = "";
   refreshDyn();
   renderMarkerLayer();
-  map.flyTo(PLACE_LL[place.id], 1.75, { duration: 0.8 });
-  renderCrumbs();
+  flyToLL(PLACE_LL[place.id], 1.75);
   setText("sysName", SYSTEM_BY_ID[sysId].name);
+  afterNav();
 }
 function focusPlace(place) {
   var sysId = systemOfPlace(place);
@@ -1070,9 +1216,9 @@ function focusPlace(place) {
   markersKey = "";
   refreshDyn();
   renderMarkerLayer();
-  map.flyTo(PLACE_LL[place.id], 2.4, { duration: 0.8 });
-  renderCrumbs();
+  flyToLL(PLACE_LL[place.id], 2.4);
   setText("sysName", SYSTEM_BY_ID[sysId].name);
+  afterNav();
 }
 function goGalaxy() {
   view.level = "galaxy";
@@ -1083,17 +1229,42 @@ function goGalaxy() {
   applyLayers();
   galaxyDynKey = "";
   buildGalaxyDyn(lastInfo ? lastInfo.systemId : null);
-  map.flyToBounds(BOUNDS, { duration: 0.8 });
-  renderCrumbs();
+  flyToFrame();
   setText("sysName", "Galaxy");
+  afterNav();
+}
+
+/* ================= the one selection =========================== */
+function selectPlace(id, source) {
+  if (id && SYSTEM_BY_ID[id]) { selectSystem(id, source); return; }
+  var place = id ? PLACE_BY_ID[id] : null;
+  if (!place) return;
+  mapSel.systemId = systemOfPlace(place);
+  mapSel.placeId = place.id;
+  mapSel.source = source;
+  if (place.type === "planet") focusBody(place);
+  else focusPlace(place);
+}
+function selectSystem(sysId, source) {
+  if (!SYSTEM_BY_ID[sysId]) return;
+  mapSel.systemId = sysId;
+  mapSel.placeId = null;
+  mapSel.source = source;
+  enterSystem(sysId);
+}
+function selectGalaxy(source) {
+  mapSel.systemId = null;
+  mapSel.placeId = null;
+  mapSel.source = source;
+  goGalaxy();
 }
 function backOne() {
   if (view.level === "place" && view.bodyId)
-    focusBody(PLACE_BY_ID[view.bodyId]);
+    selectPlace(view.bodyId, "back");
   else if (view.level === "body")
-    enterSystem(view.systemId);
+    selectSystem(view.systemId, "back");
   else if (view.level === "system")
-    goGalaxy();
+    selectGalaxy("back");
 }
 /* A tap on empty chart space steps back out one level. Taps that
    hit a place, and taps right after a drag, do not count. */
@@ -1104,9 +1275,236 @@ map.on("click", function () {
   if (view.level !== "galaxy") backOne();
 });
 
+/* ================= selection UI ================================ */
+var TYPE_LABELS = { "planet": "Planet", "moon": "Moon",
+  "station": "Station", "landing zone": "Landing Zone",
+  "jump point": "Jump Point" };
+function updateSelectionUI() {
+  selLayer.clearLayers();
+  var ringCol = themeColor("--accent-strong", "#aee6ff");
+  if (view.level === "galaxy") {
+    if (mapSel.systemId && SYSTEM_BY_ID[mapSel.systemId]) {
+      selLayer.addLayer(L.circleMarker(
+        galaxyLL(SYSTEM_BY_ID[mapSel.systemId]), {
+          radius: 27, color: ringCol, weight: 2, fill: false,
+          dashArray: "5 5", interactive: false
+        }));
+    }
+  } else if (mapSel.placeId) {
+    var place = PLACE_BY_ID[mapSel.placeId];
+    if (place && systemOfPlace(place) === view.systemId &&
+        PLACE_LL[place.id]) {
+      var rad = place.type === "planet"
+        ? (place.r ? place.r * 1.5 : 6) + 9
+        : place.type === "moon" ? 12 : 15;
+      selLayer.addLayer(L.circleMarker(PLACE_LL[place.id], {
+        radius: rad, color: ringCol, weight: 2, fill: false,
+        dashArray: "5 5", interactive: false
+      }));
+    }
+  }
+  renderSelCard();
+  renderMarkerList();
+}
+function renderSelCard() {
+  var nameEl = document.getElementById("sel-name");
+  var metaEl = document.getElementById("sel-meta");
+  var flagsEl = document.getElementById("sel-flags");
+  var mkEl = document.getElementById("sel-markers");
+  var markBtn = document.getElementById("sel-mark");
+  if (!nameEl) return;
+  flagsEl.innerHTML = "";
+  mkEl.textContent = "";
+  var place = mapSel.placeId ? PLACE_BY_ID[mapSel.placeId] : null;
+  var sys = mapSel.systemId ? SYSTEM_BY_ID[mapSel.systemId] : null;
+  if (!place && !sys) {
+    nameEl.textContent = "Nothing selected";
+    metaEl.textContent = "Tap a place on the chart, a marker, or " +
+      "your location to select it.";
+    markBtn.disabled = true;
+    return;
+  }
+  if (place) {
+    nameEl.textContent = place.name;
+    var parent = PLACE_BY_ID[place.parentId] ||
+                 SYSTEM_BY_ID[place.parentId];
+    metaEl.textContent = (TYPE_LABELS[place.type] || place.type) +
+      (parent ? " · " + parent.name : "") +
+      (sys ? " · " + sys.name : "");
+    markBtn.disabled = false;
+  } else {
+    nameEl.textContent = sys.name;
+    metaEl.textContent = "Star system";
+    markBtn.disabled = true;
+  }
+  if (lastInfo) {
+    if (place && lastInfo.herePlace &&
+        lastInfo.herePlace.id === place.id)
+      flagsEl.innerHTML +=
+        '<span class="flag here">You are here</span>';
+    else if (!place && sys && lastInfo.systemId === sys.id)
+      flagsEl.innerHTML +=
+        '<span class="flag here">You are here</span>';
+    if (place && lastInfo.destPlace &&
+        lastInfo.destPlace.id === place.id)
+      flagsEl.innerHTML +=
+        '<span class="flag">Quantum destination</span>';
+  }
+  var here = [];
+  for (var i = 0; i < mapMarkers.length; i++) {
+    var mp = markerPlace(mapMarkers[i]);
+    if (place && mp && mp.id === place.id)
+      here.push(mapMarkers[i].name);
+    else if (!place && sys && mapMarkers[i].system &&
+             mapNorm(mapMarkers[i].system) === sys.id)
+      here.push(mapMarkers[i].name);
+  }
+  if (here.length)
+    mkEl.textContent = "Markers here: " + here.join(", ");
+}
+
+/* ================= spool quantum =============================== */
+/* The current profile's Spool Quantum tile, fired through the
+   same /api/trigger path fireTile() uses on the Controls tab. */
+var quantumActionId = null;
+var lastShipKey = "";
+function findQuantumAction() {
+  /* Resolve exactly like the Controls tab: the layout button is
+     matched against the actions catalogue by its action id, or
+     by its mock alias in mock mode. */
+  xhrJSON("GET", "/api/actions", null, function (astatus, adata) {
+    var known = {};
+    if (astatus === 200 && adata && adata.groups) {
+      for (var g in adata.groups) {
+        if (!adata.groups.hasOwnProperty(g)) continue;
+        var list = adata.groups[g];
+        for (var i = 0; i < list.length; i++)
+          known[list[i].id] = true;
+      }
+    }
+    xhrJSON("GET", "/api/layout", null, function (status, data) {
+      if (status !== 200 || !data) return;
+      var profs = data.profiles || [];
+      var prof = null, i;
+      for (i = 0; i < profs.length; i++)
+        if (profs[i].id === data.activeProfile) prof = profs[i];
+      if (!prof && profs.length) prof = profs[0];
+      if (!prof) return;
+      var chosen = null, fallbackBtn = null;
+      var secs = prof.sections || [];
+      for (var s = 0; s < secs.length && !chosen; s++) {
+        var btns = secs[s].buttons || [];
+        for (var b = 0; b < btns.length; b++) {
+          var btn = btns[b];
+          if (/spool/i.test(btn.label || "")) {
+            chosen = btn;
+            break;
+          }
+          if (!fallbackBtn && ((btn.action || "")
+                .indexOf("quantum") >= 0 ||
+              (btn.state && btn.state.indexOf("quantum") >= 0)))
+            fallbackBtn = btn;
+        }
+      }
+      var use = chosen || fallbackBtn;
+      if (!use) { quantumActionId = null; }
+      else if (use.action && known[use.action])
+        quantumActionId = use.action;
+      else if (use.mockAction && known[use.mockAction])
+        quantumActionId = use.mockAction;
+      else
+        quantumActionId = use.action || use.mockAction || null;
+      renderSpoolState(lastFrame);
+    });
+  });
+}
+function renderSpoolState(frame) {
+  var btn = document.getElementById("sel-spool");
+  if (!btn) return;
+  var label = "Spool quantum";
+  var st = frame && frame.states ?
+    frame.states["vehicle.quantum.state"] : null;
+  var ratio = frame && frame.states ?
+    frame.states["vehicle.quantum.spool_ratio"] : null;
+  if (quantumActionId) {
+    if (st === "SPOOLING" ||
+        (typeof ratio === "number" && ratio > 0 && ratio < 1))
+      label = "Spooling " + Math.round((ratio || 0) * 100) + "%";
+    else if (st === "TRAVELING" || st === "IN_QUANTUM")
+      label = "In quantum";
+    else if (frame && frame.quantum && frame.quantum !== "Idle")
+      label = frame.quantum;
+  }
+  if (btn.textContent !== label) btn.textContent = label;
+  btn.disabled = !quantumActionId;
+}
+document.getElementById("sel-spool").addEventListener("click",
+  function () {
+    if (!quantumActionId) return;
+    var btn = document.getElementById("sel-spool");
+    xhrJSON("POST", "/api/trigger", { id: quantumActionId },
+      function (status) {
+        if (status === 200) {
+          btn.className = "fired";
+          setTimeout(function () { btn.className = ""; }, 500);
+        }
+      });
+  });
+document.getElementById("sel-mark").addEventListener("click",
+  function () {
+    if (!mapSel.placeId) return;
+    var place = PLACE_BY_ID[mapSel.placeId];
+    var planet = planetOfPlace(place);
+    var sys = SYSTEM_BY_ID[mapSel.systemId];
+    xhrJSON("POST", "/api/markers", {
+      name: place.name,
+      system: sys ? sys.name : "",
+      body: planet ? planet.name : place.name,
+      zone: place.name,
+      note: ""
+    }, function (status, data) {
+      if (status === 200 && data && data.markers) {
+        mapMarkers = data.markers;
+        markersKey = "";
+        renderMarkerLayer();
+        renderMarkerList();
+        renderSelCard();
+      }
+    });
+  });
+
+/* ================= follow / free-look ========================== */
+function fitHereDest(info) {
+  if (!info || !info.herePlace || !PLACE_LL[info.herePlace.id])
+    return;
+  var h = PLACE_LL[info.herePlace.id];
+  if (info.destPlace && PLACE_LL[info.destPlace.id] &&
+      info.destPlace.id !== info.herePlace.id) {
+    flyToBoundsLL(L.latLngBounds([h, PLACE_LL[info.destPlace.id]]));
+  } else {
+    flyToLL(h, Math.max(map.getZoom(), 0.75));
+  }
+}
+document.getElementById("recenterBtn").addEventListener("click",
+  function () {
+    setFollow(true);
+    if (!lastInfo) return;
+    if (view.level !== "galaxy" && lastInfo.systemId &&
+        view.systemId !== lastInfo.systemId)
+      enterSystem(lastInfo.systemId);
+    if (view.level !== "galaxy") fitHereDest(lastInfo);
+  });
+document.getElementById("backBtn").addEventListener("click",
+  backOne);
+document.getElementById("q-dest").addEventListener("click",
+  function () {
+    if (lastInfo && lastInfo.destPlace)
+      selectPlace(lastInfo.destPlace.id, "panel");
+  });
+
 /* ================= breadcrumbs ================================= */
 function renderCrumbs() {
-  var nav = document.getElementById("crumbs");
+  var nav = document.getElementById("crumbtrail");
   nav.innerHTML = "";
   function crumb(label, current, fn) {
     var b = document.createElement("button");
@@ -1123,32 +1521,28 @@ function renderCrumbs() {
     nav.appendChild(s);
   }
   crumb("Galaxy", view.level === "galaxy",
-        view.level === "galaxy" ? null : goGalaxy);
+        view.level === "galaxy" ? null
+          : function () { selectGalaxy("crumbs"); });
   if (view.systemId) {
     sep();
     var sysId = view.systemId;
     crumb(SYSTEM_BY_ID[sysId].name, view.level === "system",
           view.level === "system" ? null
-            : function () { enterSystem(sysId); });
+            : function () { selectSystem(sysId, "crumbs"); });
     if (view.bodyId) {
       sep();
       var bodyId = view.bodyId;
       crumb(PLACE_BY_ID[bodyId].name, view.level === "body",
             view.level === "body" ? null
-              : function () { focusBody(PLACE_BY_ID[bodyId]); });
+              : function () { selectPlace(bodyId, "crumbs"); });
       if (view.placeId) {
         sep();
         crumb(PLACE_BY_ID[view.placeId].name, true, null);
       }
     }
   }
-  var back = document.createElement("button");
-  back.type = "button";
-  back.id = "backBtn";
-  back.textContent = "‹ Back";
-  if (view.level === "galaxy") back.disabled = true;
-  back.addEventListener("click", backOne);
-  nav.appendChild(back);
+  document.getElementById("backBtn").disabled =
+    view.level === "galaxy";
 }
 
 /* ================= system selector ============================= */
@@ -1160,7 +1554,7 @@ function buildSysSeg() {
     b.textContent = sys.name;
     b.id = "sysbtn-" + sys.id;
     b.addEventListener("click", function () {
-      enterSystem(sys.id);
+      selectSystem(sys.id, "panel");
     });
     seg.appendChild(b);
   });
@@ -1176,17 +1570,111 @@ function renderSysSeg(info) {
   }
 }
 
+/* ================= URL hash ==================================== */
+function currentHash() {
+  if (view.level === "galaxy" || !view.systemId) return "#map";
+  var h = "#map/" + view.systemId;
+  var sel = view.level === "place" ? view.placeId :
+            view.level === "body" ? view.bodyId : null;
+  if (sel) h += "/" + sel;
+  return h;
+}
+function writeHash() {
+  var h = currentHash();
+  if (window.location.hash === h) return;
+  try { history.pushState(null, "", h); }
+  catch (e) { window.location.hash = h; }
+}
+function applyHash() {
+  var raw = window.location.hash.replace(/^#\/?/, "");
+  var parts = raw.split("/");
+  if (parts[0] !== "map") return false;
+  if (!parts[1]) { selectGalaxy("hash"); return true; }
+  if (!SYSTEM_BY_ID[parts[1]]) return false;
+  if (parts[2] && PLACE_BY_ID[parts[2]] &&
+      systemOfPlace(PLACE_BY_ID[parts[2]]) === parts[1]) {
+    selectPlace(parts[2], "hash");
+    return true;
+  }
+  selectSystem(parts[1], "hash");
+  return true;
+}
+window.addEventListener("hashchange", function () { applyHash(); });
+
+/* ================= saved view (per device) ===================== */
+var LS_KEY = "sc-map-view-v1";
+function saveLocal() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      level: view.level, systemId: view.systemId,
+      bodyId: view.bodyId, placeId: view.placeId,
+      selSystemId: mapSel.systemId, selPlaceId: mapSel.placeId
+    }));
+  } catch (e) {}
+}
+function restoreLocal() {
+  var s = null;
+  try {
+    var raw = localStorage.getItem(LS_KEY);
+    if (raw) s = JSON.parse(raw);
+  } catch (e) {}
+  if (!s) return false;
+  if (s.selPlaceId && PLACE_BY_ID[s.selPlaceId]) {
+    selectPlace(s.selPlaceId, "restore");
+    return true;
+  }
+  if (s.selSystemId && SYSTEM_BY_ID[s.selSystemId]) {
+    selectSystem(s.selSystemId, "restore");
+    return true;
+  }
+  if (s.level === "system" && s.systemId &&
+      SYSTEM_BY_ID[s.systemId]) {
+    selectSystem(s.systemId, "restore");
+    return true;
+  }
+  return false;
+}
+
 /* ================= readouts ==================================== */
 function setText(id, txt) {
   var el = document.getElementById(id);
   if (el && el.textContent !== txt) el.textContent = txt;
 }
-function renderCards(frame, info) {
+/* The LOCATION value is a row of tappable segments, one per
+   hierarchy name; each selects the place it names. */
+function renderNavLoc(info) {
+  var el = document.getElementById("nav-loc");
   var names = [];
   if (info.loc && info.loc.hierarchy)
     for (var i = 0; i < info.loc.hierarchy.length; i++)
       names.push(info.loc.hierarchy[i].name || "");
-  setText("nav-loc", names.length ? names.join(" › ") : "—");
+  var sig = names.join(">");
+  if (el.getAttribute("data-sig") === sig) return;
+  el.setAttribute("data-sig", sig);
+  el.innerHTML = "";
+  if (!names.length) { el.textContent = "—"; return; }
+  names.forEach(function (nm, idx) {
+    if (idx) {
+      var sep = document.createElement("span");
+      sep.textContent = " › ";
+      el.appendChild(sep);
+    }
+    var s = document.createElement("span");
+    s.className = "locseg";
+    s.textContent = nm;
+    s.setAttribute("data-nm", nm);
+    s.addEventListener("click", function () {
+      var name = s.getAttribute("data-nm");
+      var p = mapResolve(lastInfo ? lastInfo.system : null, name);
+      if (p) selectPlace(p.id, "panel");
+      else if (SYSTEM_BY_ID[mapNorm(name)])
+        selectSystem(mapNorm(name), "panel");
+    });
+    el.appendChild(s);
+  });
+}
+function renderCards(frame, info) {
+  renderNavLoc(info);
   setText("nav-jur", info.loc && info.loc.jurisdiction
     ? info.loc.jurisdiction : "—");
   var arm = document.getElementById("nav-arm");
@@ -1206,6 +1694,7 @@ function renderCards(frame, info) {
     ? fmtDist(info.quantum.remaining_m) : "—");
   setText("q-state", frame && frame.quantum ? frame.quantum : "—");
   setText("shipName", frame && frame.ship ? frame.ship : "");
+  renderSpoolState(frame);
 }
 function setPill(frame) {
   var state = frame && frame.conn_state ? frame.conn_state
@@ -1220,6 +1709,8 @@ function setPill(frame) {
 }
 
 /* ================= cross-device focus ========================== */
+/* The iPad MFD location tap lands here: it selects the place, so
+   the card, highlight and hash all follow. */
 var lastFocusN = 0;
 function handleFocus(frame) {
   var f = frame && frame.map_focus;
@@ -1228,28 +1719,34 @@ function handleFocus(frame) {
   if (!f.place) return;
   var place = mapResolve(null, f.place);
   if (!place) return;
-  if (place.type === "planet") focusBody(place);
-  else focusPlace(place);
+  selectPlace(place.id, "panel");
 }
 
 /* ================= stream ====================================== */
 var prevShipSystemId = null;
+var lastRouteKey = "";
 var es = new EventSource("/api/telemetry");
 es.onmessage = function (ev) {
   var frame;
   try { frame = JSON.parse(ev.data); } catch (e) { return; }
+  lastFrame = frame;
   var info = navInfo(frame);
   lastInfo = info;
   setPill(frame);
   renderCards(frame, info);
   renderSysSeg(info);
+  if (frame.ship_key && frame.ship_key !== lastShipKey) {
+    lastShipKey = frame.ship_key;
+    findQuantumAction();
+  }
   if (info.systemId !== prevShipSystemId) {
     var prev = prevShipSystemId;
     prevShipSystemId = info.systemId;
     if (view.level === "galaxy") {
       galaxyDynKey = "";
       buildGalaxyDyn(info.systemId);
-    } else if (view.systemId === prev && info.systemId) {
+    } else if (view.systemId === prev && info.systemId &&
+               followMode) {
       /* the ship jumped systems while we were following it */
       enterSystem(info.systemId);
     }
@@ -1259,6 +1756,16 @@ es.onmessage = function (ev) {
       buildSystem(view.systemId);
     refreshDyn();
     renderMarkerLayer();
+  }
+  var rKey = (info.herePlace ? info.herePlace.id : "-") + ">" +
+             (info.destPlace ? info.destPlace.id : "-") + "@" +
+             (info.systemId || "");
+  if (rKey !== lastRouteKey) {
+    lastRouteKey = rKey;
+    renderSelCard();
+    if (followMode && view.level !== "galaxy" &&
+        info.systemId === view.systemId)
+      fitHereDest(info);
   }
   handleFocus(frame);
 };
@@ -1273,10 +1780,17 @@ window.addEventListener("resize", function () {
 
 /* ================= boot ======================================== */
 buildGalaxy();
-applyLayers();
-renderCrumbs();
 buildSysSeg();
 loadMarkers();
+findQuantumAction();
+instantNav = true;
+if (!applyHash() && !restoreLocal()) {
+  applyLayers();
+  renderCrumbs();
+  setText("sysName", "Galaxy");
+  updateSelectionUI();
+}
+instantNav = false;
 </script>
 </body>
 </html>
