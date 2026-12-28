@@ -34,7 +34,7 @@
   header .spacer { flex: 1; }
   header .hintline {
     color: #87a5ba; color: var(--text-muted);
-    font-size: 11px; font-size: var(--text-xs);
+    font-size: 11px; font-size: var(--text-xs); white-space: nowrap;
   }
   .pill {
     display: inline-flex; align-items: center; gap: 7px;
@@ -43,6 +43,7 @@
     border: 1px solid #2c506e; border: 1px solid var(--border-strong);
     font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px;
     font-weight: 700; color: #87a5ba; color: var(--text-muted);
+    white-space: nowrap;
   }
   .pill .pdot { width: 8px; height: 8px; border-radius: 999px; background: #87a5ba; background: var(--text-muted); }
   .pill.live { color: #4ade80; color: var(--success); border-color: #4ade80; border-color: var(--success); }
@@ -54,6 +55,56 @@
   .pill.error { color: #ff6a6a; color: var(--danger); border-color: #ff6a6a; border-color: var(--danger); }
   .pill.error .pdot { background: #ff6a6a; background: var(--danger); }
   @keyframes pdotpulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  /* system selector (segmented) */
+  .sysseg { display: inline-flex; }
+  .sysseg button {
+    font: inherit; cursor: pointer; padding: 5px 13px;
+    background: #0c1a26; background: var(--surface-2);
+    color: #b7d2e2; color: var(--text-secondary);
+    border: 1px solid #1c3448; border: 1px solid var(--border-subtle);
+    border-left: none; font-size: 12px; letter-spacing: 1px;
+  }
+  .sysseg button:first-child {
+    border-left: 1px solid #1c3448; border-left: 1px solid var(--border-subtle);
+    border-radius: 999px 0 0 999px;
+  }
+  .sysseg button:last-child { border-radius: 0 999px 999px 0; }
+  .sysseg button.feed-on {
+    background: rgba(127, 212, 255, 0.13); background: var(--accent-soft);
+    color: #aee6ff; color: var(--accent-strong);
+    border-color: #7fd4ff; border-color: var(--accent);
+  }
+
+  /* breadcrumbs */
+  #crumbs {
+    flex: 0 0 38px; display: flex; align-items: center; gap: 6px;
+    padding: 0 12px;
+    background: #08131c; background: var(--surface-1);
+    border-bottom: 1px solid #1c3448; border-bottom: 1px solid var(--border-subtle);
+  }
+  .crumb {
+    font: inherit; cursor: pointer; padding: 4px 12px;
+    border-radius: 999px; font-size: 12px; letter-spacing: 0.5px;
+    background: #0c1a26; background: var(--surface-2);
+    color: #b7d2e2; color: var(--text-secondary);
+    border: 1px solid #1c3448; border: 1px solid var(--border-subtle);
+  }
+  .crumb.current {
+    color: #aee6ff; color: var(--accent-strong);
+    border-color: #7fd4ff; border-color: var(--accent);
+    background: rgba(127, 212, 255, 0.13); background: var(--accent-soft);
+    cursor: default;
+  }
+  .crumb-sep { color: #87a5ba; color: var(--text-muted); font-size: 12px; }
+  #backBtn {
+    margin-left: auto; font: inherit; cursor: pointer;
+    padding: 4px 14px; border-radius: 999px; font-size: 12px;
+    background: #0c1a26; background: var(--surface-2);
+    color: #eaf7ff; color: var(--text-primary);
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+  }
+  #backBtn[disabled] { opacity: 0.35; cursor: default; }
 
   main { flex: 1; display: flex; min-height: 0; }
   #map { flex: 1; background: #04070b; background: var(--bg); }
@@ -88,7 +139,6 @@
   }
   .row .v.sm { font-size: 13px; font-size: var(--text-sm); font-family: inherit; }
   .row .v.good { color: #4ade80; color: var(--success); }
-  .row .v.info { color: #7fd4ff; color: var(--accent); }
   .note {
     color: #87a5ba; color: var(--text-muted);
     font-size: 11px; font-size: var(--text-xs); line-height: 1.5;
@@ -114,13 +164,12 @@
     padding: 7px 0; border-top: 1px solid #1c3448;
     border-top: 1px solid var(--border-subtle);
   }
-  .marker-row:first-of-type { border-top: none; }
   .marker-row .mname { font-weight: 700; font-size: 13px; font-size: var(--text-sm); }
   .marker-row .mwhere { color: #87a5ba; color: var(--text-muted); font-size: 11px; font-size: var(--text-xs); margin-left: 6px; }
   .marker-row .mnote { color: #b7d2e2; color: var(--text-secondary); font-size: 11px; font-size: var(--text-xs); margin-top: 2px; }
   .mdel { float: right; padding: 2px 8px; font-size: 11px; }
 
-  /* Leaflet skinning */
+  /* map library skinning */
   .leaflet-container { background: #04070b; background: var(--bg); font-family: inherit; }
   .leaflet-bar a {
     background: #0c1a26; background: var(--surface-2);
@@ -132,7 +181,7 @@
     color: #eaf7ff; color: var(--text-primary);
     font-size: 12px; letter-spacing: 0.4px; white-space: nowrap;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.7);
-    transform: translate(-50%, -160%); text-align: center;
+    transform: translate(-50%, -170%); text-align: center;
     pointer-events: none;
   }
   .sys-label {
@@ -141,6 +190,39 @@
     text-transform: uppercase; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
     transform: translate(-50%, 90%); text-align: center;
     pointer-events: none;
+  }
+  .star-label {
+    color: #eaf7ff; color: var(--text-primary);
+    font-size: 15px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; white-space: nowrap;
+    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.95);
+    transform: translate(-50%, 110%); text-align: center;
+    pointer-events: none;
+  }
+  /* children (moons, stations, landing zones, jump points) stay
+     hidden until the view zooms past the threshold; the zoomed-in
+     class on the container drives shapes and labels together */
+  .child-shape { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+  .leaflet-container.zoomed-in .child-shape { opacity: 1; pointer-events: auto; }
+  .child-icon { opacity: 0; pointer-events: none; transition: opacity 0.35s; }
+  .leaflet-container.zoomed-in .child-icon { opacity: 1; pointer-events: auto; }
+  .place-label {
+    color: #b7d2e2; color: var(--text-secondary);
+    font-size: 11px; white-space: nowrap;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+    transform: translate(11px, -50%);
+    pointer-events: none;
+  }
+  .st-diamond {
+    position: absolute; left: -6px; top: -6px; width: 10px; height: 10px;
+    background: #7fd4ff; background: var(--accent);
+    transform: rotate(45deg);
+    box-shadow: 0 0 7px rgba(127, 212, 255, 0.6);
+  }
+  .lz-square {
+    position: absolute; left: -5px; top: -5px; width: 9px; height: 9px;
+    background: #4ade80; background: var(--success);
+    box-shadow: 0 0 6px rgba(74, 222, 128, 0.5);
   }
   .mk-label {
     color: #ffd76a; color: var(--warning);
@@ -182,11 +264,13 @@
 <body>
 <header>
   <span class="pill mock" id="pill"><span class="pdot"></span><span id="pillText">MOCK</span></span>
-  <span class="sysname" id="sysName">Stanton</span>
+  <span class="sysname" id="sysName">Galaxy</span>
   <span class="ship" id="shipName"></span>
+  <span class="sysseg" id="sysseg"></span>
   <span class="spacer"></span>
-  <span class="hintline">Schematic chart — bodies placed by orbit, not to scale. The feed names places; it gives no coordinates.</span>
+  <span class="hintline">Schematic chart — not to scale. Tap a system, then a planet, to drill in.</span>
 </header>
+<nav id="crumbs"></nav>
 <main>
   <div id="map"></div>
   <aside>
@@ -212,126 +296,242 @@
         <button type="button" id="marker-add">Mark</button>
       </div>
       <div id="marker-list"></div>
-      <div class="note">Markers pin to the body you are on — the feed names places but gives no coordinates.</div>
+      <div class="note">Markers pin to the place you are at — the feed names places but gives no coordinates.</div>
     </div>
   </aside>
 </main>
 <script src="/vendor/leaflet/leaflet.js"></script>
 <script>
 "use strict";
-/* ================= chart data (moved from panel/index.html) ===== */
-/* Schematic system charts. Bodies sit on fixed orbit rings at fixed
-   angles: a chart, not an ephemeris. The telemetry feed names the
-   ship's location (system / body / zone) but carries no coordinates,
-   so "you are here" is plotted on the current body. */
-const MAP_SYSTEMS = {
-  "Stanton": [
-    { id: "hurston", name: "Hurston", orbit: 0.30, ang: 0.7, r: 9,
-      color: "#c98a5a", moons: ["Aberdeen", "Magda", "Arial", "Ita"] },
-    { id: "crusader", name: "Crusader", orbit: 0.48, ang: 2.5, r: 13,
-      color: "#ddd6c4", moons: ["Cellin", "Daymar", "Yela"] },
-    { id: "arccorp", name: "ArcCorp", orbit: 0.67, ang: 4.3, r: 8,
-      color: "#c96a55", moons: ["Lyria", "Wala"] },
-    { id: "microtech", name: "microTech", orbit: 0.90, ang: 5.6, r: 9,
-      color: "#d7ecf5", moons: ["Calliope", "Clio", "Euterpe"] }
+/* ================= the universe (data) ========================= */
+/* One data object for the whole chart. Systems carry a position in
+   the galaxy view. Places form a tree via parentId: a planet's
+   parent is its system; a moon / station / landing zone's parent is
+   its planet (a station may hang off a moon). A planet's orbit is a
+   fraction of the chart radius, as before; a child's orbit is a
+   distance in chart units from its parent. Aliases are feed names
+   that should resolve to the place. */
+function P(id, name, type, parentId, orbit, ang, extra) {
+  var p = { id: id, name: name, type: type, parentId: parentId,
+            orbit: orbit, ang: ang };
+  if (extra) for (var k in extra) p[k] = extra[k];
+  return p;
+}
+var MAP_UNIVERSE = {
+  systems: [
+    { id: "stanton", name: "Stanton", color: "#ffd76a",
+      gx: 260, gy: 330 },
+    { id: "pyro", name: "Pyro", color: "#ff9a5a",
+      gx: 730, gy: 580 },
+    { id: "nyx", name: "Nyx", color: "#a5c4de",
+      gx: 480, gy: 800 }
   ],
-  "Pyro": [
-    { id: "pyro1", name: "Pyro I", orbit: 0.15, ang: 1.1, r: 6,
-      color: "#e09a4e", moons: [] },
-    { id: "pyro2", name: "Pyro II", orbit: 0.28, ang: 3.3, r: 7,
-      color: "#a8b6ad", moons: [] },
-    { id: "pyro3", name: "Pyro III", orbit: 0.42, ang: 5.2, r: 7,
-      color: "#7fae7a", moons: [] },
-    { id: "pyro4", name: "Pyro IV", orbit: 0.58, ang: 0.4, r: 8,
-      color: "#b08968", moons: [] },
-    { id: "pyro5", name: "Pyro V", orbit: 0.74, ang: 2.2, r: 11,
-      color: "#c9b458", moons: [] },
-    { id: "pyro6", name: "Pyro VI", orbit: 0.90, ang: 4.4, r: 7,
-      color: "#9fb9c9", moons: [] }
-  ],
-  "Nyx": [
-    { id: "nyx1", name: "Nyx I", orbit: 0.30, ang: 0.9, r: 8,
-      color: "#b08968", moons: [] },
-    { id: "nyx2", name: "Nyx II", orbit: 0.52, ang: 2.9, r: 7,
-      color: "#8a97a5", moons: [] },
-    { id: "nyx3", name: "Nyx III", orbit: 0.72, ang: 4.7, r: 7,
-      color: "#a5c4de", moons: [] },
-    { id: "delamar", name: "Delamar", orbit: 0.90, ang: 5.9, r: 5,
-      color: "#c9b458", moons: [] }
+  places: [
+    /* ---- Stanton planets ---- */
+    P("hurston", "Hurston", "planet", "stanton", 0.30, 0.7,
+      { r: 9, color: "#c98a5a" }),
+    P("crusader", "Crusader", "planet", "stanton", 0.48, 2.5,
+      { r: 13, color: "#ddd6c4" }),
+    P("arccorp", "ArcCorp", "planet", "stanton", 0.67, 4.3,
+      { r: 8, color: "#c96a55" }),
+    P("microtech", "microTech", "planet", "stanton", 0.90, 5.6,
+      { r: 9, color: "#d7ecf5" }),
+    /* ---- Stanton moons ---- */
+    P("aberdeen", "Aberdeen", "moon", "hurston", 36, 0.4),
+    P("magda", "Magda", "moon", "hurston", 36, 2.0),
+    P("arial", "Arial", "moon", "hurston", 36, 3.5),
+    P("ita", "Ita", "moon", "hurston", 36, 5.1),
+    P("cellin", "Cellin", "moon", "crusader", 44, 0.3),
+    P("daymar", "Daymar", "moon", "crusader", 44, 2.4),
+    P("yela", "Yela", "moon", "crusader", 44, 4.5),
+    P("lyria", "Lyria", "moon", "arccorp", 34, 1.0),
+    P("wala", "Wala", "moon", "arccorp", 34, 3.8),
+    P("calliope", "Calliope", "moon", "microtech", 36, 0.8),
+    P("clio", "Clio", "moon", "microtech", 36, 2.9),
+    P("euterpe", "Euterpe", "moon", "microtech", 36, 5.0),
+    /* ---- Stanton stations & landing zones ---- */
+    P("everus", "Everus Harbor", "station", "hurston", 30, 2.2,
+      { aliases: ["everusharbor"] }),
+    P("lorville", "Lorville", "landing zone", "hurston", 42, 4.2,
+      { aliases: ["lorville"] }),
+    /* TODO: Port Olisar was replaced by Seraphim Station in-game;
+       the alias stays so an old feed name still resolves. */
+    P("seraphim", "Seraphim Station", "station", "crusader", 36, 1.2,
+      { aliases: ["seraphimstation", "portolisar"] }),
+    P("grimhex", "Grim HEX", "station", "yela", 17, 0.8,
+      { aliases: ["grimhex"] }),
+    P("orison", "Orison", "landing zone", "crusader", 50, 5.6,
+      { aliases: ["orison"] }),
+    P("baijini", "Baijini Point", "station", "arccorp", 29, 5.4,
+      { aliases: ["baijinipoint"] }),
+    P("area18", "Area18", "landing zone", "arccorp", 40, 2.6,
+      { aliases: ["area18"] }),
+    P("tressler", "Port Tressler", "station", "microtech", 31, 3.6,
+      { aliases: ["porttressler"] }),
+    P("newbabbage", "New Babbage", "landing zone", "microtech", 42,
+      1.9, { aliases: ["newbabbage"] }),
+    /* ---- Pyro planets ---- */
+    P("pyro1", "Pyro I", "planet", "pyro", 0.15, 1.1,
+      { r: 6, color: "#e09a4e" }),
+    P("pyro2", "Pyro II", "planet", "pyro", 0.28, 3.3,
+      { r: 7, color: "#a8b6ad" }),
+    P("pyro3", "Pyro III", "planet", "pyro", 0.42, 5.2,
+      { r: 7, color: "#7fae7a" }),
+    P("pyro4", "Pyro IV", "planet", "pyro", 0.58, 0.4,
+      { r: 8, color: "#b08968" }),
+    P("pyro5", "Pyro V", "planet", "pyro", 0.74, 2.2,
+      { r: 11, color: "#c9b458" }),
+    P("pyro6", "Pyro VI", "planet", "pyro", 0.90, 4.4,
+      { r: 7, color: "#9fb9c9" }),
+    P("checkmate", "Checkmate Station", "station", "pyro4", 29, 4.0,
+      { aliases: ["checkmatestation"] }),
+    P("ruin", "Ruin Station", "station", "pyro6", 31, 1.4,
+      { aliases: ["ruinstation"] }),
+    /* ---- Nyx planets ---- */
+    P("nyx1", "Nyx I", "planet", "nyx", 0.30, 0.9,
+      { r: 8, color: "#b08968" }),
+    P("nyx2", "Nyx II", "planet", "nyx", 0.52, 2.9,
+      { r: 7, color: "#8a97a5" }),
+    P("nyx3", "Nyx III", "planet", "nyx", 0.72, 4.7,
+      { r: 7, color: "#a5c4de" }),
+    P("delamar", "Delamar", "planet", "nyx", 0.90, 5.9,
+      { r: 5, color: "#c9b458" }),
+    P("levski", "Levski", "landing zone", "delamar", 24, 2.0,
+      { aliases: ["levski"] }),
+    /* ---- jump points ---- */
+    /* TODO: jump point names and chart angles are schematic —
+       confirm against the current game. */
+    P("jp-stanton-pyro", "Pyro Jump Point", "jump point", "stanton",
+      1.1, 0.9),
+    P("jp-pyro-stanton", "Stanton Jump Point", "jump point", "pyro",
+      1.1, 3.8),
+    P("jp-pyro-nyx", "Nyx Jump Point", "jump point", "pyro",
+      1.1, 2.1),
+    P("jp-nyx-pyro", "Pyro Jump Point", "jump point", "nyx",
+      1.1, 5.6)
+    /* TODO: Lagrange points (HUR-L1 and friends) not charted yet —
+       confirm the current set before adding. */
   ]
 };
-/* Stations / places the feed may name, mapped to their parent body. */
-const MAP_ALIASES = {
-  "portolisar": "crusader", "seraphimstation": "crusader",
-  "grimhex": "crusader", "everusharbor": "hurston",
-  "lorville": "hurston", "baijinipoint": "arccorp",
-  "porttressler": "microtech", "newbabbage": "microtech",
-  "levski": "delamar", "ruinstation": "pyro6",
-  "checkmatestation": "pyro4"
-};
-const mapNorm = (s) =>
-  String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-function mapBodyById(sysName, id) {
-  for (const b of MAP_SYSTEMS[sysName] || [])
-    if (b.id === id) return b;
+/* Jump links between systems. TODO: confirm — Stanton to Pyro and
+   Pyro to Nyx are the known routes in the current game. */
+var JUMP_LINKS = [
+  ["stanton", "pyro"],
+  ["pyro", "nyx"]
+];
+var SYSTEM_BY_ID = {};
+var PLACE_BY_ID = {};
+var PLACES_BY_SYSTEM = {};
+(function indexUniverse() {
+  var i, p;
+  for (i = 0; i < MAP_UNIVERSE.systems.length; i++)
+    SYSTEM_BY_ID[MAP_UNIVERSE.systems[i].id] =
+      MAP_UNIVERSE.systems[i];
+  for (i = 0; i < MAP_UNIVERSE.places.length; i++) {
+    p = MAP_UNIVERSE.places[i];
+    PLACE_BY_ID[p.id] = p;
+  }
+  for (i = 0; i < MAP_UNIVERSE.places.length; i++) {
+    p = MAP_UNIVERSE.places[i];
+    var sys = systemOfPlace(p);
+    if (sys) {
+      if (!PLACES_BY_SYSTEM[sys]) PLACES_BY_SYSTEM[sys] = [];
+      PLACES_BY_SYSTEM[sys].push(p);
+    }
+  }
+})();
+function systemOfPlace(place) {
+  var p = place, guard = 0;
+  while (p && guard < 8) {
+    if (SYSTEM_BY_ID[p.parentId]) return p.parentId;
+    p = PLACE_BY_ID[p.parentId];
+    guard++;
+  }
   return null;
 }
+function planetOfPlace(place) {
+  var p = place, guard = 0;
+  while (p && guard < 8) {
+    if (p.type === "planet") return p;
+    p = PLACE_BY_ID[p.parentId];
+    guard++;
+  }
+  return null;
+}
+function mapNorm(s) {
+  return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+function placeMatches(p, n) {
+  if (mapNorm(p.name) === n || p.id === n) return true;
+  if (p.aliases)
+    for (var i = 0; i < p.aliases.length; i++)
+      if (p.aliases[i] === n) return true;
+  return false;
+}
+/* Resolve a feed place name to a place. With a system name, search
+   that system first, then everywhere (same tolerance as before:
+   names, ids and aliases, moons included). */
 function mapResolve(sysName, placeName) {
-  const n = mapNorm(placeName);
+  var n = mapNorm(placeName);
   if (!n) return null;
-  const systems = (sysName && MAP_SYSTEMS[sysName])
-    ? [sysName] : Object.keys(MAP_SYSTEMS);
-  for (const sys of systems) {
-    for (const b of MAP_SYSTEMS[sys]) {
-      if (mapNorm(b.name) === n || b.id === n) return b;
-      for (const m of b.moons) if (mapNorm(m) === n) return b;
-    }
+  var i, p;
+  if (sysName && SYSTEM_BY_ID[mapNorm(sysName)]) {
+    var list = PLACES_BY_SYSTEM[mapNorm(sysName)] || [];
+    for (i = 0; i < list.length; i++)
+      if (placeMatches(list[i], n)) return list[i];
   }
-  const alias = MAP_ALIASES[n];
-  if (alias) {
-    for (const sys of systems) {
-      const hit = mapBodyById(sys, alias);
-      if (hit) return hit;
-    }
+  for (i = 0; i < MAP_UNIVERSE.places.length; i++) {
+    p = MAP_UNIVERSE.places[i];
+    if (placeMatches(p, n)) return p;
   }
-  return null;
-}
-function mapSystemOf(bodyId) {
-  for (const name of Object.keys(MAP_SYSTEMS))
-    if (mapBodyById(name, bodyId)) return name;
   return null;
 }
 function navInfo(frame) {
-  const out = { system: null, hereBody: null, hereName: "",
-                destBody: null, destName: "", loc: null,
-                quantum: null, heading: null, contract: null };
+  var out = { system: null, systemId: null, herePlace: null,
+              hereName: "", destPlace: null, destName: "",
+              loc: null, quantum: null, heading: null,
+              contract: null };
   if (!frame || !frame.nav) return out;
-  const nav = frame.nav;
+  var nav = frame.nav;
   out.loc = nav.location || null;
   out.quantum = nav.quantum || null;
   out.heading = (nav.heading_deg === undefined ||
                  nav.heading_deg === null) ? null : nav.heading_deg;
   out.contract = nav.contract || null;
-  const names = [];
+  var names = [];
   if (out.loc && out.loc.hierarchy)
-    for (const h of out.loc.hierarchy) names.push(h.name || "");
-  if (names.length && MAP_SYSTEMS[names[0]]) out.system = names[0];
-  for (let j = names.length - 1; j >= 0; j--) {
-    const b = mapResolve(out.system, names[j]);
+    for (var i = 0; i < out.loc.hierarchy.length; i++)
+      names.push(out.loc.hierarchy[i].name || "");
+  if (names.length && SYSTEM_BY_ID[mapNorm(names[0])]) {
+    out.system = SYSTEM_BY_ID[mapNorm(names[0])].name;
+    out.systemId = mapNorm(names[0]);
+  }
+  for (var j = names.length - 1; j >= 0; j--) {
+    var b = mapResolve(out.system, names[j]);
     if (b) {
-      out.hereBody = b;
-      if (!out.system) out.system = mapSystemOf(b.id);
+      out.herePlace = b;
+      if (!out.systemId) {
+        out.systemId = systemOfPlace(b);
+        if (out.systemId)
+          out.system = SYSTEM_BY_ID[out.systemId].name;
+      }
       break;
     }
   }
   out.hereName = names.length ? names[names.length - 1] : "";
   if (out.quantum && out.quantum.destination) {
     out.destName = out.quantum.destination;
-    out.destBody = mapResolve(out.system, out.destName);
-    if (out.destBody && !out.system)
-      out.system = mapSystemOf(out.destBody.id);
+    out.destPlace = mapResolve(out.system, out.destName);
+    if (out.destPlace && !out.systemId) {
+      out.systemId = systemOfPlace(out.destPlace);
+      if (out.systemId)
+        out.system = SYSTEM_BY_ID[out.systemId].name;
+    }
   }
-  if (!out.system) out.system = "Stanton";
+  if (!out.systemId) {
+    out.systemId = "stanton";
+    out.system = "Stanton";
+  }
   return out;
 }
 function fmtDist(m) {
@@ -344,118 +544,315 @@ function fmtDist(m) {
 function fmtEta(s) {
   if (s === null || s === undefined) return "—";
   s = Math.max(0, Math.round(s));
-  const m = Math.floor(s / 60), r = s % 60;
+  var m = Math.floor(s / 60), r = s % 60;
   return (m > 0 ? m + "m " : "") + (r < 10 && m > 0 ? "0" : "") + r + "s";
 }
 function compass(deg) {
-  const pts = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  var pts = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   return pts[Math.round((deg % 360) / 45) % 8];
 }
-const themeColor = (name, fallback) => {
-  const v = getComputedStyle(document.documentElement)
-    .getPropertyValue(name).trim();
+function themeColor(name, fallback) {
+  var v = "";
+  try {
+    v = window.getComputedStyle(document.documentElement)
+      .getPropertyValue(name);
+  } catch (e) {}
+  v = v ? v.replace(/^\s+|\s+$/g, "") : "";
   return v || fallback;
-};
+}
+function esc(s) {
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+</script>
+<script>
+"use strict";
+/* ================= positions =================================== */
+/* Chart space is 1000 x 1000 units, star at the centre. A planet
+   sits at polar(orbit x R, ang) from the centre; a child sits at
+   polar(orbit, ang) from its parent, recursively. Galaxy positions
+   come straight from each system's gx / gy. */
+var C = 500, R = 460;
+var PLACE_LL = {};
+function computePositions(sysId) {
+  PLACE_LL = {};
+  var list = PLACES_BY_SYSTEM[sysId] || [];
+  function pos(place) {
+    if (PLACE_LL[place.id]) return PLACE_LL[place.id];
+    var ll;
+    if (SYSTEM_BY_ID[place.parentId]) {
+      ll = L.latLng(
+        C - Math.sin(place.ang) * place.orbit * R,
+        C + Math.cos(place.ang) * place.orbit * R);
+    } else {
+      var parent = PLACE_BY_ID[place.parentId];
+      var pll = pos(parent);
+      ll = L.latLng(
+        pll.lat - Math.sin(place.ang) * place.orbit,
+        pll.lng + Math.cos(place.ang) * place.orbit);
+    }
+    PLACE_LL[place.id] = ll;
+    return ll;
+  }
+  for (var i = 0; i < list.length; i++) pos(list[i]);
+}
+function galaxyLL(sys) {
+  return L.latLng(sys.gy, sys.gx);
+}
 
 /* ================= the map ===================================== */
-/* CRS.Simple schematic space: 1000 x 1000 units, star at centre.
-   Leaflet's SVG renderer only; layers rebuild ONLY when the thing
-   they show actually changes (system / here / destination /
-   markers), so an idle map costs the game nothing. */
-const C = 500, R = 460;
-const latLng = (b) => L.latLng(
-  C - Math.sin(b.ang) * b.orbit * R,
-  C + Math.cos(b.ang) * b.orbit * R);
-const CENTER = L.latLng(C, C);
-
-const map = L.map("map", {
+var map = L.map("map", {
   crs: L.CRS.Simple,
   renderer: L.svg(),
-  minZoom: -2, maxZoom: 3,
+  minZoom: -2, maxZoom: 4,
   zoomSnap: 0.25, zoomDelta: 0.5,
   wheelPxPerZoomLevel: 90,
-  maxBounds: [[-160, -160], [1160, 1160]],
+  maxBounds: [[-220, -220], [1220, 1220]],
   maxBoundsViscosity: 0.6,
   keyboard: true,
   attributionControl: false
 });
-map.fitBounds([[0, 0], [1000, 1000]]);
+var BOUNDS = L.latLngBounds([0, 0], [1000, 1000]);
+map.fitBounds(BOUNDS);
 
-const staticLayer = L.layerGroup().addTo(map);
-const dynLayer = L.layerGroup().addTo(map);
-const markerLayer = L.layerGroup().addTo(map);
+var galaxyLayer = L.layerGroup();
+var galaxyDyn = L.layerGroup();
+var systemLayer = L.layerGroup();
+var childLayer = L.layerGroup();
+var dynLayer = L.layerGroup();
+var markerLayer = L.layerGroup();
 
-let shownSystem = null;
-function buildStatic(sysName) {
-  staticLayer.clearLayers();
-  const bodies = MAP_SYSTEMS[sysName] || [];
-  const orbitCol = themeColor("--border-subtle", "#1c3448");
-  for (const b of bodies) {
-    staticLayer.addLayer(L.circle(CENTER, {
-      radius: b.orbit * R, color: orbitCol, weight: 1,
-      fill: false, interactive: false
+/* View state: level is galaxy | system | body | place. */
+var view = { level: "galaxy", systemId: null, bodyId: null,
+             placeId: null };
+var lastLayerTapAt = 0;
+var lastDragEndAt = 0;
+map.on("dragend", function () { lastDragEndAt = new Date().getTime(); });
+function noteLayerTap() { lastLayerTapAt = new Date().getTime(); }
+
+/* Children appear past this zoom (system view framing sits ~0). */
+var CHILD_ZOOM = 0.75;
+map.on("zoomend", function () {
+  var z = map.getZoom();
+  map.getContainer().className =
+    map.getContainer().className.replace(/ ?zoomed-in/g, "") +
+    (z >= CHILD_ZOOM ? " zoomed-in" : "");
+  refreshDyn();
+});
+
+/* ================= galaxy view ================================= */
+var galaxyBuilt = false;
+function buildGalaxy() {
+  if (galaxyBuilt) return;
+  galaxyBuilt = true;
+  var muted = themeColor("--text-muted", "#87a5ba");
+  var i, a, b;
+  for (i = 0; i < JUMP_LINKS.length; i++) {
+    a = SYSTEM_BY_ID[JUMP_LINKS[i][0]];
+    b = SYSTEM_BY_ID[JUMP_LINKS[i][1]];
+    galaxyLayer.addLayer(L.polyline([galaxyLL(a), galaxyLL(b)], {
+      color: muted, weight: 1.5, dashArray: "3 7", opacity: 0.65,
+      interactive: false
     }));
   }
-  staticLayer.addLayer(L.circleMarker(CENTER, {
-    radius: 7, color: themeColor("--warning", "#ffd76a"),
-    fillColor: themeColor("--warning", "#ffd76a"),
-    fillOpacity: 1, weight: 1, interactive: false
-  }));
-  staticLayer.addLayer(L.marker(CENTER, {
-    interactive: false,
-    icon: L.divIcon({ className: "sys-label",
-                      html: sysName, iconSize: [0, 0] })
-  }));
-  for (const b of bodies) {
-    const ll = latLng(b);
-    staticLayer.addLayer(L.circleMarker(ll, {
-      radius: Math.max(4, b.r * 1.5),
-      color: "rgba(0,0,0,0.35)", weight: 1,
-      fillColor: b.color, fillOpacity: 1, interactive: false
-    }));
-    b.moons.forEach((m, i) => {
-      const ma = b.ang + i * 1.4 + 0.5;
-      const mll = L.latLng(
-        ll.lat - Math.sin(ma) * (b.r * 1.5 + 9),
-        ll.lng + Math.cos(ma) * (b.r * 1.5 + 9));
-      staticLayer.addLayer(L.circleMarker(mll, {
-        radius: 2.5, color: "rgba(0,0,0,0)",
-        fillColor: themeColor("--text-muted", "#87a5ba"),
-        fillOpacity: 1, weight: 0, interactive: false
+  for (i = 0; i < MAP_UNIVERSE.systems.length; i++) {
+    (function (sys) {
+      var ll = galaxyLL(sys);
+      galaxyLayer.addLayer(L.circleMarker(ll, {
+        radius: 20, color: sys.color, weight: 0,
+        fillColor: sys.color, fillOpacity: 0.22, interactive: false
       }));
-    });
-    staticLayer.addLayer(L.marker(ll, {
-      interactive: false,
-      icon: L.divIcon({ className: "body-label",
-                        html: b.name, iconSize: [0, 0] })
-    }));
+      var core = L.circleMarker(ll, {
+        radius: 9, color: "rgba(0,0,0,0.35)", weight: 1,
+        fillColor: sys.color, fillOpacity: 1
+      });
+      core.on("click", function () {
+        noteLayerTap();
+        enterSystem(sys.id);
+      });
+      galaxyLayer.addLayer(core);
+      galaxyLayer.addLayer(L.marker(ll, {
+        interactive: false,
+        icon: L.divIcon({ className: "star-label",
+                          html: esc(sys.name), iconSize: [0, 0] })
+      }));
+    })(MAP_UNIVERSE.systems[i]);
   }
-  shownSystem = sysName;
+}
+var galaxyDynKey = "";
+function buildGalaxyDyn(shipSystemId) {
+  var key = shipSystemId || "-";
+  if (key === galaxyDynKey) return;
+  galaxyDynKey = key;
+  galaxyDyn.clearLayers();
+  if (!shipSystemId || !SYSTEM_BY_ID[shipSystemId]) return;
+  galaxyDyn.addLayer(L.marker(galaxyLL(SYSTEM_BY_ID[shipSystemId]), {
+    interactive: false,
+    icon: L.divIcon({
+      className: "here-wrap",
+      html: '<span class="here-pulse"></span>' +
+            '<span class="here-core"></span>',
+      iconSize: [0, 0]
+    })
+  }));
 }
 
-/* You-are-here + quantum route; rebuilt only when here/dest change. */
-let dynKey = "";
-function buildDyn(info) {
-  const key = (info.hereBody ? info.hereBody.id : "-") + ">" +
-              (info.destBody ? info.destBody.id : "-");
-  if (key === dynKey && info.system === shownSystem) return;
-  dynKey = key;
-  dynLayer.clearLayers();
-  const accent = themeColor("--accent", "#7fd4ff");
-  if (info.hereBody && info.destBody &&
-      info.hereBody.id !== info.destBody.id) {
-    dynLayer.addLayer(L.polyline(
-      [latLng(info.hereBody), latLng(info.destBody)], {
-        color: accent, weight: 2, dashArray: "8 8",
-        className: "route-line", interactive: false
-      }));
-    dynLayer.addLayer(L.circleMarker(latLng(info.destBody), {
-      radius: info.destBody.r * 1.5 + 7, color: accent, weight: 1.5,
+/* ================= system view ================================= */
+var builtSystemId = null;
+function childIcon(place) {
+  var shape = place.type === "station"
+    ? '<span class="st-diamond"></span>'
+    : '<span class="lz-square"></span>';
+  return L.divIcon({
+    className: "child-icon",
+    html: shape + '<span class="place-label">' +
+          esc(place.name) + "</span>",
+    iconSize: [0, 0]
+  });
+}
+function buildSystem(sysId) {
+  systemLayer.clearLayers();
+  childLayer.clearLayers();
+  computePositions(sysId);
+  builtSystemId = sysId;
+  var list = PLACES_BY_SYSTEM[sysId] || [];
+  var sys = SYSTEM_BY_ID[sysId];
+  var orbitCol = themeColor("--border-subtle", "#1c3448");
+  var muted = themeColor("--text-muted", "#87a5ba");
+  var accent = themeColor("--accent", "#7fd4ff");
+  var i, p;
+  /* star + orbit rings */
+  for (i = 0; i < list.length; i++) {
+    p = list[i];
+    if (p.type !== "planet") continue;
+    systemLayer.addLayer(L.circle(L.latLng(C, C), {
+      radius: p.orbit * R, color: orbitCol, weight: 1,
       fill: false, interactive: false
     }));
   }
-  if (info.hereBody) {
-    dynLayer.addLayer(L.marker(latLng(info.hereBody), {
+  systemLayer.addLayer(L.circleMarker(L.latLng(C, C), {
+    radius: 7, color: sys.color, fillColor: sys.color,
+    fillOpacity: 1, weight: 1, interactive: false
+  }));
+  systemLayer.addLayer(L.marker(L.latLng(C, C), {
+    interactive: false,
+    icon: L.divIcon({ className: "sys-label",
+                      html: esc(sys.name), iconSize: [0, 0] })
+  }));
+  /* planets (always visible) + children (zoom-gated) */
+  for (i = 0; i < list.length; i++) {
+    (function (place) {
+      var ll = PLACE_LL[place.id];
+      if (place.type === "planet") {
+        var circ = L.circleMarker(ll, {
+          radius: Math.max(4, place.r * 1.5),
+          color: "rgba(0,0,0,0.35)", weight: 1,
+          fillColor: place.color, fillOpacity: 1
+        });
+        circ.on("click", function () {
+          noteLayerTap();
+          focusBody(place);
+        });
+        systemLayer.addLayer(circ);
+        systemLayer.addLayer(L.marker(ll, {
+          interactive: false,
+          icon: L.divIcon({ className: "body-label",
+                            html: esc(place.name),
+                            iconSize: [0, 0] })
+        }));
+      } else if (place.type === "moon") {
+        var moon = L.circleMarker(ll, {
+          radius: 4, color: "rgba(0,0,0,0)",
+          fillColor: muted, fillOpacity: 1, weight: 0,
+          className: "child-shape"
+        });
+        moon.on("click", function () {
+          noteLayerTap();
+          focusPlace(place);
+        });
+        childLayer.addLayer(moon);
+        childLayer.addLayer(L.marker(ll, {
+          interactive: false,
+          icon: L.divIcon({ className: "child-icon",
+                            html: '<span class="place-label">' +
+                              esc(place.name) + "</span>",
+                            iconSize: [0, 0] })
+        }));
+      } else if (place.type === "jump point") {
+        var jp = L.circleMarker(ll, {
+          radius: 8, color: accent, weight: 2, fill: false,
+          dashArray: "3 3", className: "child-shape"
+        });
+        jp.on("click", function () {
+          noteLayerTap();
+          focusPlace(place);
+        });
+        childLayer.addLayer(jp);
+        childLayer.addLayer(L.marker(ll, {
+          interactive: false,
+          icon: L.divIcon({ className: "child-icon",
+                            html: '<span class="place-label">' +
+                              esc(place.name) + "</span>",
+                            iconSize: [0, 0] })
+        }));
+      } else {
+        /* station (diamond) or landing zone (square) */
+        var mk = L.marker(ll, { icon: childIcon(place) });
+        mk.on("click", function () {
+          noteLayerTap();
+          focusPlace(place);
+        });
+        childLayer.addLayer(mk);
+      }
+    })(list[i]);
+  }
+}
+
+/* ================= you-are-here + route ======================== */
+var lastInfo = null;
+var dynKey = "";
+function hereLatLng(info) {
+  if (!info.herePlace) return null;
+  var ll = PLACE_LL[info.herePlace.id];
+  if (!ll) return null;
+  /* Zoomed out, children are hidden: sit the pulse on the parent
+     planet so it is never lost. */
+  if (map.getZoom() < CHILD_ZOOM &&
+      info.herePlace.type !== "planet") {
+    var planet = planetOfPlace(info.herePlace);
+    if (planet && PLACE_LL[planet.id]) return PLACE_LL[planet.id];
+  }
+  return ll;
+}
+function refreshDyn() {
+  if (!lastInfo) return;
+  buildDyn(lastInfo);
+}
+function buildDyn(info) {
+  if (view.level === "galaxy") return;
+  var hll = hereLatLng(info);
+  var dll = info.destPlace ? PLACE_LL[info.destPlace.id] : null;
+  var key = (hll ? hll.lat + "," + hll.lng : "-") + ">" +
+            (info.destPlace ? info.destPlace.id : "-") + "|" +
+            (view.systemId || "");
+  if (key === dynKey) return;
+  dynKey = key;
+  dynLayer.clearLayers();
+  var accent = themeColor("--accent", "#7fd4ff");
+  if (hll && dll && info.destPlace &&
+      (!info.herePlace || info.herePlace.id !== info.destPlace.id)) {
+    dynLayer.addLayer(L.polyline([hll, dll], {
+      color: accent, weight: 2, dashArray: "8 8",
+      className: "route-line", interactive: false
+    }));
+    dynLayer.addLayer(L.circleMarker(dll, {
+      radius: (info.destPlace.r ? info.destPlace.r * 1.5 : 6) + 7,
+      color: accent, weight: 1.5, fill: false, interactive: false
+    }));
+  }
+  if (hll) {
+    dynLayer.addLayer(L.marker(hll, {
       interactive: false,
       icon: L.divIcon({
         className: "here-wrap",
@@ -468,22 +865,31 @@ function buildDyn(info) {
 }
 
 /* ================= markers ===================================== */
-let mapMarkers = [];
-let markersKey = "";
+var mapMarkers = [];
+var markersKey = "";
 function renderMarkerLayer() {
-  const key = mapMarkers.map((m) => m.id).join(",") + "|" +
-              (shownSystem || "");
+  if (view.level === "galaxy" || !view.systemId) {
+    if (markersKey !== "off") {
+      markersKey = "off";
+      markerLayer.clearLayers();
+    }
+    return;
+  }
+  var key = mapMarkers.map(function (m) { return m.id; }).join(",") +
+            "|" + view.systemId;
   if (key === markersKey) return;
   markersKey = key;
   markerLayer.clearLayers();
-  mapMarkers.forEach((mk, n) => {
-    if (mk.system && shownSystem && mk.system !== shownSystem)
-      return;
-    const b = mapResolve(shownSystem, mk.body || mk.zone);
-    if (!b) return;
-    const ll = latLng(b);
-    const off = L.latLng(ll.lat + b.r * 1.5 + 14 + (n % 5) * 7,
-                         ll.lng + b.r * 1.5 + 14 + (n % 5) * 7);
+  mapMarkers.forEach(function (mk, n) {
+    if (mk.system && mapNorm(mk.system) !== view.systemId) return;
+    var b = mapResolve(SYSTEM_BY_ID[view.systemId].name,
+                       mk.body || mk.zone);
+    if (!b || !PLACE_LL[b.id]) return;
+    var base = PLACE_LL[b.id];
+    var off = L.latLng(base.lat + (b.r ? b.r * 1.5 : 6) + 14 +
+                         (n % 5) * 7,
+                       base.lng + (b.r ? b.r * 1.5 : 6) + 14 +
+                         (n % 5) * 7);
     markerLayer.addLayer(L.marker(off, {
       interactive: false,
       icon: L.divIcon({ className: "mk-wrap",
@@ -493,116 +899,298 @@ function renderMarkerLayer() {
     markerLayer.addLayer(L.marker(off, {
       interactive: false,
       icon: L.divIcon({ className: "mk-label",
-                        html: mk.name, iconSize: [0, 0] })
+                        html: esc(mk.name), iconSize: [0, 0] })
     }));
   });
 }
 function renderMarkerList() {
-  const el = document.getElementById("marker-list");
+  var el = document.getElementById("marker-list");
   if (!mapMarkers.length) {
     el.innerHTML = '<div class="note">No markers yet. Mark where ' +
-      'you parked, a good mining spot, a place to come back to.</div>';
+      "you parked, a good mining spot, a place to come back to.</div>";
     return;
   }
   el.innerHTML = "";
-  for (const mk of mapMarkers) {
-    const row = document.createElement("div");
+  mapMarkers.forEach(function (mk) {
+    var row = document.createElement("div");
     row.className = "marker-row";
-    const parts = [];
+    var parts = [];
     if (mk.system) parts.push(mk.system);
     if (mk.body) parts.push(mk.body);
     if (mk.zone && mk.zone !== mk.body) parts.push(mk.zone);
-    const del = document.createElement("button");
-    del.type = "button"; del.className = "mdel"; del.textContent = "✕";
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "mdel";
+    del.textContent = "✕";
     del.title = "Delete marker";
-    del.addEventListener("click", () => deleteMarker(mk.id));
-    const nm = document.createElement("span");
-    nm.className = "mname"; nm.textContent = mk.name;
-    const wh = document.createElement("span");
-    wh.className = "mwhere"; wh.textContent = parts.join(" › ");
-    row.appendChild(del); row.appendChild(nm); row.appendChild(wh);
+    del.addEventListener("click", function () {
+      deleteMarker(mk.id);
+    });
+    var nm = document.createElement("span");
+    nm.className = "mname";
+    nm.textContent = mk.name;
+    var wh = document.createElement("span");
+    wh.className = "mwhere";
+    wh.textContent = parts.join(" › ");
+    row.appendChild(del);
+    row.appendChild(nm);
+    row.appendChild(wh);
     if (mk.note) {
-      const nt = document.createElement("div");
-      nt.className = "mnote"; nt.textContent = mk.note;
+      var nt = document.createElement("div");
+      nt.className = "mnote";
+      nt.textContent = mk.note;
       row.appendChild(nt);
     }
     el.appendChild(row);
+  });
+}
+function xhrJSON(method, url, body, cb) {
+  var xhr = new XMLHttpRequest();
+  xhr.open(method, url, true);
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
+    var data = null;
+    try { data = JSON.parse(xhr.responseText); } catch (e) {}
+    cb(xhr.status, data);
+  };
+  if (body) {
+    xhr.setRequestHeader("Content-Type", "application/json");
+    xhr.send(JSON.stringify(body));
+  } else {
+    xhr.send();
   }
 }
-async function loadMarkers() {
-  try {
-    const r = await fetch("/api/markers");
-    const data = await r.json();
-    if (data && data.markers) {
+function loadMarkers() {
+  xhrJSON("GET", "/api/markers", null, function (status, data) {
+    if (status === 200 && data && data.markers) {
       mapMarkers = data.markers;
       renderMarkerLayer();
       renderMarkerList();
     }
-  } catch (e) { /* bridge hiccup; next action retries */ }
+  });
 }
-async function deleteMarker(id) {
-  try {
-    const r = await fetch("/api/markers", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "delete", id })
+function deleteMarker(id) {
+  xhrJSON("POST", "/api/markers",
+    { action: "delete", id: id },
+    function (status, data) {
+      if (status === 200 && data && data.markers) {
+        mapMarkers = data.markers;
+        markersKey = "";
+        renderMarkerLayer();
+        renderMarkerList();
+      }
     });
-    const data = await r.json();
-    if (data && data.markers) {
-      mapMarkers = data.markers;
-      markersKey = "";           /* force layer rebuild */
-      renderMarkerLayer();
-      renderMarkerList();
-    }
-  } catch (e) { /* ignore */ }
 }
-let lastInfo = null;
 document.getElementById("marker-add").addEventListener("click",
-  async () => {
-    const info = lastInfo;
+  function () {
+    var info = lastInfo;
     if (!info || !info.loc || !info.loc.hierarchy ||
         !info.loc.hierarchy.length) return;
-    const names = info.loc.hierarchy.map((h) => h.name || "");
-    const input = document.getElementById("marker-name");
-    const name = input.value.trim() || info.hereName || "Marker";
-    try {
-      const r = await fetch("/api/markers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name,
-          system: info.system || names[0] || "",
-          body: info.hereBody ? info.hereBody.name
-                               : (names[1] || ""),
-          zone: names[names.length - 1] || "",
-          note: ""
-        })
-      });
-      const data = await r.json();
-      if (data && data.markers) {
+    var names = [];
+    for (var i = 0; i < info.loc.hierarchy.length; i++)
+      names.push(info.loc.hierarchy[i].name || "");
+    var input = document.getElementById("marker-name");
+    var name = input.value.replace(/^\s+|\s+$/g, "") ||
+               info.hereName || "Marker";
+    xhrJSON("POST", "/api/markers", {
+      name: name,
+      system: info.system || names[0] || "",
+      body: info.herePlace ? info.herePlace.name : (names[1] || ""),
+      zone: names[names.length - 1] || "",
+      note: ""
+    }, function (status, data) {
+      if (status === 200 && data && data.markers) {
         mapMarkers = data.markers;
         input.value = "";
         markersKey = "";
         renderMarkerLayer();
         renderMarkerList();
       }
-    } catch (e) { /* ignore */ }
+    });
   });
+</script>
+<script>
+"use strict";
+/* ================= navigation ================================== */
+function applyLayers() {
+  var want = view.level === "galaxy"
+    ? [galaxyLayer, galaxyDyn]
+    : [systemLayer, childLayer, dynLayer, markerLayer];
+  var all = [galaxyLayer, galaxyDyn, systemLayer, childLayer,
+             dynLayer, markerLayer];
+  for (var i = 0; i < all.length; i++) {
+    if (want.indexOf(all[i]) >= 0) {
+      if (!map.hasLayer(all[i])) map.addLayer(all[i]);
+    } else if (map.hasLayer(all[i])) {
+      map.removeLayer(all[i]);
+    }
+  }
+}
+function enterSystem(sysId) {
+  view.level = "system";
+  view.systemId = sysId;
+  view.bodyId = null;
+  view.placeId = null;
+  if (builtSystemId !== sysId) buildSystem(sysId);
+  applyLayers();
+  dynKey = "";
+  markersKey = "";
+  refreshDyn();
+  renderMarkerLayer();
+  map.flyToBounds(BOUNDS, { duration: 0.8 });
+  renderCrumbs();
+  setText("sysName", SYSTEM_BY_ID[sysId].name);
+}
+function focusBody(place) {
+  var sysId = systemOfPlace(place);
+  if (builtSystemId !== sysId) buildSystem(sysId);
+  view.level = "body";
+  view.systemId = sysId;
+  view.bodyId = place.id;
+  view.placeId = null;
+  applyLayers();
+  dynKey = "";
+  markersKey = "";
+  refreshDyn();
+  renderMarkerLayer();
+  map.flyTo(PLACE_LL[place.id], 1.75, { duration: 0.8 });
+  renderCrumbs();
+  setText("sysName", SYSTEM_BY_ID[sysId].name);
+}
+function focusPlace(place) {
+  var sysId = systemOfPlace(place);
+  var planet = planetOfPlace(place);
+  if (builtSystemId !== sysId) buildSystem(sysId);
+  view.level = "place";
+  view.systemId = sysId;
+  view.bodyId = planet ? planet.id : null;
+  view.placeId = place.id;
+  applyLayers();
+  dynKey = "";
+  markersKey = "";
+  refreshDyn();
+  renderMarkerLayer();
+  map.flyTo(PLACE_LL[place.id], 2.4, { duration: 0.8 });
+  renderCrumbs();
+  setText("sysName", SYSTEM_BY_ID[sysId].name);
+}
+function goGalaxy() {
+  view.level = "galaxy";
+  view.systemId = null;
+  view.bodyId = null;
+  view.placeId = null;
+  buildGalaxy();
+  applyLayers();
+  galaxyDynKey = "";
+  buildGalaxyDyn(lastInfo ? lastInfo.systemId : null);
+  map.flyToBounds(BOUNDS, { duration: 0.8 });
+  renderCrumbs();
+  setText("sysName", "Galaxy");
+}
+function backOne() {
+  if (view.level === "place" && view.bodyId)
+    focusBody(PLACE_BY_ID[view.bodyId]);
+  else if (view.level === "body")
+    enterSystem(view.systemId);
+  else if (view.level === "system")
+    goGalaxy();
+}
+/* A tap on empty chart space steps back out one level. Taps that
+   hit a place, and taps right after a drag, do not count. */
+map.on("click", function () {
+  var now = new Date().getTime();
+  if (now - lastLayerTapAt < 300 || now - lastDragEndAt < 300)
+    return;
+  if (view.level !== "galaxy") backOne();
+});
+
+/* ================= breadcrumbs ================================= */
+function renderCrumbs() {
+  var nav = document.getElementById("crumbs");
+  nav.innerHTML = "";
+  function crumb(label, current, fn) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "crumb" + (current ? " current" : "");
+    b.textContent = label;
+    if (fn) b.addEventListener("click", fn);
+    nav.appendChild(b);
+  }
+  function sep() {
+    var s = document.createElement("span");
+    s.className = "crumb-sep";
+    s.textContent = "›";
+    nav.appendChild(s);
+  }
+  crumb("Galaxy", view.level === "galaxy",
+        view.level === "galaxy" ? null : goGalaxy);
+  if (view.systemId) {
+    sep();
+    var sysId = view.systemId;
+    crumb(SYSTEM_BY_ID[sysId].name, view.level === "system",
+          view.level === "system" ? null
+            : function () { enterSystem(sysId); });
+    if (view.bodyId) {
+      sep();
+      var bodyId = view.bodyId;
+      crumb(PLACE_BY_ID[bodyId].name, view.level === "body",
+            view.level === "body" ? null
+              : function () { focusBody(PLACE_BY_ID[bodyId]); });
+      if (view.placeId) {
+        sep();
+        crumb(PLACE_BY_ID[view.placeId].name, true, null);
+      }
+    }
+  }
+  var back = document.createElement("button");
+  back.type = "button";
+  back.id = "backBtn";
+  back.textContent = "‹ Back";
+  if (view.level === "galaxy") back.disabled = true;
+  back.addEventListener("click", backOne);
+  nav.appendChild(back);
+}
+
+/* ================= system selector ============================= */
+function buildSysSeg() {
+  var seg = document.getElementById("sysseg");
+  MAP_UNIVERSE.systems.forEach(function (sys) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = sys.name;
+    b.id = "sysbtn-" + sys.id;
+    b.addEventListener("click", function () {
+      enterSystem(sys.id);
+    });
+    seg.appendChild(b);
+  });
+}
+var feedSystemId = "";
+function renderSysSeg(info) {
+  if (!info || info.systemId === feedSystemId) return;
+  feedSystemId = info.systemId;
+  for (var i = 0; i < MAP_UNIVERSE.systems.length; i++) {
+    var sys = MAP_UNIVERSE.systems[i];
+    var b = document.getElementById("sysbtn-" + sys.id);
+    if (b) b.className = sys.id === feedSystemId ? "feed-on" : "";
+  }
+}
 
 /* ================= readouts ==================================== */
-const setText = (id, txt) => {
-  const el = document.getElementById(id);
+function setText(id, txt) {
+  var el = document.getElementById(id);
   if (el && el.textContent !== txt) el.textContent = txt;
-};
+}
 function renderCards(frame, info) {
-  const names = [];
+  var names = [];
   if (info.loc && info.loc.hierarchy)
-    for (const h of info.loc.hierarchy) names.push(h.name || "");
+    for (var i = 0; i < info.loc.hierarchy.length; i++)
+      names.push(info.loc.hierarchy[i].name || "");
   setText("nav-loc", names.length ? names.join(" › ") : "—");
   setText("nav-jur", info.loc && info.loc.jurisdiction
     ? info.loc.jurisdiction : "—");
-  const arm = document.getElementById("nav-arm");
-  const armTxt = info.loc ? (info.loc.armistice ? "YES" : "NO") : "—";
+  var arm = document.getElementById("nav-arm");
+  var armTxt = info.loc ? (info.loc.armistice ? "YES" : "NO") : "—";
   if (arm.textContent !== armTxt) arm.textContent = armTxt;
   arm.className = "v" + (info.loc && info.loc.armistice
     ? " good" : "");
@@ -617,75 +1205,77 @@ function renderCards(frame, info) {
   setText("q-dist", info.quantum
     ? fmtDist(info.quantum.remaining_m) : "—");
   setText("q-state", frame && frame.quantum ? frame.quantum : "—");
-  setText("sysName", info.system || "Stanton");
   setText("shipName", frame && frame.ship ? frame.ship : "");
 }
-
-/* ================= connection pill ============================= */
 function setPill(frame) {
-  const state = frame && frame.conn_state ? frame.conn_state
+  var state = frame && frame.conn_state ? frame.conn_state
     : frame && frame.live ? "live" : "mock";
-  const cls = state === "live" ? "live"
+  var cls = state === "live" ? "live"
     : state === "connecting" ? "connecting"
     : state === "error" ? "error" : "mock";
-  const pill = document.getElementById("pill");
-  const want = "pill " + cls;
+  var pill = document.getElementById("pill");
+  var want = "pill " + cls;
   if (pill.className !== want) pill.className = want;
   setText("pillText", cls.toUpperCase());
 }
 
 /* ================= cross-device focus ========================== */
-let lastFocusN = 0;
-let focusHoldUntil = 0;
+var lastFocusN = 0;
 function handleFocus(frame) {
-  const f = frame && frame.map_focus;
+  var f = frame && frame.map_focus;
   if (!f || !f.n || f.n === lastFocusN) return;
   lastFocusN = f.n;
   if (!f.place) return;
-  const body = mapResolve(shownSystem, f.place) ||
-               mapResolve(null, f.place);
-  if (!body) return;
-  const sys = mapSystemOf(body.id);
-  if (sys && sys !== shownSystem) {
-    buildStatic(sys);
-    dynKey = "";                 /* force route/here rebuild */
-    if (lastInfo) buildDyn(lastInfo);
-    markersKey = "";
-    renderMarkerLayer();
-    /* Don't let the ship's own system snap the chart straight back. */
-    focusHoldUntil = Date.now() + 15000;
-  }
-  map.flyTo(latLng(body),
-            Math.max(map.getZoom(), 0.5),
-            { duration: 0.8 });
+  var place = mapResolve(null, f.place);
+  if (!place) return;
+  if (place.type === "planet") focusBody(place);
+  else focusPlace(place);
 }
 
 /* ================= stream ====================================== */
-const es = new EventSource("/api/telemetry");
-es.onmessage = (ev) => {
-  let frame;
+var prevShipSystemId = null;
+var es = new EventSource("/api/telemetry");
+es.onmessage = function (ev) {
+  var frame;
   try { frame = JSON.parse(ev.data); } catch (e) { return; }
-  lastInfo = navInfo(frame);
+  var info = navInfo(frame);
+  lastInfo = info;
   setPill(frame);
-  renderCards(frame, lastInfo);
-  if (lastInfo.system && lastInfo.system !== shownSystem &&
-      Date.now() > focusHoldUntil) {
-    buildStatic(lastInfo.system);
-    dynKey = "";
-    markersKey = "";
+  renderCards(frame, info);
+  renderSysSeg(info);
+  if (info.systemId !== prevShipSystemId) {
+    var prev = prevShipSystemId;
+    prevShipSystemId = info.systemId;
+    if (view.level === "galaxy") {
+      galaxyDynKey = "";
+      buildGalaxyDyn(info.systemId);
+    } else if (view.systemId === prev && info.systemId) {
+      /* the ship jumped systems while we were following it */
+      enterSystem(info.systemId);
+    }
   }
-  buildDyn(lastInfo);
-  renderMarkerLayer();
+  if (view.level !== "galaxy") {
+    if (view.systemId && builtSystemId !== view.systemId)
+      buildSystem(view.systemId);
+    refreshDyn();
+    renderMarkerLayer();
+  }
   handleFocus(frame);
 };
 
 /* Pause every CSS animation while hidden/minimised. */
-document.addEventListener("visibilitychange", () => {
+document.addEventListener("visibilitychange", function () {
   document.body.classList.toggle("paused", document.hidden);
 });
-window.addEventListener("resize", () => map.invalidateSize());
+window.addEventListener("resize", function () {
+  map.invalidateSize();
+});
 
-buildStatic("Stanton");
+/* ================= boot ======================================== */
+buildGalaxy();
+applyLayers();
+renderCrumbs();
+buildSysSeg();
 loadMarkers();
 </script>
 </body>
