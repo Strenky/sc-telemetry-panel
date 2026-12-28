@@ -66,6 +66,21 @@
   }
   body.editing { padding-top: 92px; }
 
+  /* ---- real buttons everywhere: reset, focus ring, icons ---- */
+  button {
+    font: inherit; color: inherit; background: none; border: 0;
+    padding: 0; margin: 0; appearance: none; -webkit-appearance: none;
+    cursor: pointer; text-align: inherit;
+  }
+  button:focus {
+    outline: 2px solid rgb(127, 212, 255); outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .icon { width: 15px; height: 15px; fill: currentColor; vertical-align: -2px; }
+  .bar-btn .icon { width: 16px; height: 16px; vertical-align: -3px; }
+  .sctl .icon, .btn .ectl .icon { width: 13px; height: 13px; vertical-align: -2px; }
+  .mdel .icon { width: 14px; height: 14px; vertical-align: -2px; }
+
   /* ---- slim top bar (~40px) ---- */
   #topbar {
     position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 40;
@@ -123,41 +138,120 @@
     border-radius: 4px; border-radius: var(--radius-sm); font-size: 12px; font-size: var(--text-sm); cursor: pointer; letter-spacing: 0;
     text-transform: none; vertical-align: middle;
   }
-  .sctl.danger { color: rgb(255, 157, 106); color: var(--warning); border-color: rgb(107, 52, 16); border-color: var(--border-strong); }
-  .grid { overflow: hidden; margin-right: -6px; }
+  .sctl.danger { color: rgb(255, 106, 106); color: var(--danger); border-color: rgb(255, 106, 106); border-color: var(--danger); }
+  /* Tile layout: CSS grid where supported; the float widths are the
+     fallback for browsers without grid (older iPad Safari). */
+  @supports not (display: grid) {
+    .grid { overflow: hidden; margin-right: -6px; }
+    .grid .btn { float: left; width: 31.5%; margin: 0 6px 8px 0; }
+    .grid.cols2 .btn { width: 48.5%; }
+    .grid.cols3 .btn { width: 31.5%; }
+    .grid.cols4 .btn { width: 23.5%; }
+    .grid.cols5 .btn { width: 18.5%; }
+    .grid.cols6 .btn { width: 15.2%; }
+  }
+  @supports (display: grid) {
+    .grid { display: grid; gap: 8px; gap: var(--space-2); margin: 0 0 2px 0; }
+    .grid.cols2 { grid-template-columns: repeat(2, 1fr); }
+    .grid.cols3 { grid-template-columns: repeat(3, 1fr); }
+    .grid.cols4 { grid-template-columns: repeat(4, 1fr); }
+    .grid.cols5 { grid-template-columns: repeat(5, 1fr); }
+    .grid.cols6 { grid-template-columns: repeat(6, 1fr); }
+  }
   .btn {
-    position: relative; float: left; width: 31.5%; min-height: 64px;
-    margin: 0 6px 8px 0; padding: 10px 3px;
-    background: rgb(13, 31, 45); background: var(--surface-3); color: rgb(223, 242, 255); color: var(--text-primary);
+    position: relative; width: 100%; min-height: 76px; overflow: hidden;
+    padding: 10px 3px 14px 3px;
+    background: rgb(12, 26, 38); background: var(--surface-2);
+    background-image: -webkit-gradient(linear, left top, left bottom, from(rgba(255, 255, 255, 0.05)), to(rgba(255, 255, 255, 0)));
+    background-image: linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0));
+    color: rgb(223, 242, 255); color: var(--text-primary);
     border: 1px solid rgb(42, 80, 107); border: 1px solid var(--border-strong); border-radius: 8px; border-radius: var(--radius-md);
+    -webkit-box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
     font-size: 14px; font-size: var(--text-md); text-align: center; cursor: pointer;
     display: -webkit-flex; display: flex;
     -webkit-flex-wrap: wrap; flex-wrap: wrap;
     -webkit-align-items: center; align-items: center;
     -webkit-justify-content: center; justify-content: center;
     -webkit-align-content: center; align-content: center;
+    -webkit-transition: -webkit-transform 120ms; transition: transform 120ms;
+    -webkit-transition: -webkit-transform var(--dur-fast) var(--ease);
+    transition: transform var(--dur-fast) var(--ease);
   }
-  .grid.cols2 .btn { width: 48.5%; }
-  .grid.cols3 .btn { width: 31.5%; }
-  .grid.cols4 .btn { width: 23.5%; }
-  .grid.cols5 .btn { width: 18.5%; }
-  .grid.cols6 .btn { width: 15.2%; }
-  .btn:active { background: rgb(29, 90, 133); background: var(--accent-soft); }
+  .btn:active {
+    background: rgb(8, 19, 28); background: var(--surface-1);
+    -webkit-transform: scale(0.97); transform: scale(0.97);
+  }
   .btn .blabel { display: block; padding: 0 2px; }
   .btn .badge {
-    position: absolute; top: 4px; right: 6px; font-size: 11px; font-size: var(--text-xs);
+    position: absolute; top: 5px; right: 5px; font-size: 11px; font-size: var(--text-xs);
     color: rgb(255, 215, 106); color: var(--warning); font-weight: bold;
+    background: rgb(8, 19, 28); background: var(--surface-1);
+    border: 1px solid rgb(42, 80, 107); border: 1px solid var(--border-strong);
+    border-radius: 999px; padding: 1px 7px;
   }
-  .btn.on { background: rgb(15, 61, 36); background: var(--success-soft); border-color: rgb(74, 222, 128); border-color: var(--success); color: rgb(234, 255, 241); color: var(--text-primary); }
-  .btn.off { opacity: 0.78; }
+  .btn .badge:empty { display: none; }
+  .btn .holdtag {
+    position: absolute; top: 5px; left: 5px; font-size: 10px; font-size: var(--text-xs);
+    letter-spacing: 1px; color: rgb(255, 215, 106); color: var(--warning);
+    border: 1px solid rgb(255, 215, 106); border: 1px solid var(--warning);
+    border-radius: 999px; padding: 1px 6px;
+  }
+  /* state light: a 4px bar along the bottom edge, readable across the desk */
+  .btn .statebar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 4px;
+    background: rgb(42, 80, 107); background: var(--border-strong);
+  }
+  .btn .sfill {
+    display: none; height: 100%; width: 0;
+    background: rgb(127, 212, 255); background: var(--accent);
+  }
+  .btn.prog .sfill { display: block; }
+  .btn.on {
+    background: rgb(20, 64, 94); background: var(--accent-soft);
+    border-color: rgb(127, 212, 255); border-color: var(--accent);
+    color: rgb(234, 255, 241); color: var(--text-primary);
+  }
+  .btn.on .statebar {
+    background: rgb(127, 212, 255); background: var(--accent);
+    -webkit-box-shadow: 0 0 8px rgba(127, 212, 255, 0.8);
+    box-shadow: 0 0 8px rgba(127, 212, 255, 0.8);
+  }
+  .btn.off { color: rgb(183, 210, 226); color: var(--text-secondary); }
   .btn.transition {
-    border-color: rgb(255, 176, 32); border-color: var(--warning); color: rgb(255, 215, 106); color: var(--warning);
-    -webkit-animation: tpulse 1s infinite; animation: tpulse 1s infinite;
+    border-color: rgb(255, 215, 106); border-color: var(--warning);
+    color: rgb(255, 215, 106); color: var(--warning);
   }
-  @-webkit-keyframes tpulse { 0%,100% { background: rgb(13, 31, 45); background: var(--surface-3); } 50% { background: rgb(74, 50, 0); background: var(--warning-soft); } }
-  @keyframes tpulse { 0%,100% { background: rgb(13, 31, 45); background: var(--surface-3); } 50% { background: rgb(74, 50, 0); background: var(--warning-soft); } }
-  .btn.unavailable { opacity: 0.35; }
-  .btn.fired { background: rgb(20, 83, 45); background: var(--success-soft); border-color: rgb(74, 222, 128); border-color: var(--success); }
+  .btn.transition .statebar {
+    background: rgb(255, 215, 106); background: var(--warning);
+    -webkit-animation: barpulse 1s infinite; animation: barpulse 1s infinite;
+  }
+  @-webkit-keyframes barpulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  @keyframes barpulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+  /* spool progress replaces the pulse (placed after it so it wins) */
+  .btn.prog .statebar { -webkit-animation: none; animation: none; }
+  .btn.unavailable {
+    opacity: 0.4; cursor: default;
+    background-image: -webkit-repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 6px, rgba(255, 255, 255, 0) 6px, rgba(255, 255, 255, 0) 12px);
+    background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.05) 0px, rgba(255, 255, 255, 0.05) 6px, rgba(255, 255, 255, 0) 6px, rgba(255, 255, 255, 0) 12px);
+  }
+  .btn.fired {
+    -webkit-animation: firedring 400ms ease-out; animation: firedring 400ms ease-out;
+  }
+  @-webkit-keyframes firedring {
+    0% { -webkit-box-shadow: 0 0 0 0 rgba(127, 212, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07); box-shadow: 0 0 0 0 rgba(127, 212, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+    100% { -webkit-box-shadow: 0 0 0 12px rgba(127, 212, 255, 0), inset 0 1px 0 rgba(255, 255, 255, 0.07); box-shadow: 0 0 0 12px rgba(127, 212, 255, 0), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+  }
+  @keyframes firedring {
+    0% { box-shadow: 0 0 0 0 rgba(127, 212, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+    100% { box-shadow: 0 0 0 12px rgba(127, 212, 255, 0), inset 0 1px 0 rgba(255, 255, 255, 0.07); }
+  }
+  .btn.danger-act {
+    border-color: rgb(255, 106, 106); border-color: var(--danger);
+    -webkit-box-shadow: inset 3px 0 0 rgb(255, 106, 106), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    box-shadow: inset 3px 0 0 rgb(255, 106, 106), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    box-shadow: inset 3px 0 0 var(--danger), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  }
   .btn.editing { border-style: dashed; cursor: default; }
   .btn.missing { opacity: 0.5; border-color: rgb(107, 52, 16); border-color: var(--border-strong); color: rgb(255, 157, 106); color: var(--warning); }
   .btn .ectl {
@@ -165,10 +259,10 @@
     background: rgb(10, 20, 29); background: var(--surface-1); color: rgb(159, 185, 201); color: var(--text-secondary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
     border-radius: 4px; border-radius: var(--radius-sm); font-size: 13px; font-size: var(--text-sm); cursor: pointer;
   }
-  .btn .ectl.danger { color: rgb(255, 157, 106); color: var(--warning); border-color: rgb(107, 52, 16); border-color: var(--border-strong); }
+  .btn .ectl.danger { color: rgb(255, 106, 106); color: var(--danger); border-color: rgb(255, 106, 106); border-color: var(--danger); }
   .addbtn {
     display: inline-block; padding: 10px 16px; margin: 4px 0 10px 0;
-    background: rgb(13, 26, 36); background: var(--surface-2); color: rgb(127, 212, 255); color: var(--accent); border: 1px dashed rgb(35, 70, 92); border: 1px dashed var(--border-strong);
+    background: rgb(8, 19, 28); background: var(--surface-1); color: rgb(127, 212, 255); color: var(--accent); border: 1px dashed rgb(35, 70, 92); border: 1px dashed var(--border-strong);
     border-radius: 6px; border-radius: var(--radius-sm); font-size: 13px; font-size: var(--text-sm); cursor: pointer;
   }
 
@@ -200,6 +294,7 @@
   .checkrow input { margin-right: 8px; }
   .hint { font-size: 11px; font-size: var(--text-xs); color: rgb(95, 124, 140); color: var(--text-muted); margin-top: 6px; line-height: 1.5; }
   .prof-row {
+    display: block; width: 100%; text-align: left;
     padding: 10px 10px; margin: 0 0 6px 0; background: rgb(13, 26, 36); background: var(--surface-2);
     border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong); border-radius: 6px; border-radius: var(--radius-sm); font-size: 13px; font-size: var(--text-sm);
     color: rgb(159, 185, 201); color: var(--text-secondary); cursor: pointer; overflow: hidden;
@@ -220,11 +315,11 @@
   #cfg-status.live { color: rgb(74, 222, 128); color: var(--success); }
   .ship-btn {
     display: inline-block; padding: 9px 14px; margin: 0 6px 6px 0;
-    background: rgb(13, 26, 36); background: var(--surface-2); color: rgb(159, 185, 201); color: var(--text-secondary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
+    background: rgb(8, 19, 28); background: var(--surface-1); color: rgb(159, 185, 201); color: var(--text-secondary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
     border-radius: 6px; border-radius: var(--radius-sm); font-size: 13px; font-size: var(--text-sm); cursor: pointer;
   }
   .ship-btn.active { background: rgb(20, 64, 94); background: var(--accent-soft); color: rgb(255, 255, 255); color: var(--text-primary); border-color: rgb(127, 212, 255); border-color: var(--accent); }
-  .ship-btn.danger { color: rgb(255, 157, 106); color: var(--warning); border-color: rgb(107, 52, 16); border-color: var(--border-strong); }
+  .ship-btn.danger { color: rgb(255, 106, 106); color: var(--danger); border-color: rgb(255, 106, 106); border-color: var(--danger); }
 
   /* ---- MFD tab page (read-only ship displays) ---- */
   #mfd {
@@ -275,7 +370,7 @@
   .marker-row .mnote { color: rgb(95, 124, 140); color: var(--text-muted); font-size: 12px; font-size: var(--text-sm); }
   .marker-row .mdel {
     float: right; color: rgb(255, 157, 106); color: var(--warning); cursor: pointer; font-size: 15px; font-size: var(--text-md);
-    padding: 0 4px;
+    padding: 2px 6px;
   }
   #marker-name {
     background: rgb(5, 8, 12); background: var(--bg); color: rgb(234, 247, 255); color: var(--text-primary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
@@ -384,6 +479,7 @@
     margin-bottom: 10px;
   }
   .pick-item {
+    display: block; width: 100%; text-align: left;
     padding: 10px; margin: 0 0 6px 0; background: rgb(13, 26, 36); background: var(--surface-2);
     border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong); border-radius: 6px; border-radius: var(--radius-sm); font-size: 13px; font-size: var(--text-sm);
     color: rgb(223, 242, 255); color: var(--text-primary); cursor: pointer;
@@ -432,20 +528,34 @@
 </head>
 <body class="tab-controls">
 
+<svg width="0" height="0" style="position:absolute; overflow:hidden;" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><rect x="10.8" y="1.6" width="2.4" height="5"/><rect x="10.8" y="1.6" width="2.4" height="5" transform="rotate(45 12 12)"/><rect x="10.8" y="1.6" width="2.4" height="5" transform="rotate(90 12 12)"/><rect x="10.8" y="1.6" width="2.4" height="5" transform="rotate(135 12 12)"/><rect x="10.8" y="1.6" width="2.4" height="5" transform="rotate(180 12 12)"/><rect x="10.8" y="1.6" width="2.4" height="5" transform="rotate(225 12 12)"/><rect x="10.8" y="1.6" width="2.4" height="5" transform="rotate(270 12 12)"/><rect x="10.8" y="1.6" width="2.4" height="5" transform="rotate(315 12 12)"/><path fill-rule="evenodd" d="M12 6.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11zm0 2.2a3.3 3.3 0 1 1 0 6.6 3.3 3.3 0 0 1 0-6.6z"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+  <symbol id="i-fs" viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 6l6 7H6z"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 18l-6-7h12z"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M6 12l7-6v12z"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M18 12l-7 6V6z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
+</svg>
+
 <div id="topbar">
   <span class="dot" id="connDot"></span><span id="barShip">&mdash;</span><span id="barProfile"></span><span id="barStats"></span>
-  <span class="bar-btn" id="drawerBtn" title="Settings">&#9881;</span>
-  <span class="bar-btn" id="editBtn" title="Edit layout">&#9998;</span>
-  <span class="bar-btn" id="fsBtn" title="Toggle full screen">&#9974;</span>
+  <button type="button" class="bar-btn" id="drawerBtn" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use xlink:href="#i-gear" href="#i-gear"></use></svg></button>
+  <button type="button" class="bar-btn" id="editBtn" title="Edit layout" aria-label="Edit layout"><svg class="icon" aria-hidden="true"><use xlink:href="#i-pencil" href="#i-pencil"></use></svg></button>
+  <button type="button" class="bar-btn" id="fsBtn" title="Toggle full screen" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use xlink:href="#i-fs" href="#i-fs"></use></svg></button>
 </div>
 
 <div id="tabbar">
-  <span class="tab active" id="tab-controls">CONTROLS</span><span class="tab" id="tab-mfd">MFD</span><span class="tab" id="tab-map">MAP &amp; CHARTING</span>
+  <button type="button" class="tab active" id="tab-controls">CONTROLS</button><button type="button" class="tab" id="tab-mfd">MFD</button><button type="button" class="tab" id="tab-map">MAP &amp; CHARTING</button>
 </div>
 
 <div id="editbar">
   <span>EDITING &mdash; tiles won&rsquo;t fire; changes save automatically</span>
-  <span class="bar-btn" id="editDone">Done</span>
+  <button type="button" class="bar-btn" id="editDone">Done</button>
 </div>
 
 <div class="status" id="statusStrip" style="display:none;">
@@ -459,17 +569,17 @@
 </div>
 
 <div id="sections"></div>
-<div id="addSectionRow" style="display:none;"><span class="addbtn" id="addSectionBtn">+ Add section</span></div>
+<div id="addSectionRow" style="display:none;"><button type="button" class="addbtn" id="addSectionBtn"><svg class="icon" aria-hidden="true"><use xlink:href="#i-plus" href="#i-plus"></use></svg> Add section</button></div>
 
 <div id="scrim"></div>
 
 <div id="drawer">
-  <div class="drawer-head">PANEL<span class="bar-btn" id="drawerClose">&#10005;</span></div>
+  <div class="drawer-head">PANEL<button type="button" class="bar-btn" id="drawerClose" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use xlink:href="#i-close" href="#i-close"></use></svg></button></div>
 
   <div class="drawer-sec">PROFILE</div>
   <label class="checkrow"><input type="checkbox" id="opt-autofollow"> Auto-follow ship</label>
   <div id="profileList"></div>
-  <span class="addbtn" id="addProfileBtn">+ Add profile (copy current)</span>
+  <button type="button" class="addbtn" id="addProfileBtn"><svg class="icon" aria-hidden="true"><use xlink:href="#i-plus" href="#i-plus"></use></svg> Add profile (copy current)</button>
 
   <div class="drawer-sec">DISPLAY</div>
   <label class="checkrow"><input type="checkbox" id="opt-statusstrip"> Status strip</label>
@@ -477,13 +587,13 @@
 
   <div class="drawer-sec">SECTIONS ON THIS SCREEN</div>
   <div id="sectionPicker"></div>
-  <span class="addbtn" id="showAllSectionsBtn">Show all</span>
+  <button type="button" class="addbtn" id="showAllSectionsBtn">Show all</button>
   <div class="hint">Pick which sections of the current profile this screen shows. Saved on this device only, never in the shared layout &mdash; other screens keep their own choice. Edit mode always shows every section.</div>
 
   <div class="drawer-sec">MOCK SHIP</div>
   <div>
-    <span class="ship-btn" id="ship-galaxy">RSI Galaxy</span>
-    <span class="ship-btn" id="ship-mole">Argo MOLE</span>
+    <button type="button" class="ship-btn" id="ship-galaxy">RSI Galaxy</button>
+    <button type="button" class="ship-btn" id="ship-mole">Argo MOLE</button>
   </div>
   <div class="hint">Only affects the bridge&rsquo;s mock data; ignored while live.</div>
 
@@ -491,11 +601,11 @@
   <div class="settings">
     <label>GAME PC</label><input id="cfg-host" type="text" autocomplete="off">
     <label>PORT</label><input id="cfg-port" type="number" autocomplete="off">
-    <div class="rowbtns"><span class="ship-btn" id="cfg-btn">Connect</span></div>
+    <div class="rowbtns"><button type="button" class="ship-btn" id="cfg-btn">Connect</button></div>
     <label>PASSPHRASE</label><input id="cfg-pass" type="password" autocomplete="off" placeholder="Leave blank to keep saved">
     <div class="rowbtns">
-      <span class="ship-btn" id="cfg-save">Save</span>
-      <span class="ship-btn" id="cfg-clear">Clear</span>
+      <button type="button" class="ship-btn" id="cfg-save">Save</button>
+      <button type="button" class="ship-btn" id="cfg-clear">Clear</button>
       <span id="cfg-pass-state"></span>
     </div>
     <div id="cfg-status">Connection: &hellip;</div>
@@ -503,7 +613,7 @@
 </div>
 
 <div id="mfd">
-  <div class="drawer-head">MFD &mdash; SHIP DISPLAYS<span class="bar-btn" id="mfdClose">&#10005;</span></div>
+  <div class="drawer-head">MFD &mdash; SHIP DISPLAYS<button type="button" class="bar-btn" id="mfdClose" aria-label="Close MFD"><svg class="icon" aria-hidden="true"><use xlink:href="#i-close" href="#i-close"></use></svg></button></div>
   <div id="mfd-conn">NO DATA</div>
   <div id="mfd-noship">NO SHIP ACTIVE<div class="sub">The game is connected but is not sending a ship right now. The displays come back when you are in one.</div></div>
   <div class="mfd-grid" id="mfd-grid">
@@ -589,7 +699,7 @@
       <div class="mfd-head">MARKERS</div>
       <div id="marker-list"></div>
       <input id="marker-name" type="text" autocomplete="off" placeholder="Marker name (blank = place name)">
-      <span class="ship-btn" id="marker-add">+ Mark current location</span>
+      <button type="button" class="ship-btn" id="marker-add"><svg class="icon" aria-hidden="true"><use xlink:href="#i-pin" href="#i-pin"></use></svg> Mark current location</button>
     </div>
   </div>
   <div class="map-note">Schematic chart: bodies are placed by orbit, not to scale, and do not move. The game feed names where you are (system, body, zone) but gives no coordinates, so your position is plotted on your current body and markers are pinned to theirs.</div>
@@ -597,7 +707,7 @@
 
 <div id="picker" class="modal">
   <div class="modal-card">
-    <div class="modal-head"><span id="pickerTitle">Add button</span><span class="bar-btn" id="pickerClose">&#10005;</span></div>
+    <div class="modal-head"><span id="pickerTitle">Add button</span><button type="button" class="bar-btn" id="pickerClose" aria-label="Close picker"><svg class="icon" aria-hidden="true"><use xlink:href="#i-close" href="#i-close"></use></svg></button></div>
     <input id="pickerSearch" type="text" autocomplete="off" placeholder="Search actions&hellip;">
     <div id="pickerBody"></div>
   </div>
@@ -605,7 +715,7 @@
 
 <div id="tileEditor" class="modal">
   <div class="modal-card">
-    <div class="modal-head"><span>Edit button</span><span class="bar-btn" id="teClose">&#10005;</span></div>
+    <div class="modal-head"><span>Edit button</span><button type="button" class="bar-btn" id="teClose" aria-label="Close editor"><svg class="icon" aria-hidden="true"><use xlink:href="#i-close" href="#i-close"></use></svg></button></div>
     <div class="te-row"><label>LABEL</label><input id="te-label" type="text"></div>
     <div class="te-row"><label>ACTION</label><span id="te-action"></span></div>
     <div class="te-row" id="te-holdwarn" style="display:none;">This action is hold-to-run; a state binding won&rsquo;t latch.</div>
@@ -614,8 +724,8 @@
     <div class="te-row"><span class="checkrow"><label><input type="checkbox" id="te-invert"> Invert state (tile lit when the bound state is off)</label></span></div>
     <div class="te-row"><label>MOVE TO SECTION</label><select id="te-section"></select></div>
     <div class="te-row">
-      <span class="ship-btn" id="te-apply">Apply</span>
-      <span class="ship-btn danger" id="te-delete">Delete button</span>
+      <button type="button" class="ship-btn" id="te-apply">Apply</button>
+      <button type="button" class="ship-btn danger" id="te-delete">Delete button</button>
     </div>
   </div>
 </div>
@@ -627,6 +737,17 @@
 function esc(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;")
     .replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function icon(name) {
+  return '<svg class="icon" aria-hidden="true"><use xlink:href="#i-' +
+    name + '" href="#i-' + name + '"></use></svg>';
+}
+function isDangerAction(btn, act) {
+  var s = String((btn && btn.action) || "") + " " +
+    String(act ? (act.id || "") + " " + (act.label || "") : "");
+  s = s.toLowerCase();
+  return s.indexOf("jettison") >= 0 || s.indexOf("eject") >= 0 ||
+    s.indexOf("destruct") >= 0;
 }
 function post(path, obj, cb) {
   var xhr = new XMLHttpRequest();
@@ -1155,29 +1276,40 @@ function renderSections() {
     html += '<div class="group-title"><span class="stitle">' +
       esc(sec.title) + "</span>";
     if (editMode) {
-      html += '<span class="sctl" data-sop="up" data-si="' + si + '">&#8593;</span>' +
-        '<span class="sctl" data-sop="down" data-si="' + si + '">&#8595;</span>' +
-        '<span class="sctl" data-sop="rename" data-si="' + si + '">Rename</span>' +
-        '<span class="sctl" data-sop="cols" data-si="' + si + '">' +
-          sec.columns + ' col</span>' +
-        '<span class="sctl" data-sop="addbtn" data-si="' + si + '">+ Button</span>' +
-        '<span class="sctl danger" data-sop="del" data-si="' + si + '">&#10005;</span>';
+      html += '<button type="button" class="sctl" data-sop="up" data-si="' +
+          si + '" aria-label="Move section up">' + icon("up") + '</button>' +
+        '<button type="button" class="sctl" data-sop="down" data-si="' +
+          si + '" aria-label="Move section down">' + icon("down") + '</button>' +
+        '<button type="button" class="sctl" data-sop="rename" data-si="' +
+          si + '">Rename</button>' +
+        '<button type="button" class="sctl" data-sop="cols" data-si="' +
+          si + '">' + sec.columns + ' col</button>' +
+        '<button type="button" class="sctl" data-sop="addbtn" data-si="' +
+          si + '">' + icon("plus") + ' Button</button>' +
+        '<button type="button" class="sctl danger" data-sop="del" data-si="' +
+          si + '" aria-label="Delete section">' + icon("trash") + '</button>';
     }
     html += '</div><div class="grid cols' + sec.columns + '">';
     for (var bi = 0; bi < sec.buttons.length; bi++) {
       var btn = sec.buttons[bi];
       var act = resolveAction(btn);
       if (!act && !editMode) continue;   // missing in Use mode: skip
-      html += '<div class="btn" data-si="' + si + '" data-bi="' + bi + '">' +
+      /* Tiles are real buttons in Use mode. In Edit mode a tile never
+         fires and carries edit controls, which cannot nest inside a
+         <button>, so there it renders as a plain container div. */
+      html += (editMode ? '<div class="btn"' : '<button type="button" class="btn"') +
+        ' data-tile="1" data-si="' + si + '" data-bi="' + bi + '">' +
         '<span class="blabel">' + esc(btn.label || (act ? act.label : btn.action)) + '</span>' +
         '<span class="badge"></span>';
+      if (act && act.holdable) html += '<span class="holdtag">HOLD</span>';
+      html += '<span class="statebar"><span class="sfill"></span></span>';
       if (editMode) {
-        html += '<span class="ectl" data-op="left">&#9664;</span>' +
-          '<span class="ectl" data-op="right">&#9654;</span>' +
-          '<span class="ectl danger" data-op="del">&#10005;</span>';
+        html += '<button type="button" class="ectl" data-op="left" aria-label="Move button left">' + icon("left") + '</button>' +
+          '<button type="button" class="ectl" data-op="right" aria-label="Move button right">' + icon("right") + '</button>' +
+          '<button type="button" class="ectl danger" data-op="del" aria-label="Delete button">' + icon("trash") + '</button>';
         if (!act) html += '<div style="font-size:11px;">missing in game</div>';
       }
-      html += "</div>";
+      html += editMode ? "</div>" : "</button>";
     }
     html += "</div>";
   }
@@ -1194,33 +1326,49 @@ function renderSections() {
       .buttons[parseInt(el.getAttribute("data-bi"), 10)];
     tiles.push({
       el: el, btn: b, fired: false, missing: !resolveAction(b),
-      badgeEl: el.getElementsByClassName("badge")[0] || null
+      danger: isDangerAction(b, resolveAction(b)),
+      badgeEl: el.getElementsByClassName("badge")[0] || null,
+      fillEl: el.getElementsByClassName("sfill")[0] || null
     });
   }
   applyStates();
 }
 
-/* Tile clicks + edit controls, via delegation. In Use mode a tile tap
-   fires; in Edit mode NOTHING fires — controls only exist in Edit mode
-   and tile taps open the editor instead. */
-document.getElementById("sections").onclick = function (ev) {
-  var t = ev.target || ev.srcElement;
-  if (!t || !t.getAttribute) return;
-  var sop = t.getAttribute("data-sop");
-  if (sop && editMode) {
-    sectionOp(sop, parseInt(t.getAttribute("data-si"), 10));
-    return;
-  }
-  var op = t.getAttribute("data-op");
-  var node = t;
-  while (node && !(node.className && String(node.className).indexOf("btn") >= 0
-                   && node.getAttribute && node.getAttribute("data-si") !== null)) {
+/* Tile clicks + edit controls, via delegation. Tiles are found by
+   their data-tile attribute (never by class name: .bar-btn and
+   .ship-btn contain "btn" too). In Use mode a tile tap fires; in Edit
+   mode NOTHING fires — controls only exist in Edit mode and tile taps
+   open the editor instead. Clicks may land on the SVG icon inside a
+   control, so ops are looked up walking up from the target. */
+function closestAttr(node, attr) {
+  while (node && node.getAttribute) {
+    if (node.getAttribute(attr) !== null) return node;
     node = node.parentNode;
   }
+  return null;
+}
+document.getElementById("sections").onclick = function (ev) {
+  var t = ev.target || ev.srcElement;
+  if (!t) return;
+  var sopNode = closestAttr(t, "data-sop");
+  if (sopNode && editMode) {
+    sectionOp(sopNode.getAttribute("data-sop"),
+              parseInt(sopNode.getAttribute("data-si"), 10));
+    return;
+  }
+  var node = closestAttr(t, "data-tile");
   if (!node) return;
   var si = parseInt(node.getAttribute("data-si"), 10);
   var bi = parseInt(node.getAttribute("data-bi"), 10);
   if (editMode) {
+    var opNode = t, op = null;
+    while (opNode && opNode !== node) {
+      if (opNode.getAttribute && opNode.getAttribute("data-op")) {
+        op = opNode.getAttribute("data-op");
+        break;
+      }
+      opNode = opNode.parentNode;
+    }
     if (op === "left") { moveButton(si, bi, -1); return; }
     if (op === "right") { moveButton(si, bi, 1); return; }
     if (op === "del") { removeButton(si, bi); return; }
@@ -1302,11 +1450,43 @@ function stateClassFor(btn, states) {
 function applyTileState(reg) {
   var cls = "btn";
   if (editMode) cls += " editing";
-  var sc = stateClassFor(reg.btn, lastFrame ? lastFrame.states : null);
+  var states = lastFrame ? lastFrame.states : null;
+  var sc = stateClassFor(reg.btn, states);
   if (sc.cls) cls += " " + sc.cls;
   if (reg.fired) cls += " fired";
   if (reg.missing && editMode) cls += " missing";
+  if (reg.danger) cls += " danger-act";
+  /* Quantum spool progress: while a quantum-bound tile is in
+     transition, the state light becomes a thin progress bar fed by
+     vehicle.quantum.spool_ratio instead of pulsing. */
+  var pct = null;
+  if (sc.cls === "transition" && states) {
+    var key = reg.btn.state;
+    if (!key) {
+      var der = derivedBinding(reg.btn);
+      if (der) key = der[0];
+    }
+    var ratio = states["vehicle.quantum.spool_ratio"];
+    if (key && key.indexOf("quantum") >= 0 &&
+        typeof ratio === "number") {
+      pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+      cls += " prog";
+    }
+  }
   reg.el.className = cls;
+  if (reg.fillEl) reg.fillEl.style.width = (pct === null ? "" : pct + "%");
+  if (reg.el.tagName === "BUTTON") {
+    if (sc.cls === "on") reg.el.setAttribute("aria-pressed", "true");
+    else if (sc.cls === "off") reg.el.setAttribute("aria-pressed", "false");
+    else reg.el.removeAttribute("aria-pressed");
+    if (sc.cls === "unavailable") {
+      reg.el.disabled = true;
+      reg.el.setAttribute("aria-disabled", "true");
+    } else {
+      reg.el.disabled = false;
+      reg.el.removeAttribute("aria-disabled");
+    }
+  }
   if (reg.badgeEl) {
     reg.badgeEl.innerHTML = (sc.badge !== null && sc.badge !== undefined)
       ? String(sc.badge) : "";
@@ -1449,10 +1629,10 @@ function renderPicker() {
     for (var j = 0; j < list.length; j++) {
       if (inProfile(list[j].id)) continue;
       if (!pickerMatches(list[j], g, q)) continue;
-      html += '<div class="pick-item" data-pick="' + esc(list[j].id) + '">' +
+      html += '<button type="button" class="pick-item" data-pick="' + esc(list[j].id) + '">' +
         esc(list[j].label) +
         (list[j].holdable ? ' <span class="grp">hold</span>' : "") +
-        "</div>";
+        "</button>";
     }
   }
   if (!html) {
@@ -1597,19 +1777,19 @@ function renderDrawerProfiles() {
   var box = document.getElementById("profileList");
   if (!layout) { box.innerHTML = ""; return; }
   var html = "";
-  html += '<div class="prof-row' + (!layout.pinnedProfile ? " active" : "") +
+  html += '<button type="button" class="prof-row' + (!layout.pinnedProfile ? " active" : "") +
     '" data-prof="__auto">Auto (follow ship)' +
     (!layout.pinnedProfile && layout.autoFollowShip
-      ? '<span class="tag">ACTIVE</span>' : "") + "</div>";
+      ? '<span class="tag">ACTIVE</span>' : "") + "</button>";
   for (var i = 0; i < layout.profiles.length; i++) {
     var p = layout.profiles[i];
     var tags = "";
     if (layout.pinnedProfile === p.id) tags = "PINNED";
     else if (!layout.pinnedProfile && displayedProfile === p.id) tags = "ACTIVE";
-    html += '<div class="prof-row' +
+    html += '<button type="button" class="prof-row' +
       (displayedProfile === p.id ? " active" : "") + '" data-prof="' +
       esc(p.id) + '">' + esc(p.name) +
-      (tags ? '<span class="tag">' + tags + "</span>" : "") + "</div>";
+      (tags ? '<span class="tag">' + tags + "</span>" : "") + "</button>";
   }
   box.innerHTML = html;
   var rows = box.getElementsByClassName("prof-row");
@@ -2454,8 +2634,8 @@ function renderMarkers() {
     if (mk.system) parts.push(mk.system);
     if (mk.body) parts.push(mk.body);
     if (mk.zone && mk.zone !== mk.body) parts.push(mk.zone);
-    html += "<div class=\"marker-row\"><span class=\"mdel\" data-mid=\"" +
-      esc(mk.id) + "\">&#10005;</span><span class=\"mname\">" +
+    html += "<div class=\"marker-row\"><button type=\"button\" class=\"mdel\" data-mid=\"" +
+      esc(mk.id) + "\" aria-label=\"Delete marker\">" + icon("trash") + "</button><span class=\"mname\">" +
       esc(mk.name) + "</span> <span class=\"mwhere\">" +
       esc(parts.join(" › ")) + "</span>" +
       (mk.note ? "<div class=\"mnote\">" + esc(mk.note) + "</div>"
