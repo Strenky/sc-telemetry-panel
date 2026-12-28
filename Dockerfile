@@ -8,6 +8,7 @@ COPY bridge/gamelog.py /app/gamelog.py
 COPY bridge/gen /app/gen
 COPY panel/index.html /app/index.html
 COPY panel/map.html /app/map.html
+COPY panel/data/places.json /app/data/places.json
 COPY panel/theme.css /app/theme.css
 COPY panel/vendor/leaflet/leaflet.js /app/vendor/leaflet/leaflet.js
 COPY panel/vendor/leaflet/leaflet.css /app/vendor/leaflet/leaflet.css

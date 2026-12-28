@@ -122,6 +122,8 @@ MARKERS_FILE = os.environ.get(
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/map": ("map.html", "text/html; charset=utf-8"),
+    "/data/places.json":
+        (os.path.join("data", "places.json"), "application/json"),
     "/theme.css": ("theme.css", "text/css"),
     "/vendor/leaflet/leaflet.js":
         (os.path.join("vendor", "leaflet", "leaflet.js"),

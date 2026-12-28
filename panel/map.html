@@ -134,13 +134,79 @@
     border-color: #4ade80; border-color: var(--success);
   }
   #sel-markers { margin-top: 6px; }
-  .sel-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .sel-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .sel-actions button {
     flex: 1; font: inherit; cursor: pointer; padding: 8px 10px;
     border-radius: 6px; border-radius: var(--radius-sm);
     font-size: 13px; font-size: var(--text-sm);
     background: #122636; background: var(--surface-3);
     color: #eaf7ff; color: var(--text-primary);
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+  }
+  /* service chips on the info card */
+  #sel-services { margin-top: 6px; }
+  #sel-services:empty { margin-top: 0; }
+  .svc {
+    display: inline-block; margin: 0 4px 4px 0; padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+    background: rgba(127, 212, 255, 0.13);
+    background: var(--accent-soft);
+    color: #aee6ff; color: var(--accent-strong);
+    font-size: 11px; font-size: var(--text-xs);
+    text-transform: capitalize; white-space: nowrap;
+  }
+  /* service filter bar above the map */
+  #filterbar {
+    display: flex; gap: 6px; align-items: center;
+    padding: 6px 12px; overflow-x: auto;
+    background: #08131c; background: var(--surface-1);
+    border-bottom: 1px solid #1c3448;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  #filterbar .flabel {
+    color: #87a5ba; color: var(--text-muted);
+    font-size: 11px; font-size: var(--text-xs);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    flex: 0 0 auto;
+  }
+  .fchip {
+    flex: 0 0 auto; font: inherit; cursor: pointer;
+    min-height: 32px; padding: 4px 12px;
+    border-radius: 999px;
+    border: 1px solid #2c506e; border: 1px solid var(--border-strong);
+    background: #0c1a26; background: var(--surface-2);
+    color: #b7d2e2; color: var(--text-secondary);
+    font-size: 13px; font-size: var(--text-sm);
+    text-transform: capitalize; white-space: nowrap;
+  }
+  .fchip.on {
+    background: rgba(127, 212, 255, 0.13);
+    background: var(--accent-soft);
+    color: #aee6ff; color: var(--accent-strong);
+    border-color: #7fd4ff; border-color: var(--accent);
+  }
+  /* route steps in the info card */
+  #sel-routebox { margin-top: 10px; }
+  #sel-routesteps {
+    margin: 0 0 6px; padding-left: 22px;
+    font-size: 13px; font-size: var(--text-sm); line-height: 1.65;
+  }
+  #sel-routesteps li.done {
+    color: #87a5ba; color: var(--text-muted);
+    text-decoration: line-through;
+  }
+  #sel-routesteps li.current {
+    color: #aee6ff; color: var(--accent-strong);
+    font-weight: 600;
+  }
+  #route-clear {
+    font: inherit; cursor: pointer; padding: 6px 12px;
+    min-height: 44px;
+    border-radius: 6px; border-radius: var(--radius-sm);
+    font-size: 13px; font-size: var(--text-sm);
+    background: #0c1a26; background: var(--surface-2);
+    color: #b7d2e2; color: var(--text-secondary);
     border: 1px solid #2c506e; border: 1px solid var(--border-strong);
   }
   .sel-actions button[disabled] { opacity: 0.4; cursor: default; }
@@ -435,6 +501,7 @@
   <span class="hintline">Schematic chart — not to scale. Tap a system, then a planet, to drill in.</span>
 </header>
 <nav id="crumbs"><span id="crumbtrail"></span><button type="button" id="recenterBtn" style="display:none">◎ Recenter</button><button type="button" id="backBtn" disabled>‹ Back</button></nav>
+<div id="filterbar" role="group" aria-label="Filter places by service"></div>
 <main>
   <ul id="sr-places" class="visually-hidden" aria-label="Places in this view"></ul>
   <div id="map"></div>
@@ -444,10 +511,17 @@
       <div id="sel-name" class="sel-name">Nothing selected</div>
       <div id="sel-meta" class="note">Tap a place on the chart, a marker, or your location to select it.</div>
       <div id="sel-flags"></div>
+      <div id="sel-services"></div>
       <div id="sel-markers" class="note"></div>
       <div class="sel-actions">
         <button type="button" id="sel-mark" disabled>Mark this place</button>
         <button type="button" id="sel-spool" disabled>Spool quantum</button>
+        <button type="button" id="sel-route" disabled>Route here</button>
+      </div>
+      <div id="sel-routebox" style="display:none">
+        <ol id="sel-routesteps"></ol>
+        <div class="note">Set this destination in the game's map.</div>
+        <button type="button" id="route-clear">Clear route</button>
       </div>
     </div>
     <div class="card">
@@ -599,16 +673,49 @@ var JUMP_LINKS = [
   ["stanton", "pyro"],
   ["pyro", "nyx"]
 ];
+/* Services per place, from a fixed vocabulary: refuel, repair,
+   rearm, medical, ship shop, cargo, mining sale, hangar, clinic,
+   armistice zone. Only services verified for the current game are
+   listed; a place with no entry is unverified (TODO: confirm and
+   fill in — do not guess). The served data/places.json carries the
+   same lists; this map is the built-in fallback. */
+var PLACE_SERVICES = {
+  everus: ["refuel", "repair", "rearm", "medical", "hangar",
+           "armistice zone"],
+  seraphim: ["refuel", "repair", "rearm", "medical", "hangar",
+             "armistice zone"],
+  baijini: ["refuel", "repair", "rearm", "medical", "hangar",
+            "armistice zone"],
+  tressler: ["refuel", "repair", "rearm", "medical", "hangar",
+             "armistice zone"],
+  grimhex: ["refuel", "repair", "rearm", "medical", "hangar"],
+  lorville: ["refuel", "repair", "rearm", "medical", "ship shop",
+             "cargo", "mining sale", "hangar", "armistice zone"],
+  orison: ["refuel", "repair", "rearm", "medical", "ship shop",
+           "cargo", "mining sale", "hangar", "armistice zone"],
+  area18: ["refuel", "repair", "rearm", "medical", "ship shop",
+           "cargo", "mining sale", "hangar", "armistice zone"],
+  newbabbage: ["refuel", "repair", "rearm", "medical", "cargo",
+               "mining sale", "hangar", "armistice zone"],
+  levski: ["refuel", "repair", "rearm", "medical", "mining sale",
+           "hangar", "armistice zone"],
+  checkmate: ["refuel", "repair", "rearm", "hangar"],
+  ruin: ["refuel", "repair", "rearm", "hangar"]
+};
 var SYSTEM_BY_ID = {};
 var PLACE_BY_ID = {};
 var PLACES_BY_SYSTEM = {};
-(function indexUniverse() {
+function indexUniverse() {
+  SYSTEM_BY_ID = {};
+  PLACE_BY_ID = {};
+  PLACES_BY_SYSTEM = {};
   var i, p;
   for (i = 0; i < MAP_UNIVERSE.systems.length; i++)
     SYSTEM_BY_ID[MAP_UNIVERSE.systems[i].id] =
       MAP_UNIVERSE.systems[i];
   for (i = 0; i < MAP_UNIVERSE.places.length; i++) {
     p = MAP_UNIVERSE.places[i];
+    if (!p.services) p.services = PLACE_SERVICES[p.id] || [];
     PLACE_BY_ID[p.id] = p;
   }
   for (i = 0; i < MAP_UNIVERSE.places.length; i++) {
@@ -619,7 +726,7 @@ var PLACES_BY_SYSTEM = {};
       PLACES_BY_SYSTEM[sys].push(p);
     }
   }
-})();
+}
 function systemOfPlace(place) {
   var p = place, guard = 0;
   while (p && guard < 8) {
@@ -829,7 +936,25 @@ var systemLayer = L.layerGroup();
 var childLayer = L.layerGroup();
 var dynLayer = L.layerGroup();
 var markerLayer = L.layerGroup();
+var routeLayer = L.layerGroup();
 var selLayer = L.layerGroup();
+
+/* Layers by place / system, so the service filter can dim the
+   places that do not offer the filtered service. */
+var placeLayers = {};
+var systemLayers = {};
+function regPlaceLayer(placeId, layer) {
+  if (!placeLayers[placeId]) placeLayers[placeId] = [];
+  placeLayers[placeId].push(layer);
+  if (layer.options && layer.options.fillOpacity != null)
+    layer._svcFo = layer.options.fillOpacity;
+}
+function regSystemLayer(sysId, layer) {
+  if (!systemLayers[sysId]) systemLayers[sysId] = [];
+  systemLayers[sysId].push(layer);
+  if (layer.options && layer.options.fillOpacity != null)
+    layer._svcFo = layer.options.fillOpacity;
+}
 
 /* View state: level is galaxy | system | body | place. */
 var view = { level: "galaxy", systemId: null, bodyId: null,
@@ -868,10 +993,12 @@ function buildGalaxy() {
   for (i = 0; i < MAP_UNIVERSE.systems.length; i++) {
     (function (sys) {
       var ll = galaxyLL(sys);
-      galaxyLayer.addLayer(L.circleMarker(ll, {
+      var glow = L.circleMarker(ll, {
         radius: 20, color: sys.color, weight: 0,
         fillColor: sys.color, fillOpacity: 0.22, interactive: false
-      }));
+      });
+      galaxyLayer.addLayer(glow);
+      regSystemLayer(sys.id, glow);
       var core = L.circleMarker(ll, {
         radius: 9, color: "rgba(0,0,0,0.35)", weight: 1,
         fillColor: sys.color, fillOpacity: 1
@@ -881,13 +1008,17 @@ function buildGalaxy() {
         selectSystem(sys.id, "map");
       });
       galaxyLayer.addLayer(core);
-      galaxyLayer.addLayer(L.marker(ll, {
+      regSystemLayer(sys.id, core);
+      var starLabel = L.marker(ll, {
         interactive: false,
         icon: L.divIcon({ className: "star-label",
                           html: esc(sys.name), iconSize: [0, 0] })
-      }));
+      });
+      galaxyLayer.addLayer(starLabel);
+      regSystemLayer(sys.id, starLabel);
     })(MAP_UNIVERSE.systems[i]);
   }
+  applyServiceFilter();
 }
 var galaxyDynKey = "";
 function buildGalaxyDyn(shipSystemId) {
@@ -923,6 +1054,7 @@ function childIcon(place) {
 function buildSystem(sysId) {
   systemLayer.clearLayers();
   childLayer.clearLayers();
+  placeLayers = {};
   computePositions(sysId);
   builtSystemId = sysId;
   var list = PLACES_BY_SYSTEM[sysId] || [];
@@ -964,12 +1096,15 @@ function buildSystem(sysId) {
           selectPlace(place.id, "map");
         });
         systemLayer.addLayer(circ);
-        systemLayer.addLayer(L.marker(ll, {
+        regPlaceLayer(place.id, circ);
+        var plabel = L.marker(ll, {
           interactive: false,
           icon: L.divIcon({ className: "body-label",
                             html: esc(place.name),
                             iconSize: [0, 0] })
-        }));
+        });
+        systemLayer.addLayer(plabel);
+        regPlaceLayer(place.id, plabel);
       } else if (place.type === "moon") {
         var moon = L.circleMarker(ll, {
           radius: 4, color: "rgba(0,0,0,0)",
@@ -981,13 +1116,16 @@ function buildSystem(sysId) {
           selectPlace(place.id, "map");
         });
         childLayer.addLayer(moon);
-        childLayer.addLayer(L.marker(ll, {
+        regPlaceLayer(place.id, moon);
+        var mlabel = L.marker(ll, {
           interactive: false,
           icon: L.divIcon({ className: "child-icon",
                             html: '<span class="place-label">' +
                               esc(place.name) + "</span>",
                             iconSize: [0, 0] })
-        }));
+        });
+        childLayer.addLayer(mlabel);
+        regPlaceLayer(place.id, mlabel);
       } else if (place.type === "jump point") {
         var jp = L.circleMarker(ll, {
           radius: 8, color: accent, weight: 2, fill: false,
@@ -998,13 +1136,16 @@ function buildSystem(sysId) {
           selectPlace(place.id, "map");
         });
         childLayer.addLayer(jp);
-        childLayer.addLayer(L.marker(ll, {
+        regPlaceLayer(place.id, jp);
+        var jlabel = L.marker(ll, {
           interactive: false,
           icon: L.divIcon({ className: "child-icon",
                             html: '<span class="place-label">' +
                               esc(place.name) + "</span>",
                             iconSize: [0, 0] })
-        }));
+        });
+        childLayer.addLayer(jlabel);
+        regPlaceLayer(place.id, jlabel);
       } else {
         /* station (diamond) or landing zone (square) */
         var mk = L.marker(ll, { icon: childIcon(place) });
@@ -1013,9 +1154,11 @@ function buildSystem(sysId) {
           selectPlace(place.id, "map");
         });
         childLayer.addLayer(mk);
+        regPlaceLayer(place.id, mk);
       }
     })(list[i]);
   }
+  applyServiceFilter();
 }
 
 /* ================= you-are-here + route ======================== */
@@ -1289,10 +1432,11 @@ function setFollow(on) {
 /* ================= navigation ================================== */
 function applyLayers() {
   var want = view.level === "galaxy"
-    ? [galaxyLayer, galaxyDyn, selLayer]
-    : [systemLayer, childLayer, dynLayer, markerLayer, selLayer];
+    ? [galaxyLayer, galaxyDyn, routeLayer, selLayer]
+    : [systemLayer, childLayer, dynLayer, markerLayer,
+       routeLayer, selLayer];
   var all = [galaxyLayer, galaxyDyn, systemLayer, childLayer,
-             dynLayer, markerLayer, selLayer];
+             dynLayer, markerLayer, routeLayer, selLayer];
   for (var i = 0; i < all.length; i++) {
     if (want.indexOf(all[i]) >= 0) {
       if (!map.hasLayer(all[i])) map.addLayer(all[i]);
@@ -1307,6 +1451,7 @@ function afterNav() {
   saveLocal();
   updateSelectionUI();
   updateSrPlaces();
+  drawRoute();
 }
 /* A plain list of the places in the current view, for screen
    readers and keyboard users; each entry selects its place.
@@ -1484,9 +1629,14 @@ function renderSelCard() {
   var flagsEl = document.getElementById("sel-flags");
   var mkEl = document.getElementById("sel-markers");
   var markBtn = document.getElementById("sel-mark");
+  var svcEl = document.getElementById("sel-services");
+  var routeBtn = document.getElementById("sel-route");
+  var rbox = document.getElementById("sel-routebox");
+  var rlist = document.getElementById("sel-routesteps");
   if (!nameEl) return;
   flagsEl.innerHTML = "";
   mkEl.textContent = "";
+  if (svcEl) svcEl.innerHTML = "";
   var place = mapSel.placeId ? PLACE_BY_ID[mapSel.placeId] : null;
   var sys = mapSel.systemId ? SYSTEM_BY_ID[mapSel.systemId] : null;
   if (!place && !sys) {
@@ -1494,7 +1644,39 @@ function renderSelCard() {
     metaEl.textContent = "Tap a place on the chart, a marker, or " +
       "your location to select it.";
     markBtn.disabled = true;
+    if (routeBtn) routeBtn.disabled = true;
+    if (rbox) rbox.style.display = "none";
     return;
+  }
+  if (svcEl && place && place.services && place.services.length) {
+    var chips = "";
+    for (var si = 0; si < place.services.length; si++)
+      chips += '<span class="svc">' + esc(place.services[si]) +
+               "</span>";
+    svcEl.innerHTML = chips;
+  }
+  if (routeBtn) routeBtn.disabled = !place;
+  if (rbox && rlist) {
+    if (route && place && route.targetId === place.id) {
+      rbox.style.display = "";
+      rlist.innerHTML = "";
+      var doneIdx = routeDoneIndex();
+      if (!route.steps.length) {
+        var li0 = document.createElement("li");
+        li0.textContent = "You are already here";
+        li0.className = "done";
+        rlist.appendChild(li0);
+      }
+      for (var ri = 0; ri < route.steps.length; ri++) {
+        var li = document.createElement("li");
+        li.textContent = route.steps[ri].label;
+        if (ri <= doneIdx) li.className = "done";
+        else if (ri === doneIdx + 1) li.className = "current";
+        rlist.appendChild(li);
+      }
+    } else {
+      rbox.style.display = "none";
+    }
   }
   if (place) {
     nameEl.textContent = place.name;
@@ -1534,6 +1716,251 @@ function renderSelCard() {
   if (here.length)
     mkEl.textContent = "Markers here: " + here.join(", ");
 }
+
+/* ================= service filter ============================== */
+/* Choosing a service highlights the places that offer it and
+   dims the rest (in galaxy view, whole systems dim when nothing
+   in them offers it). */
+var serviceFilter = null;
+var FILTER_SERVICES = ["refuel", "repair", "rearm", "medical",
+  "cargo", "mining sale", "ship shop", "hangar", "clinic",
+  "armistice zone"];
+function systemHasService(sysId, svc) {
+  var list = PLACES_BY_SYSTEM[sysId] || [];
+  for (var i = 0; i < list.length; i++)
+    if (list[i].services &&
+        list[i].services.indexOf(svc) >= 0)
+      return true;
+  return false;
+}
+function dimLayers(list, dim) {
+  if (!list) return;
+  for (var i = 0; i < list.length; i++) {
+    var ly = list[i];
+    if (ly.setStyle)
+      ly.setStyle(dim
+        ? { opacity: 0.12, fillOpacity: 0.06 }
+        : { opacity: 1,
+            fillOpacity: ly._svcFo != null ? ly._svcFo : 1 });
+    var elm = ly.getElement ? ly.getElement() : null;
+    if (elm) elm.style.opacity = dim ? "0.15" : "";
+  }
+}
+function applyServiceFilter() {
+  var pid, sid, p;
+  for (pid in placeLayers) {
+    if (!placeLayers.hasOwnProperty(pid)) continue;
+    p = PLACE_BY_ID[pid];
+    dimLayers(placeLayers[pid], !(!serviceFilter || (p &&
+      p.services && p.services.indexOf(serviceFilter) >= 0)));
+  }
+  for (sid in systemLayers) {
+    if (!systemLayers.hasOwnProperty(sid)) continue;
+    dimLayers(systemLayers[sid], !(!serviceFilter ||
+      systemHasService(sid, serviceFilter)));
+  }
+}
+function buildFilterBar() {
+  var bar = document.getElementById("filterbar");
+  if (!bar) return;
+  bar.innerHTML = "";
+  var lab = document.createElement("span");
+  lab.className = "flabel";
+  lab.textContent = "Services";
+  bar.appendChild(lab);
+  var defs = [null].concat(FILTER_SERVICES);
+  for (var i = 0; i < defs.length; i++) {
+    (function (svc) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "fchip" + (serviceFilter === svc ? " on" : "");
+      b.textContent = svc === null ? "All" : svc;
+      b.addEventListener("click", function () {
+        serviceFilter = svc;
+        buildFilterBar();
+        applyServiceFilter();
+      });
+      bar.appendChild(b);
+    })(defs[i]);
+  }
+}
+
+/* ================= routes ====================================== */
+/* A route is worked out through the place tree: leave the
+   current place, cross systems through the jump points when the
+   systems differ, quantum to the target's parent body, then
+   travel to the target. No distances or times — the feed has
+   none. Steps tick off as the feed's location reaches them, and
+   the route persists in localStorage across reloads. */
+var route = null;
+var lastDoneIdx = -1;
+var ROUTE_KEY = "sc-map-route-v1";
+function isAncestorPlace(a, b) {
+  var p = b, guard = 0;
+  while (p && guard < 8) {
+    if (p.id === a.id) return true;
+    p = PLACE_BY_ID[p.parentId];
+    guard++;
+  }
+  return false;
+}
+function findJumpPlace(fromSys, toSys) {
+  var direct = PLACE_BY_ID["jp-" + fromSys + "-" + toSys];
+  if (direct) return direct;
+  var list = PLACES_BY_SYSTEM[fromSys] || [];
+  var want = SYSTEM_BY_ID[toSys] ? SYSTEM_BY_ID[toSys].name : "";
+  for (var i = 0; i < list.length; i++)
+    if (list[i].type === "jump point" &&
+        list[i].name.indexOf(want) >= 0)
+      return list[i];
+  return null;
+}
+function systemPath(a, b) {
+  if (a === b) return [a];
+  var prev = {};
+  prev[a] = null;
+  var queue = [a];
+  while (queue.length) {
+    var cur = queue.shift();
+    for (var i = 0; i < JUMP_LINKS.length; i++) {
+      var x = JUMP_LINKS[i][0], y = JUMP_LINKS[i][1];
+      var nxt = null;
+      if (x === cur && !(y in prev)) nxt = y;
+      else if (y === cur && !(x in prev)) nxt = x;
+      if (nxt) {
+        prev[nxt] = cur;
+        if (nxt === b) {
+          var path = [b], p = cur;
+          while (p) { path.unshift(p); p = prev[p]; }
+          return path;
+        }
+        queue.push(nxt);
+      }
+    }
+  }
+  return null;
+}
+function approachSteps(steps, target, herePlace) {
+  var planet = planetOfPlace(target);
+  if (target.type === "planet" || !planet) {
+    steps.push({ placeId: target.id,
+                 label: "Quantum to " + target.name });
+    return;
+  }
+  var already = herePlace &&
+    (herePlace.id === planet.id ||
+     planetOfPlace(herePlace) === planet);
+  if (!already)
+    steps.push({ placeId: planet.id,
+                 label: "Quantum to " + planet.name });
+  steps.push({ placeId: target.id,
+               label: "Travel to " + target.name });
+}
+function computeRoute(target) {
+  var info = lastInfo;
+  var here = info ? info.herePlace : null;
+  var hereSys = info ? info.systemId : null;
+  var tgtSys = systemOfPlace(target);
+  if (!tgtSys) return null;
+  if (here && here.id === target.id)
+    return { targetId: target.id, sysPath: [tgtSys], steps: [] };
+  var steps = [];
+  if (here)
+    steps.push({ placeId: here.id,
+                 label: "Leave " + here.name, start: true });
+  var path = hereSys ? systemPath(hereSys, tgtSys) : [tgtSys];
+  if (!path) path = [tgtSys];
+  if (path.length > 1) {
+    for (var h = 0; h < path.length - 1; h++) {
+      var out = findJumpPlace(path[h], path[h + 1]);
+      var into = findJumpPlace(path[h + 1], path[h]);
+      if (out)
+        steps.push({ placeId: out.id,
+                     label: "Quantum to " + out.name });
+      if (into)
+        steps.push({ placeId: into.id,
+                     label: "Jump to " +
+                       SYSTEM_BY_ID[path[h + 1]].name });
+    }
+    approachSteps(steps, target, null);
+  } else {
+    approachSteps(steps, target, here);
+  }
+  return { targetId: target.id, sysPath: path, steps: steps };
+}
+function routeDoneIndex() {
+  if (!route || !lastInfo || !lastInfo.herePlace) return -1;
+  var here = lastInfo.herePlace;
+  var done = -1;
+  for (var i = 0; i < route.steps.length; i++) {
+    /* The "Leave X" start step is not done by standing at X;
+       it ticks once a later step is reached (the max index
+       below then covers it). */
+    if (route.steps[i].start) continue;
+    var sp = PLACE_BY_ID[route.steps[i].placeId];
+    if (sp && isAncestorPlace(sp, here)) done = i;
+  }
+  return done;
+}
+function setRoute(r) {
+  route = r;
+  lastDoneIdx = -2;
+  try {
+    if (route)
+      localStorage.setItem(ROUTE_KEY, JSON.stringify(route));
+    else
+      localStorage.removeItem(ROUTE_KEY);
+  } catch (e) {}
+  drawRoute();
+  renderSelCard();
+}
+function loadRoute() {
+  try {
+    var raw = localStorage.getItem(ROUTE_KEY);
+    if (!raw) return;
+    var r = JSON.parse(raw);
+    if (r && r.targetId && PLACE_BY_ID[r.targetId] && r.steps)
+      route = r;
+  } catch (e) {}
+}
+function drawRoute() {
+  routeLayer.clearLayers();
+  if (!route || !route.steps.length) return;
+  var pts = [], i, sp, ll;
+  if (view.level === "galaxy") {
+    for (i = 0; i < route.sysPath.length; i++) {
+      var sys = SYSTEM_BY_ID[route.sysPath[i]];
+      if (sys) pts.push(galaxyLL(sys));
+    }
+  } else if (view.systemId) {
+    if (lastInfo && lastInfo.systemId === view.systemId) {
+      var hll = hereLatLng(lastInfo);
+      if (hll) pts.push(hll);
+    }
+    for (i = 0; i < route.steps.length; i++) {
+      sp = PLACE_BY_ID[route.steps[i].placeId];
+      if (!sp || systemOfPlace(sp) !== view.systemId) continue;
+      ll = PLACE_LL[sp.id];
+      if (ll) pts.push(ll);
+    }
+  }
+  if (pts.length > 1)
+    routeLayer.addLayer(L.polyline(pts, {
+      color: themeColor("--accent-strong", "#aee6ff"),
+      weight: 2.5, dashArray: "6 6", opacity: 0.9,
+      interactive: false
+    }));
+}
+document.getElementById("sel-route").addEventListener("click",
+  function () {
+    var place = mapSel.placeId ? PLACE_BY_ID[mapSel.placeId]
+                                : null;
+    if (!place) return;
+    var r = computeRoute(place);
+    if (r) setRoute(r);
+  });
+document.getElementById("route-clear").addEventListener("click",
+  function () { setRoute(null); });
 
 /* ================= spool quantum =============================== */
 /* The current profile's Spool Quantum tile, fired through the
@@ -1916,9 +2343,9 @@ var EV_ICONS = {
   contract_completed: "★", contract_failed: "✖"
 };
 function fetchEvents() {
-  xhr("GET", "/api/events?since=" + evSeen, null,
-    function (ok, data) {
-      if (!ok || !data || !data.events) return;
+  xhrJSON("GET", "/api/events?since=" + evSeen, null,
+    function (status, data) {
+      if (status !== 200 || !data || !data.events) return;
       var i, ev;
       for (i = 0; i < data.events.length; i++) {
         ev = data.events[i];
@@ -1961,10 +2388,10 @@ function evWhen(iso) {
   return Math.floor(s / 86400) + " d ago";
 }
 function renderEvents() {
-  var st = el("evStatus");
+  var st = document.getElementById("evStatus");
   if (st) st.textContent =
     lastGamelog === "not_found" ? "Game log: not found" : "";
-  var box = el("evList");
+  var box = document.getElementById("evList");
   if (!box) return;
   box.innerHTML = "";
   if (!evItems.length) {
@@ -2015,13 +2442,15 @@ es.onmessage = function (ev) {
   var frame;
   try { frame = JSON.parse(ev.data); } catch (e) { return; }
   lastFrame = frame;
+  if (!dataReady) return;  /* processFrame runs at boot instead */
   if (document.hidden) return;  /* rendered on return, below */
   processFrame(frame);
 };
 /* Rendering pauses while the window is hidden; the latest frame
    is painted once when it comes back. */
 document.addEventListener("visibilitychange", function () {
-  if (!document.hidden && lastFrame) processFrame(lastFrame);
+  if (!document.hidden && lastFrame && dataReady)
+    processFrame(lastFrame);
 });
 function processFrame(frame) {
   var info = navInfo(frame);
@@ -2052,10 +2481,17 @@ function processFrame(frame) {
     }
   }
   if (view.level !== "galaxy") {
-    if (view.systemId && builtSystemId !== view.systemId)
+    if (view.systemId && builtSystemId !== view.systemId) {
       buildSystem(view.systemId);
+      drawRoute();
+    }
     refreshDyn();
     renderMarkerLayer();
+  }
+  var dIdx = route ? routeDoneIndex() : -1;
+  if (route && dIdx !== lastDoneIdx) {
+    lastDoneIdx = dIdx;
+    renderSelCard();
   }
   var rKey = (info.herePlace ? info.herePlace.id : "-") + ">" +
              (info.destPlace ? info.destPlace.id : "-") + "@" +
@@ -2079,19 +2515,66 @@ window.addEventListener("resize", function () {
 });
 
 /* ================= boot ======================================== */
-buildGalaxy();
-buildSysSeg();
+/* Place data lives in panel/data/places.json, served by the
+   bridge; the built-in MAP_UNIVERSE above is the fallback if the
+   load fails. The chart boots once, with whichever data won. */
+var dataReady = false;
+function bootMap() {
+  buildGalaxy();
+  buildSysSeg();
+  buildFilterBar();
+  loadRoute();
+  instantNav = true;
+  if (!applyHash() && !restoreLocal()) {
+    applyLayers();
+    renderCrumbs();
+    setText("sysName", "Galaxy");
+    updateSelectionUI();
+  }
+  instantNav = false;
+  drawRoute();
+  if (lastFrame) processFrame(lastFrame);
+}
+function startWithData() {
+  if (dataReady) return;
+  dataReady = true;
+  indexUniverse();
+  bootMap();
+}
+function normalizeUniverse(data) {
+  var out = { systems: [], places: [] };
+  var i, s, r;
+  for (i = 0; i < data.systems.length; i++) {
+    s = data.systems[i];
+    out.systems.push({ id: s.id, name: s.name, color: s.color,
+                       gx: s.gx, gy: s.gy });
+  }
+  for (i = 0; i < data.places.length; i++) {
+    r = data.places[i];
+    var extra = {};
+    if (r.r) extra.r = r.r;
+    if (r.color) extra.color = r.color;
+    if (r.aliases) extra.aliases = r.aliases;
+    if (r.services) extra.services = r.services;
+    out.places.push(P(r.id, r.name, r.type, r.parentId,
+                      r.orbit, r.ang, extra));
+  }
+  return out;
+}
+xhrJSON("GET", "/data/places.json", null,
+  function (status, data) {
+    if (status === 200 && data && data.systems && data.places) {
+      MAP_UNIVERSE = normalizeUniverse(data);
+      if (data.jumpLinks && data.jumpLinks.length)
+        JUMP_LINKS = data.jumpLinks;
+    }
+    startWithData();
+  });
+/* If the request never answers, boot with the built-in data. */
+setTimeout(startWithData, 2500);
 loadMarkers();
 fetchEvents();
 findQuantumAction();
-instantNav = true;
-if (!applyHash() && !restoreLocal()) {
-  applyLayers();
-  renderCrumbs();
-  setText("sysName", "Galaxy");
-  updateSelectionUI();
-}
-instantNav = false;
 </script>
 </body>
 </html>
