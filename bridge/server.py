@@ -87,6 +87,8 @@ STATE_FILE = os.environ.get(
     "BRIDGE_STATE_FILE", os.path.join(HERE, "connection.json"))
 LAYOUT_FILE = os.environ.get(
     "BRIDGE_LAYOUT_FILE", os.path.join(HERE, "layout.json"))
+MARKERS_FILE = os.environ.get(
+    "BRIDGE_MARKERS_FILE", os.path.join(HERE, "markers.json"))
 # In Docker the page is copied next to the server; locally it lives in ../panel
 PAGE_CANDIDATES = [os.path.join(HERE, "index.html"),
                    os.path.join(HERE, "..", "panel", "index.html")]
@@ -208,6 +210,16 @@ def _default_states():
     }
 
 
+# Mock navigation: a two-stop Stanton loop so the Map tab has a live
+# route to chart without the game. Distances are plausible, not real.
+MOCK_ROUTE = [
+    {"system": "Stanton", "body": "Crusader", "zone": "Port Olisar",
+     "dest": "Hurston", "dist_m": 19540000000.0},
+    {"system": "Stanton", "body": "Hurston", "zone": "Everus Harbor",
+     "dest": "Crusader", "dist_m": 19540000000.0},
+]
+
+
 class MockState:
     """Fake ship state that drifts plausibly so the panel feels alive."""
 
@@ -225,6 +237,9 @@ class MockState:
         self._qtimer = 0
         self.states = _default_states()
         self._transitions = {}         # states key -> [final value, ticks left]
+        self._nav_leg = 0              # index into MOCK_ROUTE
+        self._q_total = 25             # ticks the current jump lasts
+        self.heading = 128.0           # degrees, drifts as it flies
 
     def set_ship(self, key):
         with self.lock:
@@ -365,6 +380,10 @@ class MockState:
             # Speed wanders; sometimes settles near cruise.
             self.speed += random.uniform(-14, 14)
             self.speed = max(0.0, min(ship["max_speed"], self.speed))
+            # Heading drifts gently; holds steadier in quantum.
+            drift = 0.4 if self.quantum == "In Quantum" else 1.6
+            self.heading = (self.heading
+                            + random.uniform(-drift, drift)) % 360.0
             # Quantum state machine on a loose timer.
             self._qtimer -= 1
             if self._qtimer <= 0:
@@ -372,9 +391,11 @@ class MockState:
                     self.quantum, self._qtimer = "Spooling", 4
                 elif self.quantum == "Spooling":
                     self.quantum, self._qtimer = "In Quantum", 25
+                    self._q_total = self._qtimer
                     self.speed = 0.0
                 elif self.quantum == "In Quantum":
                     self.quantum, self._qtimer = "Cooldown", 8
+                    self._nav_leg = 1 - self._nav_leg
                 elif self.quantum == "Cooldown":
                     self.quantum, self._qtimer = "Idle", 30
                 else:
@@ -454,8 +475,48 @@ class MockState:
                 "fps": self.fps,
                 "ping_ms": self.ping,
                 "states": json.loads(json.dumps(self.states)),
+                "nav": self._mock_nav(),
                 "ts": int(time.time()),
             }
+
+    def _mock_nav(self):
+        """Nav block shaped like the live converter's, so the Map tab
+        demos identically with or without the game."""
+        leg = MOCK_ROUTE[self._nav_leg]
+        contract = {"title": "Cargo Run — Stanton",
+                    "objective": "Deliver 24 SCU to " + leg["dest"]}
+        if self.quantum == "In Quantum":
+            frac = (self._qtimer / float(self._q_total)) \
+                if self._q_total else 0.0
+            return {
+                "location": {
+                    "hierarchy": [{"id": "stanton",
+                                   "name": leg["system"]}],
+                    "jurisdiction": None, "armistice": False},
+                "quantum": {
+                    "destination": leg["dest"], "destination_id": "",
+                    "eta_s": round(48.0 * frac, 1),
+                    "remaining_m": round(leg["dist_m"] * frac)},
+                "heading_deg": round(self.heading, 1),
+                "contract": contract,
+                "player": "MockPilot",
+            }
+        quantum = None
+        if self.quantum == "Spooling":
+            quantum = {"destination": leg["dest"], "destination_id": "",
+                       "eta_s": None, "remaining_m": None}
+        return {
+            "location": {
+                "hierarchy": [
+                    {"id": "stanton", "name": "Stanton"},
+                    {"id": leg["body"].lower(), "name": leg["body"]},
+                    {"id": "", "name": leg["zone"]}],
+                "jurisdiction": leg["body"], "armistice": True},
+            "quantum": quantum,
+            "heading_deg": round(self.heading, 1),
+            "contract": contract,
+            "player": "MockPilot",
+        }
 
 
 STATE = MockState()
@@ -950,6 +1011,72 @@ class LayoutStore:
 
 LAYOUT = LayoutStore()
 
+
+class MarkerStore:
+    """Persisted personal map markers for the Map tab: a name pinned to
+    a named location (system / body / zone) with an optional note.
+    Same atomic tmp + os.replace write as the layout store. The game
+    feed names where you are but gives no coordinates, so a marker is
+    a place name, not a point — the panel plots it on its body."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.items = []
+        try:
+            with open(MARKERS_FILE) as fh:
+                data = json.load(fh)
+            if isinstance(data, list):
+                self.items = [m for m in data if isinstance(m, dict)]
+        except Exception:
+            self.items = []
+
+    def _persist(self):
+        tmp = MARKERS_FILE + ".tmp"
+        try:
+            parent = os.path.dirname(MARKERS_FILE)
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent)
+            with open(tmp, "w") as fh:
+                json.dump(self.items, fh)
+            os.replace(tmp, MARKERS_FILE)
+        except Exception as exc:
+            print("[bridge] could not persist markers: %s" % exc)
+
+    def list(self):
+        with self.lock:
+            return json.loads(json.dumps(self.items))
+
+    def add(self, data):
+        name = _clean_str(data.get("name"), 60)
+        if not name:
+            raise ValueError("marker needs a name")
+        marker = {
+            "id": "m%d" % int(time.time() * 1000),
+            "name": name,
+            "system": _clean_str(data.get("system"), 40) or "",
+            "body": _clean_str(data.get("body"), 60) or "",
+            "zone": _clean_str(data.get("zone"), 80) or "",
+            "note": _clean_str(data.get("note"), 140) or "",
+            "created": int(time.time()),
+        }
+        with self.lock:
+            self.items.append(marker)
+            self._persist()
+            return dict(marker)
+
+    def delete(self, marker_id):
+        with self.lock:
+            before = len(self.items)
+            self.items = [m for m in self.items
+                          if m.get("id") != marker_id]
+            if len(self.items) != before:
+                self._persist()
+                return True
+            return False
+
+
+MARKERS = MarkerStore()
+
 # ------------------------------------------------------------- live gRPC client
 
 def _pct(value):
@@ -1138,12 +1265,36 @@ class LiveClient:
         crime = 0
         hull = None
         states = {}
+        nav = {"location": None, "quantum": None, "heading_deg": None,
+               "contract": None, "player": ""}
         if resp.HasField("actor"):
             crime = int(resp.actor.state.crime_stat or 0)
             if resp.actor.state.HasField("operator_mode"):
                 states["actor.operator_mode"] = types_pb2.ActorOperatorMode \
                     .Name(resp.actor.state.operator_mode) \
                     .replace("ACTOR_OPERATOR_MODE_", "")
+            astate = resp.actor.state
+            nav["player"] = astate.player_name or ""
+            if astate.HasField("location"):
+                loc = astate.location
+                nav["location"] = {
+                    "hierarchy": [
+                        {"id": h.id or "", "name": h.display_name or ""}
+                        for h in loc.hierarchy],
+                    "jurisdiction": (
+                        loc.jurisdiction.display_name
+                        if loc.HasField("jurisdiction") else None),
+                    "armistice": bool(loc.armistice_zone),
+                }
+            if astate.HasField("tracked_contract") and \
+                    astate.tracked_contract.HasField("details"):
+                det = astate.tracked_contract.details
+                nav["contract"] = {
+                    "title": det.title or "",
+                    "objective": (
+                        det.current_objective.text
+                        if det.HasField("current_objective") else ""),
+                }
         if resp.HasField("game") and resp.game.HasField("debug"):
             dbg = resp.game.debug
             if dbg.fps:
@@ -1195,6 +1346,8 @@ class LiveClient:
             if v.HasField("flight"):
                 fl = v.flight
                 speed = float(fl.instruments.speed or 0.0)
+                nav["heading_deg"] = round(
+                    float(fl.instruments.heading or 0.0), 1)
                 fuel = _pct(fl.instruments.hydrogen_fuel)
                 if fl.HasField("state"):
                     fst = fl.state
@@ -1264,6 +1417,18 @@ class LiveClient:
                     round(float(qt.spool_ratio or 0.0), 3)
                 states["vehicle.quantum.calibration_ratio"] = \
                     round(float(qt.calibration_ratio or 0.0), 3)
+                if qt.HasField("destination"):
+                    nav["quantum"] = {
+                        "destination": qt.destination.display_name or "",
+                        "destination_id": qt.destination.id or "",
+                        "eta_s": (float(qt.eta_seconds)
+                                  if qt.HasField("eta_seconds")
+                                  else None),
+                        "remaining_m": (
+                            float(qt.remaining_distance_m)
+                            if qt.HasField("remaining_distance_m")
+                            else None),
+                    }
                 if qt.state == types_pb2.QUANTUM_TRAVEL_STATE_TRAVELING:
                     quantum = "In Quantum"
                 elif qt.state == types_pb2.QUANTUM_TRAVEL_STATE_ALIGNING:
@@ -1290,6 +1455,7 @@ class LiveClient:
             "fps": self._fps,
             "ping_ms": self._ping,
             "states": states,
+            "nav": nav,
             "ts": int(time.time()),
         }
 
@@ -1400,6 +1566,8 @@ class Handler(BaseHTTPRequestHandler):
                                  "groups": groups})
         elif self.path == "/api/layout":
             self._send(200, LAYOUT.get())
+        elif self.path == "/api/markers":
+            self._send(200, {"markers": MARKERS.list()})
         elif self.path == "/api/connection":
             self._send(200, connection_view())
         elif self.path == "/api/telemetry":
@@ -1449,6 +1617,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(400, {"ok": False, "error": str(exc)})
                 return
             self._send(200, {"ok": True, "layout": saved})
+        elif self.path == "/api/markers":
+            self._markers(data)
         elif self.path == "/api/connection":
             self._connection(data)
         elif self.path == "/api/ship":
@@ -1488,6 +1658,23 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, {"ok": True, "mock": True, "live": False,
                          "id": match["id"], "label": match["label"],
                          "message": "Bridge received: " + match["label"]})
+
+    def _markers(self, data):
+        if data.get("action") == "delete":
+            if MARKERS.delete(str(data.get("id", ""))):
+                self._send(200, {"ok": True,
+                                 "markers": MARKERS.list()})
+            else:
+                self._send(404, {"ok": False,
+                                 "error": "unknown marker"})
+            return
+        try:
+            marker = MARKERS.add(data)
+        except ValueError as exc:
+            self._send(400, {"ok": False, "error": str(exc)})
+            return
+        self._send(200, {"ok": True, "marker": marker,
+                         "markers": MARKERS.list()})
 
     def _connection(self, data):
         host = data.get("host")
