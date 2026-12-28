@@ -55,7 +55,7 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { overscroll-behavior: none; }
   body {
-    margin: 0; padding: 48px 10px 12px 10px;
+    margin: 0; padding: 56px 10px 12px 10px;
     background-color: rgb(4, 7, 11); background-color: var(--bg);
     background-image: -webkit-gradient(linear, left top, left bottom, from(rgba(127, 212, 255, 0.07)), to(rgba(127, 212, 255, 0)));
     background-image: radial-gradient(ellipse at top, rgba(127, 212, 255, 0.08), rgba(127, 212, 255, 0) 55%);
@@ -64,7 +64,7 @@
     font-family: var(--font-ui);
     touch-action: pan-y; overscroll-behavior-y: none;
   }
-  body.editing { padding-top: 92px; }
+  body.editing { padding-top: 100px; }
 
   /* ---- real buttons everywhere: reset, focus ring, icons ---- */
   button {
@@ -81,25 +81,58 @@
   .sctl .icon, .btn .ectl .icon { width: 13px; height: 13px; vertical-align: -2px; }
   .mdel .icon { width: 14px; height: 14px; vertical-align: -2px; }
 
-  /* ---- slim top bar (~40px) ---- */
+  /* ---- top bar (48px, translucent blur, status pill) ---- */
   #topbar {
-    position: fixed; top: 0; left: 0; right: 0; height: 40px; z-index: 40;
-    background: rgb(10, 20, 29); background: var(--surface-1); border-bottom: 1px solid rgb(29, 53, 71); border-bottom: 1px solid var(--border-subtle);
-    padding: 0 8px; overflow: hidden; white-space: nowrap;
+    position: fixed; top: 0; left: 0; right: 0; height: 48px; z-index: 40;
+    background: rgb(8, 19, 28); background: var(--surface-1);
+    background: rgba(8, 19, 28, 0.88);
+    -webkit-backdrop-filter: blur(10px) saturate(1.25);
+    backdrop-filter: blur(10px) saturate(1.25);
+    border-bottom: 1px solid rgb(29, 53, 71); border-bottom: 1px solid var(--border-subtle);
+    padding: 0 8px; overflow: hidden; white-space: nowrap; line-height: 48px;
   }
-  #topbar .dot {
-    display: inline-block; width: 10px; height: 10px; border-radius: 5px; border-radius: var(--radius-sm);
-    background: rgb(95, 124, 140); background: var(--text-muted); vertical-align: middle; margin-right: 6px;
+  /* connection status pill: the state is the class (live/mock/
+     connecting/error), set by setConnState() */
+  .pill {
+    display: inline-block; padding: 3px 11px 3px 9px; border-radius: 999px;
+    background: rgb(12, 26, 38); background: var(--surface-2);
+    border: 1px solid rgb(42, 80, 107); border: 1px solid var(--border-strong);
+    font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px;
+    font-weight: bold; line-height: 1.5; vertical-align: middle;
+    margin-right: 9px; color: rgb(135, 165, 186); color: var(--text-muted);
   }
-  #topbar .dot.live { background: rgb(74, 222, 128); background: var(--success); }
-  #topbar .dot.connecting { background: rgb(255, 215, 106); background: var(--warning); }
-  #topbar .dot.error { background: rgb(255, 106, 106); background: var(--danger); }
-  #barShip { font-size: 14px; font-size: var(--text-md); color: rgb(234, 247, 255); color: var(--text-primary); font-weight: bold; vertical-align: middle; }
-  #barProfile { font-size: 11px; font-size: var(--text-xs); color: rgb(127, 212, 255); color: var(--accent); letter-spacing: 1px; margin-left: 8px; vertical-align: middle; }
-  #barStats { font-size: 11px; font-size: var(--text-xs); color: rgb(95, 124, 140); color: var(--text-muted); margin-left: 8px; vertical-align: middle; }
+  .pill .pdot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 999px;
+    background: rgb(135, 165, 186); background: var(--text-muted);
+    margin-right: 6px; vertical-align: 1px;
+  }
+  .pill.live { color: rgb(74, 222, 128); color: var(--success); border-color: rgb(74, 222, 128); border-color: var(--success); }
+  .pill.live .pdot {
+    background: rgb(74, 222, 128); background: var(--success);
+    -webkit-box-shadow: 0 0 7px rgba(74, 222, 128, 0.9);
+    box-shadow: 0 0 7px rgba(74, 222, 128, 0.9);
+  }
+  .pill.mock { color: rgb(255, 215, 106); color: var(--warning); border-color: rgb(255, 215, 106); border-color: var(--warning); }
+  .pill.mock .pdot { background: rgb(255, 215, 106); background: var(--warning); }
+  .pill.connecting { color: rgb(255, 215, 106); color: var(--warning); border-color: rgb(255, 215, 106); border-color: var(--warning); }
+  .pill.connecting .pdot {
+    background: rgb(255, 215, 106); background: var(--warning);
+    -webkit-animation: barpulse 1s infinite; animation: barpulse 1s infinite;
+  }
+  .pill.error { color: rgb(255, 106, 106); color: var(--danger); border-color: rgb(255, 106, 106); border-color: var(--danger); }
+  .pill.error .pdot { background: rgb(255, 106, 106); background: var(--danger); }
+  #barShip { font-size: 18px; font-size: var(--text-lg); color: rgb(234, 247, 255); color: var(--text-primary); font-weight: bold; vertical-align: middle; }
+  #barProfile { font-size: 11px; font-size: var(--text-xs); color: rgb(135, 165, 186); color: var(--text-muted); letter-spacing: 1px; margin-left: 8px; vertical-align: middle; }
+  #barStats {
+    font-size: 11px; font-size: var(--text-xs); color: rgb(135, 165, 186); color: var(--text-muted);
+    margin-left: 8px; vertical-align: middle;
+    font-family: Consolas, Menlo, monospace;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
   .bar-spacer { display: inline-block; width: 12px; }
   .bar-btn {
-    float: right; display: inline-block; padding: 6px 12px; margin: 5px 0 0 6px;
+    float: right; display: inline-block; padding: 6px 12px; margin: 9px 0 0 6px;
     background: rgb(13, 26, 36); background: var(--surface-2); color: rgb(159, 185, 201); color: var(--text-secondary); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
     border-radius: 6px; border-radius: var(--radius-sm); font-size: 14px; font-size: var(--text-md); cursor: pointer; line-height: 1;
   }
@@ -107,11 +140,18 @@
 
   /* ---- edit bar ---- */
   #editbar {
-    position: fixed; top: 40px; left: 0; right: 0; height: 40px; z-index: 39;
+    position: fixed; top: 48px; left: 0; right: 0; height: 40px; z-index: 39;
     background: rgb(42, 32, 0); background: var(--warning-soft); border-bottom: 1px solid rgb(107, 77, 0); border-bottom: 1px solid var(--border-strong); color: rgb(255, 215, 106); color: var(--warning);
     padding: 10px 8px; font-size: 12px; font-size: var(--text-sm); letter-spacing: 1px; display: none;
   }
   #editbar .bar-btn { margin-top: -4px; background: rgb(20, 64, 94); background: var(--accent-soft); color: rgb(255, 255, 255); color: var(--text-primary); border-color: rgb(127, 212, 255); border-color: var(--accent); }
+  /* the edit bar's Done is the primary action */
+  #editbar #editDone {
+    background: rgb(127, 212, 255); background: var(--accent);
+    color: rgb(4, 7, 11); color: var(--bg);
+    border-color: rgb(127, 212, 255); border-color: var(--accent);
+    font-weight: bold;
+  }
 
   /* ---- status strip (optional, toggle in drawer) ---- */
   .status {
@@ -275,6 +315,7 @@
   #drawer {
     position: fixed; top: 0; right: 0; bottom: 0; width: 308px; max-width: 88%;
     z-index: 46; background: rgb(8, 16, 25); background: var(--surface-1); border-left: 1px solid rgb(29, 53, 71); border-left: 1px solid var(--border-subtle);
+    border-radius: 14px 0 0 14px; border-radius: var(--radius-lg) 0 0 var(--radius-lg);
     padding: 10px 12px 20px 12px; overflow-y: auto; overflow-x: hidden;
     -webkit-transform: translateX(105%); transform: translateX(105%);
     -webkit-transition: -webkit-transform 0.25s; transition: transform 0.25s;
@@ -286,6 +327,22 @@
   }
   #drawer.open { -webkit-transform: translateX(0); transform: translateX(0); }
   .drawer-head { font-size: 14px; font-size: var(--text-md); letter-spacing: 2px; color: rgb(127, 212, 255); color: var(--accent); overflow: hidden; margin-bottom: 6px; }
+  /* the drawer's header sticks while its cards scroll under it */
+  #drawer .drawer-head {
+    position: -webkit-sticky; position: sticky; top: -10px; z-index: 3;
+    background: rgb(8, 19, 28); background: var(--surface-1);
+    margin: -10px -12px 10px -12px; padding: 14px 12px 10px 12px;
+    border-bottom: 1px solid rgb(29, 53, 71); border-bottom: 1px solid var(--border-subtle);
+  }
+  /* drawer groups live in cards */
+  .dcard {
+    background: rgb(12, 26, 38); background: var(--surface-2);
+    border: 1px solid rgb(28, 52, 72); border: 1px solid var(--border-subtle);
+    border-radius: 10px; border-radius: var(--radius-md);
+    padding: 2px 12px 12px 12px; margin: 0 0 10px 0;
+  }
+  .dcard .drawer-sec { border-top: none; margin-top: 10px; padding-top: 0; }
+  #drawer .drawer-head .bar-btn { margin-top: -2px; }
   .drawer-sec {
     font-size: 11px; font-size: var(--text-xs); letter-spacing: 2px; color: rgb(95, 124, 140); color: var(--text-muted);
     margin: 16px 0 8px 0; border-top: 1px solid rgb(29, 53, 71); border-top: 1px solid var(--border-subtle); padding-top: 10px;
@@ -329,25 +386,33 @@
   #mfd.open { display: block; }
   #mfdClose { display: none; }
 
-  /* ---- top tabs ---- */
+  /* ---- top tabs: one segmented control, sliding highlight ---- */
   #tabbar {
-    overflow: hidden; background: rgb(8, 16, 25); background: var(--surface-1); border-bottom: 1px solid rgb(29, 53, 71); border-bottom: 1px solid var(--border-subtle);
-    padding: 6px 8px 0 8px;
+    position: relative; display: -webkit-flex; display: flex;
+    background: rgb(8, 19, 28); background: var(--surface-1);
+    border: 1px solid rgb(28, 52, 72); border: 1px solid var(--border-subtle);
+    border-radius: 999px; padding: 4px; margin-top: 6px;
   }
-  .tab {
-    display: inline-block; padding: 9px 18px; margin-right: 6px;
-    font-size: 12px; font-size: var(--text-sm); letter-spacing: 2px; color: rgb(159, 185, 201); color: var(--text-secondary);
-    background: rgb(13, 26, 36); background: var(--surface-2); border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong); border-bottom: none;
-    border-radius: 6px 6px 0 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0; cursor: pointer;
-  }
-  .tab.active {
+  #tabhl {
+    position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0;
     background: rgb(20, 64, 94); background: var(--accent-soft);
-    color: rgb(255, 255, 255); color: var(--accent-strong);
-    border-color: rgb(127, 212, 255); border-color: var(--accent);
+    border: 1px solid rgb(127, 212, 255); border: 1px solid var(--accent);
+    border-radius: 999px;
     -webkit-box-shadow: 0 0 0 1px rgba(127, 212, 255, 0.35), 0 0 14px rgba(127, 212, 255, 0.18);
     box-shadow: 0 0 0 1px rgba(127, 212, 255, 0.35), 0 0 14px rgba(127, 212, 255, 0.18);
     box-shadow: var(--glow-accent);
+    -webkit-transition: left 200ms, width 200ms; transition: left 200ms, width 200ms;
+    -webkit-transition: left var(--dur-base) var(--ease), width var(--dur-base) var(--ease);
+    transition: left var(--dur-base) var(--ease), width var(--dur-base) var(--ease);
   }
+  .tab {
+    position: relative; z-index: 1; -webkit-flex: 1; flex: 1;
+    padding: 9px 4px; text-align: center;
+    font-size: 12px; font-size: var(--text-sm); letter-spacing: 1px;
+    color: rgb(159, 185, 201); color: var(--text-secondary);
+    background: none; border: 0; border-radius: 999px; cursor: pointer;
+  }
+  .tab.active { color: rgb(174, 230, 255); color: var(--accent-strong); }
   body.tab-mfd #statusStrip, body.tab-mfd #sections,
   body.tab-mfd #addSectionRow, body.tab-mfd #editbar,
   body.tab-map #statusStrip, body.tab-map #sections,
@@ -461,7 +526,25 @@
     position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60;
     background: rgba(0,0,0,0.6); display: none;
   }
-  .modal.open { display: block; }
+  .modal.open {
+    display: block;
+    -webkit-animation: fadein 120ms ease-out; animation: fadein 120ms ease-out;
+    -webkit-animation: fadein var(--dur-fast) var(--ease); animation: fadein var(--dur-fast) var(--ease);
+  }
+  .modal.open .modal-card {
+    -webkit-animation: dlgin 200ms ease-out; animation: dlgin 200ms ease-out;
+    -webkit-animation: dlgin var(--dur-base) var(--ease); animation: dlgin var(--dur-base) var(--ease);
+  }
+  @-webkit-keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  @-webkit-keyframes dlgin {
+    from { opacity: 0; -webkit-transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; -webkit-transform: scale(1) translateY(0); }
+  }
+  @keyframes dlgin {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
   .modal-card {
     background: rgb(8, 16, 25); background: var(--surface-1); border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle); border-radius: 8px; border-radius: var(--radius-md);
     margin: 46px auto 20px auto; width: 520px; max-width: 94%;
@@ -494,18 +577,33 @@
   .te-row .checkrow label { display: inline; font-size: 13px; font-size: var(--text-sm); color: rgb(207, 232, 245); color: var(--text-primary); letter-spacing: 0; }
   #te-holdwarn { color: rgb(255, 215, 106); color: var(--warning); font-size: 12px; font-size: var(--text-sm); }
 
-  /* ---- toast (replaces the permanent log line) ---- */
+  /* ---- toast: a pill at bottom centre that slides up ---- */
   #toast {
-    position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 55;
-    background: rgb(10, 20, 29); background: var(--surface-1); border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle); border-radius: 6px; border-radius: var(--radius-sm);
-    padding: 10px 12px; padding: var(--space-3) var(--space-3); font-size: 13px; font-size: var(--text-sm); color: rgb(159, 232, 177); color: var(--success);
+    position: fixed; left: 50%; bottom: 14px; z-index: 55;
+    max-width: 92%; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: rgb(10, 20, 29); background: var(--surface-1);
+    border: 1px solid rgb(74, 222, 128); border: 1px solid var(--success);
+    border-radius: 999px;
+    padding: 10px 18px; padding: var(--space-3) var(--space-4);
+    font-size: 13px; font-size: var(--text-sm);
+    color: rgb(159, 232, 177); color: var(--success);
     opacity: 0; pointer-events: none;
-    -webkit-transition: opacity 0.4s; transition: opacity 0.4s;
-    -webkit-transition: opacity var(--dur-base) var(--ease);
-    transition: opacity var(--dur-base) var(--ease);
+    -webkit-transform: translate(-50%, 16px); transform: translate(-50%, 16px);
+    -webkit-transition: opacity 0.4s, -webkit-transform 0.4s; transition: opacity 0.4s, transform 0.4s;
+    -webkit-transition: opacity var(--dur-base) var(--ease), -webkit-transform var(--dur-base) var(--ease);
+    transition: opacity var(--dur-base) var(--ease), transform var(--dur-base) var(--ease);
     -webkit-box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
     box-shadow: var(--shadow-1);
+  }
+  #toast.show {
+    opacity: 1;
+    -webkit-transform: translate(-50%, 0); transform: translate(-50%, 0);
+  }
+  #toast.err {
+    color: rgb(255, 106, 106); color: var(--danger);
+    border-color: rgb(255, 106, 106); border-color: var(--danger);
   }
 
   /* ---- live numbers: mono + tabular figures so digits do not jitter ---- */
@@ -543,18 +641,19 @@
 </svg>
 
 <div id="topbar">
-  <span class="dot" id="connDot"></span><span id="barShip">&mdash;</span><span id="barProfile"></span><span id="barStats"></span>
+  <span class="pill mock" id="connPill"><span class="pdot"></span><span id="connPillText">MOCK</span></span><span id="barShip">&mdash;</span><span id="barProfile"></span><span id="barStats"></span>
   <button type="button" class="bar-btn" id="drawerBtn" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use xlink:href="#i-gear" href="#i-gear"></use></svg></button>
   <button type="button" class="bar-btn" id="editBtn" title="Edit layout" aria-label="Edit layout"><svg class="icon" aria-hidden="true"><use xlink:href="#i-pencil" href="#i-pencil"></use></svg></button>
   <button type="button" class="bar-btn" id="fsBtn" title="Toggle full screen" aria-label="Toggle full screen"><svg class="icon" aria-hidden="true"><use xlink:href="#i-fs" href="#i-fs"></use></svg></button>
 </div>
 
-<div id="tabbar">
-  <button type="button" class="tab active" id="tab-controls">CONTROLS</button><button type="button" class="tab" id="tab-mfd">MFD</button><button type="button" class="tab" id="tab-map">MAP &amp; CHARTING</button>
+<div id="tabbar" role="tablist">
+  <span id="tabhl"></span>
+  <button type="button" class="tab active" id="tab-controls" role="tab" aria-selected="true">CONTROLS</button><button type="button" class="tab" id="tab-mfd" role="tab" aria-selected="false">MFD</button><button type="button" class="tab" id="tab-map" role="tab" aria-selected="false">MAP &amp; CHARTING</button>
 </div>
 
 <div id="editbar">
-  <span>EDITING &mdash; tiles won&rsquo;t fire; changes save automatically</span>
+  <span><svg class="icon" aria-hidden="true"><use xlink:href="#i-pencil" href="#i-pencil"></use></svg> EDITING &mdash; tiles won&rsquo;t fire; changes save automatically</span>
   <button type="button" class="bar-btn" id="editDone">Done</button>
 </div>
 
@@ -568,7 +667,7 @@
   <div class="stat"><div class="k">FPS / PING</div><div class="v sm"><span id="s-fps">0</span> <small>/</small> <span id="s-ping">0</span><small>ms</small></div></div>
 </div>
 
-<div id="sections"></div>
+<div id="sections" role="tabpanel" aria-label="Controls"></div>
 <div id="addSectionRow" style="display:none;"><button type="button" class="addbtn" id="addSectionBtn"><svg class="icon" aria-hidden="true"><use xlink:href="#i-plus" href="#i-plus"></use></svg> Add section</button></div>
 
 <div id="scrim"></div>
@@ -576,20 +675,27 @@
 <div id="drawer">
   <div class="drawer-head">PANEL<button type="button" class="bar-btn" id="drawerClose" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use xlink:href="#i-close" href="#i-close"></use></svg></button></div>
 
+  <div class="dcard">
   <div class="drawer-sec">PROFILE</div>
   <label class="checkrow"><input type="checkbox" id="opt-autofollow"> Auto-follow ship</label>
   <div id="profileList"></div>
   <button type="button" class="addbtn" id="addProfileBtn"><svg class="icon" aria-hidden="true"><use xlink:href="#i-plus" href="#i-plus"></use></svg> Add profile (copy current)</button>
 
+  </div>
+  <div class="dcard">
   <div class="drawer-sec">DISPLAY</div>
   <label class="checkrow"><input type="checkbox" id="opt-statusstrip"> Status strip</label>
   <div class="hint">Tip: on the iPad, Add to Home Screen launches this panel full-screen (chromeless). Guided Access can lock it in place.</div>
 
+  </div>
+  <div class="dcard">
   <div class="drawer-sec">SECTIONS ON THIS SCREEN</div>
   <div id="sectionPicker"></div>
   <button type="button" class="addbtn" id="showAllSectionsBtn">Show all</button>
   <div class="hint">Pick which sections of the current profile this screen shows. Saved on this device only, never in the shared layout &mdash; other screens keep their own choice. Edit mode always shows every section.</div>
 
+  </div>
+  <div class="dcard">
   <div class="drawer-sec">MOCK SHIP</div>
   <div>
     <button type="button" class="ship-btn" id="ship-galaxy">RSI Galaxy</button>
@@ -597,6 +703,8 @@
   </div>
   <div class="hint">Only affects the bridge&rsquo;s mock data; ignored while live.</div>
 
+  </div>
+  <div class="dcard">
   <div class="drawer-sec">CONNECTION</div>
   <div class="settings">
     <label>GAME PC</label><input id="cfg-host" type="text" autocomplete="off">
@@ -610,9 +718,10 @@
     </div>
     <div id="cfg-status">Connection: &hellip;</div>
   </div>
+  </div>
 </div>
 
-<div id="mfd">
+<div id="mfd" role="tabpanel" aria-label="MFD">
   <div class="drawer-head">MFD &mdash; SHIP DISPLAYS<button type="button" class="bar-btn" id="mfdClose" aria-label="Close MFD"><svg class="icon" aria-hidden="true"><use xlink:href="#i-close" href="#i-close"></use></svg></button></div>
   <div id="mfd-conn">NO DATA</div>
   <div id="mfd-noship">NO SHIP ACTIVE<div class="sub">The game is connected but is not sending a ship right now. The displays come back when you are in one.</div></div>
@@ -676,7 +785,7 @@
   <div class="hint">Read-only displays fed by the telemetry stream &mdash; nothing here fires an action. Close to return to the button panel.</div>
 </div>
 
-<div id="mapview">
+<div id="mapview" role="tabpanel" aria-label="Map and charting">
   <div class="drawer-head">MAP &amp; CHARTING<span id="map-conn"></span></div>
   <canvas id="mapcanvas" width="600" height="380"></canvas>
   <div class="mfd-grid">
@@ -730,7 +839,7 @@
   </div>
 </div>
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ================= helpers ================= */
@@ -775,14 +884,27 @@ function getJSON(path, cb) {
   xhr.send();
 }
 var toastTimer = null;
-function toast(msg) {
+function toast(msg, isErr) {
   var el = document.getElementById("toast");
   el.innerHTML = msg;
-  el.style.opacity = "1";
+  el.className = "show" + (isErr ? " err" : "");
   if (toastTimer) clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { el.style.opacity = "0"; }, 2800);
+  toastTimer = setTimeout(function () { el.className = ""; }, 2800);
 }
 function logLine(msg) { toast(msg); }
+
+/* The top-bar status pill is the one place connection state shows;
+   both the connection poll and the telemetry stream feed it here. */
+function setConnState(state) {
+  var pill = document.getElementById("connPill");
+  if (!pill) return;
+  var cls = state === "live" ? "live"
+    : state === "connecting" ? "connecting"
+    : state === "error" ? "error" : "mock";
+  pill.className = "pill " + cls;
+  var txt = document.getElementById("connPillText");
+  if (txt) txt.innerHTML = cls.toUpperCase();
+}
 
 /* ================= state ================= */
 var layout = null;
@@ -1147,7 +1269,7 @@ function saveLayout(quiet) {
       }
     } else if (!quiet) {
       toast("&#10007; Could not save layout" +
-        (data && data.error ? ": " + esc(data.error) : ""));
+        (data && data.error ? ": " + esc(data.error) : ""), true);
     }
     if (saveDirty) {
       saveDirty = false;
@@ -1234,7 +1356,7 @@ function loadActions() {
       actionsLoaded = true;
       maybeRender();
     } else {
-      toast("Could not load action list from bridge.");
+      toast("Could not load action list from bridge.", true);
     }
   });
 }
@@ -1397,11 +1519,11 @@ function fireTile(el, si, bi) {
         setTimeout(function () { reg.fired = false; applyTileState(reg); }, 900);
       }
     } else if (data && data.message) {
-      toast("&#10007; " + esc(btn.label || act.label) + ": " + esc(data.message));
+      toast("&#10007; " + esc(btn.label || act.label) + ": " + esc(data.message), true);
     } else if (data && data.error) {
-      toast("&#10007; " + esc(btn.label || act.label) + ": " + esc(data.error));
+      toast("&#10007; " + esc(btn.label || act.label) + ": " + esc(data.error), true);
     } else {
-      toast("&#10007; Trigger failed for " + esc(btn.label || act.label));
+      toast("&#10007; Trigger failed for " + esc(btn.label || act.label), true);
     }
   });
 }
@@ -1560,18 +1682,24 @@ document.getElementById("addSectionBtn").onclick = function () {
 /* ---- add-button picker ---- */
 var pickerSection = -1;
 var pickerFilter = "";
+var dlgReturnFocus = null;
 function openPicker(si) {
+  dlgReturnFocus = document.activeElement;
   pickerSection = si;
   pickerFilter = "";
   var search = document.getElementById("pickerSearch");
   if (search) search.value = "";
   renderPicker();
   document.getElementById("picker").className = "modal open";
-  /* Autofocus only with a fine pointer (mouse/trackpad) so touch
-     devices don't pop the on-screen keyboard uninvited. */
+  /* Autofocus the search only with a fine pointer (mouse/trackpad)
+     so touch devices don't pop the on-screen keyboard uninvited;
+     on touch, focus lands on the close button instead. */
   if (search && window.matchMedia &&
       window.matchMedia("(pointer:fine)").matches) {
     search.focus();
+  } else {
+    var pc = document.getElementById("pickerClose");
+    if (pc && pc.focus) pc.focus();
   }
 }
 function closePicker() {
@@ -1580,6 +1708,8 @@ function closePicker() {
   pickerFilter = "";
   var search = document.getElementById("pickerSearch");
   if (search) search.value = "";
+  if (dlgReturnFocus && dlgReturnFocus.focus) dlgReturnFocus.focus();
+  dlgReturnFocus = null;
 }
 document.getElementById("pickerClose").onclick = closePicker;
 document.getElementById("pickerSearch").oninput = function () {
@@ -1671,6 +1801,7 @@ function addButton(si, actionId) {
 /* ---- tile editor ---- */
 var teSi = -1, teBi = -1;
 function openTileEditor(si, bi) {
+  dlgReturnFocus = document.activeElement;
   var prof = profileById(displayedProfile);
   var btn = prof.sections[si].buttons[bi];
   teSi = si; teBi = bi;
@@ -1705,10 +1836,22 @@ function openTileEditor(si, bi) {
   ssel.innerHTML = sh;
   ssel.value = String(si);
   document.getElementById("tileEditor").className = "modal open";
+  /* Focus into the dialog: the label field with a fine pointer,
+     the close button on touch (no keyboard pop-up). */
+  if (window.matchMedia &&
+      window.matchMedia("(pointer:fine)").matches) {
+    var lbl = document.getElementById("te-label");
+    if (lbl && lbl.focus) lbl.focus();
+  } else {
+    var tc = document.getElementById("teClose");
+    if (tc && tc.focus) tc.focus();
+  }
 }
 function closeTileEditor() {
   document.getElementById("tileEditor").className = "modal";
   teSi = -1; teBi = -1;
+  if (dlgReturnFocus && dlgReturnFocus.focus) dlgReturnFocus.focus();
+  dlgReturnFocus = null;
 }
 document.getElementById("teClose").onclick = closeTileEditor;
 document.getElementById("te-apply").onclick = function () {
@@ -1746,13 +1889,35 @@ function openDrawer() {
   document.getElementById("scrim").className = "open";
 }
 function closeDrawer() {
+  var wasOpen =
+    document.getElementById("drawer").className.indexOf("open") >= 0;
   document.getElementById("drawer").className = "";
   if (!mfdOpen) document.getElementById("scrim").className = "";
+  if (wasOpen) {
+    var gb = document.getElementById("drawerBtn");
+    if (gb && gb.focus) gb.focus();
+  }
 }
 function closeOverlays() { closeDrawer(); closeMfd(); }
 document.getElementById("drawerBtn").onclick = openDrawer;
 document.getElementById("drawerClose").onclick = closeDrawer;
 document.getElementById("scrim").onclick = closeOverlays;
+
+/* Escape closes the topmost layer: dialog first, then the drawer.
+   Focus returns via closePicker/closeTileEditor/closeDrawer. */
+document.addEventListener("keydown", function (ev) {
+  var code = ev.keyCode || ev.which;
+  if (code !== 27) return;
+  if (document.getElementById("picker").className.indexOf("open") >= 0) {
+    closePicker();
+  } else if (document.getElementById("tileEditor").className
+      .indexOf("open") >= 0) {
+    closeTileEditor();
+  } else if (document.getElementById("drawer").className
+      .indexOf("open") >= 0) {
+    closeDrawer();
+  }
+});
 
 function syncDrawerOptions() {
   if (!layout) return;
@@ -1887,10 +2052,7 @@ function renderConnection(c) {
     st.innerHTML = "MOCK — not connected to the game. Mock data is shown.";
     st.className = "";
   }
-  var dot = document.getElementById("connDot");
-  dot.className = "dot" + (c.state === "live" ? " live"
-    : c.state === "connecting" ? " connecting"
-    : c.state === "error" ? " error" : "");
+  setConnState(c.state);
   if (c.state === "live" && !connWasLive) {
     connWasLive = true;
     loadActions();
@@ -1925,7 +2087,7 @@ function toggleConnect() {
         document.getElementById("cfg-pass").value = "";
         renderConnection(data);
       } else {
-        toast("&#10007; Could not save connection settings.");
+        toast("&#10007; Could not save connection settings.", true);
       }
     });
   }
@@ -1937,7 +2099,7 @@ function saveSettings() {
       renderConnection(data);
       toast("Settings saved.");
     } else {
-      toast("&#10007; Could not save connection settings.");
+      toast("&#10007; Could not save connection settings.", true);
     }
   });
 }
@@ -1948,7 +2110,7 @@ function clearPassphrase() {
       renderConnection(data);
       toast("Saved passphrase cleared.");
     } else {
-      toast("&#10007; Could not clear the passphrase.");
+      toast("&#10007; Could not clear the passphrase.", true);
     }
   });
 }
@@ -2035,16 +2197,25 @@ var MFD_LAMPS = [
   ["mfd-pw-emitters", "vehicle.power.shield_emitters", "vehicle.annunciators.shld"]
 ];
 var currentTab = "controls";
+function positionTabHighlight() {
+  var hl = document.getElementById("tabhl");
+  var btn = document.getElementById("tab-" + currentTab);
+  if (!hl || !btn) return;
+  hl.style.left = btn.offsetLeft + "px";
+  hl.style.width = btn.offsetWidth + "px";
+}
 function switchTab(name) {
   currentTab = name;
   if (name !== "controls" && editMode) setEditMode(false);
   document.body.className = "tab-" + name;
-  document.getElementById("tab-controls").className =
-    "tab" + (name === "controls" ? " active" : "");
-  document.getElementById("tab-mfd").className =
-    "tab" + (name === "mfd" ? " active" : "");
-  document.getElementById("tab-map").className =
-    "tab" + (name === "map" ? " active" : "");
+  var names = ["controls", "mfd", "map"];
+  for (var i = 0; i < names.length; i++) {
+    var tab = document.getElementById("tab-" + names[i]);
+    tab.className = "tab" + (name === names[i] ? " active" : "");
+    tab.setAttribute("aria-selected",
+                     name === names[i] ? "true" : "false");
+  }
+  positionTabHighlight();
   mfdOpen = (name === "mfd");
   document.getElementById("mfd").className = mfdOpen ? "open" : "";
   document.getElementById("mapview").className =
@@ -2062,6 +2233,19 @@ document.getElementById("tab-mfd").onclick = function () {
 };
 document.getElementById("tab-map").onclick = function () {
   switchTab("map");
+};
+/* Arrow keys move between tabs (and take focus with them). */
+document.getElementById("tabbar").onkeydown = function (ev) {
+  var code = ev.keyCode || ev.which;
+  if (code !== 37 && code !== 39) return;
+  var order = ["controls", "mfd", "map"];
+  var idx = order.indexOf(currentTab);
+  if (idx < 0) idx = 0;
+  idx = (idx + (code === 39 ? 1 : -1) + order.length) % order.length;
+  switchTab(order[idx]);
+  var btn = document.getElementById("tab-" + order[idx]);
+  if (btn && btn.focus) btn.focus();
+  if (ev.preventDefault) ev.preventDefault();
 };
 
 function mfdVal(id, txt, cls, base) {
@@ -2281,13 +2465,8 @@ function startStream() {
     document.getElementById("s-ping").innerHTML = t.ping_ms;
     document.getElementById("barShip").innerHTML = esc(t.ship);
     document.getElementById("barStats").innerHTML =
-      (t.live ? "LIVE" : "MOCK") + " &middot; " + t.fps + " fps &middot; " + t.ping_ms + " ms";
-    var dot = document.getElementById("connDot");
-    if (t.conn_state) {
-      dot.className = "dot" + (t.conn_state === "live" ? " live"
-        : t.conn_state === "connecting" ? " connecting"
-        : t.conn_state === "error" ? " error" : "");
-    }
+      t.fps + " fps &middot; " + t.ping_ms + " ms";
+    if (t.conn_state) setConnState(t.conn_state);
     if (t.ship_key) markShip(t.ship_key);
     /* Layout changed on another screen? Reload it. Skipped while our
        own save is in flight — that save is what bumps rev, and its
@@ -2653,7 +2832,7 @@ function renderMarkers() {
             renderMarkers();
             drawMap();
           } else {
-            toast("Could not delete that marker");
+            toast("Could not delete that marker", true);
           }
         });
     };
@@ -2662,7 +2841,7 @@ function renderMarkers() {
 document.getElementById("marker-add").onclick = function () {
   var info = navInfo();
   if (!info.loc || !info.loc.hierarchy || !info.loc.hierarchy.length) {
-    toast("No location from the game yet — nothing to mark");
+    toast("No location from the game yet — nothing to mark", true);
     return;
   }
   var names = [];
@@ -2685,13 +2864,15 @@ document.getElementById("marker-add").onclick = function () {
       drawMap();
       toast("Marker saved: " + name);
     } else {
-      toast("Could not save that marker");
+      toast("Could not save that marker", true);
     }
   });
 };
 window.addEventListener("resize", function () {
+  positionTabHighlight();
   if (currentTab === "map") drawMap();
 });
+window.addEventListener("load", positionTabHighlight);
 
 /* ================= boot ================= */
 markShip("galaxy");
