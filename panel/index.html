@@ -173,7 +173,6 @@
   .ship-btn.danger { color: #ff9d6a; border-color: #6b3410; }
 
   /* ---- MFD tab page (read-only ship displays) ---- */
-  #mfdBtn { font-size: 12px; letter-spacing: 1px; }
   #mfd {
     display: none; background: #060d12;
     padding: 10px 12px 20px 12px; overflow: hidden;
@@ -345,7 +344,6 @@
   <span class="bar-btn" id="drawerBtn" title="Settings">&#9881;</span>
   <span class="bar-btn" id="editBtn" title="Edit layout">&#9998;</span>
   <span class="bar-btn" id="fsBtn" title="Toggle full screen">&#9974;</span>
-  <span class="bar-btn" id="mfdBtn" title="MFD status displays">MFD</span>
 </div>
 
 <div id="tabbar">
@@ -1776,18 +1774,12 @@ function switchTab(name) {
     "tab" + (name === "map" ? " active" : "");
   mfdOpen = (name === "mfd");
   document.getElementById("mfd").className = mfdOpen ? "open" : "";
-  document.getElementById("mfdBtn").className =
-    "bar-btn" + (mfdOpen ? " active" : "");
   document.getElementById("mapview").className =
     (name === "map") ? "open" : "";
   if (mfdOpen) renderMfd();
   if (name === "map") { loadMarkers(); drawMap(); }
 }
-function openMfd() { closeDrawer(); switchTab("mfd"); }
 function closeMfd() { switchTab("controls"); }
-document.getElementById("mfdBtn").onclick = function () {
-  if (mfdOpen) closeMfd(); else openMfd();
-};
 document.getElementById("mfdClose").onclick = closeMfd;
 document.getElementById("tab-controls").onclick = function () {
   switchTab("controls");
