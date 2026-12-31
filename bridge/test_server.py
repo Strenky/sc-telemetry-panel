@@ -528,5 +528,85 @@ class PackagingTests(unittest.TestCase):
             self.assertIn("/app/" + name.replace(os.sep, "/"), targets)
 
 
+class GameLogTailerTests(unittest.TestCase):
+    """Rotation and recovery on synthetic local files. This does not
+    exercise a real SMB share or a Docker Desktop mount."""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp(dir=_TMP)
+        self.path = os.path.join(self.dir, "Game.log")
+        self.got = []
+        patcher = mock.patch.object(server, "ingest_lines", self.got.extend)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.write("<t1> old session\n")
+        self.tailer = server.GameLogTailer(self.path)
+        self.assertEqual(self.poll(), [])   # existing lines are not replayed
+
+    def write(self, text, mode="a", path=None):
+        with open(path or self.path, mode, newline="") as fh:
+            fh.write(text)
+
+    def poll(self):
+        del self.got[:]
+        self.tailer.poll()
+        return list(self.got)
+
+    def test_append_partial_lines_and_split_utf8(self):
+        self.write("one\r\ntw")
+        self.assertEqual(self.poll(), ["one"])
+        with open(self.path, "ab") as fh:
+            fh.write(b"o \xc3")
+        self.assertEqual(self.poll(), [])
+        with open(self.path, "ab") as fh:
+            fh.write(b"\xa9\n")
+        self.assertEqual(self.poll(), ["two \u00e9"])
+        self.assertEqual(self.poll(), [])
+
+    def test_outage_resumes_without_loss_or_repeat(self):
+        away = self.path + ".away"
+        self.write("before\n")
+        self.assertEqual(self.poll(), ["before"])
+        os.rename(self.path, away)
+        self.assertEqual(self.tailer.poll(), 10)
+        self.assertEqual(self.tailer.status, "not_found")
+        self.write("during\n", path=away)
+        os.rename(away, self.path)
+        self.assertEqual(self.poll(), ["during"])
+        self.assertEqual(self.tailer.status, "ok")
+
+    def test_replacement_after_a_gap_reads_from_the_top(self):
+        os.remove(self.path)
+        self.poll()
+        self.write("<t2> new and longer session\nmore\n")
+        self.assertEqual(self.poll(), ["<t2> new and longer session", "more"])
+
+    def test_truncation_reads_from_the_top(self):
+        self.write("<t2>\n", "w")
+        self.assertEqual(self.poll(), ["<t2>"])
+
+    def test_same_size_replacement_is_noticed(self):
+        size = os.path.getsize(self.path)
+        self.write("<t2> new session\n", "r+")
+        self.assertEqual(os.path.getsize(self.path), size)
+        st = os.stat(self.path)
+        os.utime(self.path, ns=(st.st_atime_ns, st.st_mtime_ns + 10 ** 9))
+        self.assertEqual(self.poll(), ["<t2> new session"])
+
+    def test_new_inode_for_the_same_log_is_not_a_replacement(self):
+        copy = self.path + ".copy"
+        shutil.copyfile(self.path, copy)
+        self.write("next\n", path=copy)
+        os.replace(copy, self.path)
+        self.assertEqual(self.poll(), ["next"])
+
+    def test_failed_read_reports_and_retries(self):
+        self.write("kept\n")
+        with mock.patch("builtins.open", side_effect=OSError("share gone")):
+            self.assertEqual(self.poll(), [])
+        self.assertEqual(self.tailer.status, "not_found")
+        self.assertEqual(self.poll(), ["kept"])
+
+
 if __name__ == "__main__":
     unittest.main()

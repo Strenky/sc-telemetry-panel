@@ -2162,76 +2162,75 @@ def ingest_lines(lines):
 
 class GameLogTailer(threading.Thread):
     """Tails BRIDGE_GAMELOG_PATH (a read-only mount of the game's
-    LIVE folder) without ever writing to it. Polls the size every
-    500ms and reads only new bytes; when the file shrinks or is
-    replaced (the game restarts and writes a fresh log), reading
-    starts again from the top. While the file is unreachable the
-    status reads "not_found" and the retry interval is 10s, with
-    one console line per transition, never a stream of errors."""
+    LIVE folder) without ever writing to it. Checks the file every
+    500ms and reads only new bytes.
+
+    The log is recognised by its opening bytes, which carry the
+    session's start time, not by inode: a network share or a Docker
+    mount may give the same file a new inode. So after an outage the
+    same log resumes where it stopped, and a different log (the game
+    restarted) is read from the top. The file is opened only to read,
+    never held open, so the game can rename or replace it.
+
+    While the file is unreachable the status reads "not_found" and
+    the retry interval is 10s, with one console line per transition,
+    never a stream of errors."""
+
+    HEAD_BYTES = 512
 
     def __init__(self, path):
         threading.Thread.__init__(self)
         self.daemon = True
         self.path = path
         self.status = "not_found"
+        self._seen = None      # last (inode, size, mtime) fully handled
+        self._head = None      # opening bytes; None until first opened
+        self._offset = 0
+        self._buf = b""        # an unfinished last line
 
     def run(self):
-        fh = None
-        offset = 0
-        ino = None
-        buf = ""
         while True:
-            try:
-                pst = os.stat(self.path)
-            except OSError:
-                if fh is not None:
-                    try:
-                        fh.close()
-                    except OSError:
-                        pass
-                    fh = None
-                if self.status != "not_found":
-                    self.status = "not_found"
-                    print("[bridge] game log not found: %s "
-                          "(retrying every 10s)" % self.path)
-                time.sleep(10)
-                continue
-            self.status = "ok"
-            try:
-                if fh is None:
-                    fh = open(self.path, "rb")
-                    ino = pst.st_ino
-                    fh.seek(0, os.SEEK_END)  # only new lines
-                    offset = fh.tell()
-                    print("[bridge] tailing game log: %s"
-                          % self.path)
-                elif pst.st_ino != ino or pst.st_size < offset:
-                    fh.close()
-                    fh = open(self.path, "rb")
-                    ino = pst.st_ino
-                    offset = 0
-                    buf = ""
-                    print("[bridge] game log replaced; reading "
-                          "from the top")
-                if pst.st_size > offset:
-                    fh.seek(offset)
-                    data = fh.read()
-                    offset = fh.tell()
-                    if data:
-                        buf += data.decode("utf-8", "replace")
-                        parts = buf.split("\n")
-                        buf = parts.pop()
-                        ingest_lines([p.rstrip("\r")
-                                      for p in parts])
-            except OSError:
-                try:
-                    fh.close()
-                except OSError:
-                    pass
-                fh = None
-                time.sleep(1)
-                continue
-            time.sleep(0.5)
+            time.sleep(self.poll())
+
+    def poll(self):
+        """One check of the file. Returns seconds until the next."""
+        try:
+            pst = os.stat(self.path)
+            sig = (pst.st_ino, pst.st_size, pst.st_mtime_ns)
+            lines = [] if sig == self._seen else self._read_new()
+        except OSError:
+            self._seen = None
+            if self.status != "not_found":
+                self.status = "not_found"
+                print("[bridge] game log not found: %s "
+                      "(retrying every 10s)" % self.path)
+            return 10
+        self._seen = sig
+        self.status = "ok"
+        if lines:
+            ingest_lines(lines)
+        return 0.5
+
+    def _read_new(self):
+        with open(self.path, "rb") as fh:
+            head = fh.read(self.HEAD_BYTES)
+            size = fh.seek(0, os.SEEK_END)
+            if self._head is None:
+                offset, buf = size, b""     # first open: only new lines
+                print("[bridge] tailing game log: %s" % self.path)
+            elif size < self._offset or not head.startswith(self._head):
+                offset, buf = 0, b""
+                print("[bridge] game log replaced; reading from the top")
+            else:
+                offset, buf = self._offset, self._buf
+            fh.seek(offset)
+            data = fh.read()
+        # Only now, so a failed read is retried from the same place.
+        self._head = head
+        self._offset = offset + len(data)
+        parts = (buf + data).split(b"\n")
+        self._buf = parts.pop()
+        return [p.rstrip(b"\r").decode("utf-8", "replace") for p in parts]
 
 
 TAILER = GameLogTailer(GAMELOG_PATH) if GAMELOG_PATH else None
