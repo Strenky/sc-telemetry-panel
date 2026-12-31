@@ -2545,6 +2545,12 @@ function tabFromHash() {
 window.addEventListener("hashchange", function () {
   var t = tabFromHash();
   if (t && t !== currentTab) switchTab(t);
+  if (t) window.scrollTo(0, 0);
+});
+/* #hud and friends are also element ids, so the browser scrolls to them
+   and hides the tab bar under the header. Go back to the top. */
+window.addEventListener("load", function () {
+  if (tabFromHash()) setTimeout(function () { window.scrollTo(0, 0); }, 0);
 });
 function renderPage() {
   if (docHidden) return;
