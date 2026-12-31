@@ -248,11 +248,24 @@ the file itself.
    (`C:\Program Files\Roberts Space Industries\StarCitizen\LIVE`)
    as read-only, and only to one user.
 2. On the Mac, connect to it in Finder (Go → Connect to Server,
-   `smb://<gaming-pc>/<share name>`) so it appears under `/Volumes`.
-3. In `docker-compose.yml`, uncomment the read-only bind mount so
-   the share appears in the container as `/gamelog`, set
-   `BRIDGE_GAMELOG_PATH=/gamelog/Game.log` in `.env`, and restart
-   (`docker compose up -d`).
+   `smb://<user>@<gaming-pc>/<share name>`) so it appears under
+   `/Volumes`. Save the password in the keychain so it can reconnect.
+3. Next to `docker-compose.yml`, create `docker-compose.override.yml`
+   (gitignored, and read automatically), using your share's name:
+
+   ```yaml
+   services:
+     bridge:
+       environment:
+         BRIDGE_GAMELOG_PATH: "/volumes/SCLIVE/Game.log"
+       volumes:
+         - /Volumes:/volumes:ro
+   ```
+
+   Then run `docker compose up -d`. Map `/Volumes`, not the share
+   itself: with the share mapped directly, the container won't start
+   while the gaming PC is off. The container can then also read any
+   other drive connected to the Mac.
 
 The bridge checks the file every 500ms and reads only new bytes. A
 new log (game restart) is read from the top, and the file is never

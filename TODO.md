@@ -175,51 +175,27 @@ mini, lightweight pages in the gaming PC's browser, the game on the PC.
 The owner now prefers **no auxiliary PC service**. Prioritize the existing
 [read-only SMB Game.log option](README.md#alternative-a-read-only-shared-folder)
 instead of `log_agent.py`; the README still describes the agent as its
-default, but this preference supersedes that ordering. Nothing has been
-shared, mounted or configured during this pass.
+default, but this preference supersedes that ordering.
 
-### Proposed SMB setup outline — review before any configuration
+### Game.log over SMB — status, 2026-12-31
 
-These are unverified setup steps, not a record of a working Mac deployment.
-The owner approved sharing all of `LIVE` read-only (2026-12-31); creating
-the share and mounting it need the owner at each machine. Do not put credentials into Git,
-commands, screenshots or test fixtures.
+The gaming PC shares `LIVE` read-only as `SCLIVE`, with a local account
+made for it. The Mac mounts it in Finder, and an untracked
+`docker-compose.override.yml` there maps `/Volumes` into the bridge (see
+the README). Never put the password in Git, commands or screenshots.
 
-1. **Exposure: decided.** Read-only access to `LIVE` exposes that folder's
-   contents, not just `Game.log`. The owner accepts this. Use one named
-   account, never Everyone or a guest.
-2. **Prepare the Windows share.** For the chosen
-   directory, use Properties → Sharing → Advanced Sharing, choose a share
-   name, then review Permissions. Limit SMB access to the intended account
-   with Read only, without Change/Full Control or broad guest/Everyone
-   access. Review the Security tab's effective filesystem permissions too:
-   share permissions alone do not establish the narrower file scope.
-   Preserve the game owner's existing permissions. Exact dialogs and the
-   resulting effective access still need verification on the actual PC.
-3. **Mount on the Mac.** Follow the README's Finder → Go → Connect to Server
-   outline using `smb://<gaming-pc>/<share-name>` and the selected account.
-   Verify the actual mount path under `/Volumes`; do not assume it remains
-   identical after reconnect or login. Verify read access and absence of
-   write/delete access using synthetic fixtures first, never by modifying
-   the game's files. Keep credential handling outside this repository.
-4. **Prepare the existing bridge's bind mount.** Later, review a Compose
-   override mapping that mounted directory to `/gamelog` with `read_only:
-   true`, and pass `BRIDGE_GAMELOG_PATH=/gamelog/Game.log` explicitly into
-   the service environment. Do not edit or print existing secret files.
-   Verify that Docker Desktop can actually see the SMB mount, that a missing
-   mount cannot silently become an empty local directory, and that the
-   container mount is read-only. A directory bind is preferable to assuming
-   a file bind follows replacement of `Game.log`; that behavior is untested.
-5. **Verify rotation and recovery with synthetic logs.** Unit tests cover
-   these on local files; the real share and mount are untested. Exercise append,
-   truncation and replacement/rename, including a replacement of the same
-   size; then SMB disconnect/reconnect, PC/Mac sleep and wake, and container
-   recreation. Confirm the bridge follows the current file, resumes without
-   silently losing or duplicating events, and visibly reports unavailability.
-   Check whether a Mac remount leaves Docker holding a stale bind mount and
-   whether recreation is required. README retry/rotation descriptions are
-   intended behavior, not verified SMB/Mac results. Real-game logs remain
-   outside current testing authorization.
+Tested with small made-up logs through the real share and Docker:
+
+- The share is read-only on the Mac and in the container.
+- New lines and a replaced log, even one of the same size, are seen
+  within about 2 seconds.
+- After a forced disconnect the bridge reports the log as not found.
+- With `SCLIVE` mapped directly, a container cannot start while the share
+  is missing. With `/Volumes` mapped, it starts and waits.
+
+Still to check: reading resumes after a reconnect without recreating the
+container; the Mac reconnects by itself after sleep or a restart; and the
+real game's log during play.
 
 - **Sending telemetry to the Mac.** The telemetry and passphrase cross
   the home network unencrypted. How CIG's terms treat this transfer is

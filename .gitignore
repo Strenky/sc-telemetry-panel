@@ -13,3 +13,5 @@ learned_places.json
 # Map markers and quantum-target names (runtime state, without Docker).
 markers.json
 qtnames.json
+# Settings for one machine, such as the Game.log share.
+docker-compose.override.yml

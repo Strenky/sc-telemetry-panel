@@ -63,18 +63,15 @@ services:
       # are rejected (401) while it is unset. Never committed.
       BRIDGE_EVENTS_TOKEN: "${BRIDGE_EVENTS_TOKEN:-}"
       # Alternative to the agent: the bridge tails this file itself
-      # (a read-only mount of the game's LIVE folder, see the volume
-      # below and the README). Empty = not configured.
+      # (from the gaming PC's shared LIVE folder, see the README).
+      # Empty = not configured.
       BRIDGE_GAMELOG_PATH: "${BRIDGE_GAMELOG_PATH:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - bridge-data:/data
       # Game log via a shared folder (alternative to the log agent):
-      # mount the gaming PC's LIVE share, connected in Finder so it
-      # appears under /Volumes, read-only into the container, and set
-      # BRIDGE_GAMELOG_PATH=/gamelog/Game.log in .env.
-      # - /Volumes/StarCitizen/LIVE:/gamelog:ro
+      # add a docker-compose.override.yml as shown in the README.
     restart: unless-stopped
 
 volumes:
