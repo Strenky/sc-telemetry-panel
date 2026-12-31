@@ -109,9 +109,11 @@ the active profile: layout "pinnedProfile" (manual override) wins, else
 "autoFollowShip" follows the stream, else "activeProfile".
 """
 
+import errno
 import hmac
 import json
 import math
+import mmap
 import os
 import random
 import re
@@ -1370,11 +1372,18 @@ def _pct_int(value):
     return None if pct is None else int(round(pct))
 
 
+# The game sends the largest float32 for "no reading" (seen live on
+# radar_altitude, 2026-12-31).
+_NO_READING = 3.4e38
+
+
 def _num(value, digits=1):
     """A finite float, rounded, else None. NaN / Infinity would make
     the SSE frame invalid JSON and the pages would drop it whole."""
     value = float(value)
-    return round(value, digits) if math.isfinite(value) else None
+    if not math.isfinite(value) or abs(value) >= _NO_READING:
+        return None
+    return round(value, digits)
 
 
 def _enum(enum_type, value, prefix):
@@ -2163,7 +2172,12 @@ def ingest_lines(lines):
 class GameLogTailer(threading.Thread):
     """Tails BRIDGE_GAMELOG_PATH (a read-only mount of the game's
     LIVE folder) without ever writing to it. Checks the file every
-    500ms and reads only new bytes.
+    second and reads only the end of it.
+
+    The reported size is not trusted. The game keeps its log open, and
+    over SMB through Docker Desktop the size then stays frozen, for
+    stat and for ordinary reads alike. An O_DIRECT read skips that
+    cache and sees the new lines (measured 2026-12-31).
 
     The log is recognised by its opening bytes, which carry the
     session's start time, not by inode: a network share or a Docker
@@ -2177,13 +2191,15 @@ class GameLogTailer(threading.Thread):
     never a stream of errors."""
 
     HEAD_BYTES = 512
+    BLOCK = 4096            # O_DIRECT needs aligned offsets and buffers
+    CHUNK = 256 * BLOCK
 
     def __init__(self, path):
         threading.Thread.__init__(self)
         self.daemon = True
         self.path = path
         self.status = "not_found"
-        self._seen = None      # last (inode, size, mtime) fully handled
+        self._chunk = mmap.mmap(-1, self.CHUNK)     # page-aligned
         self._head = None      # opening bytes; None until first opened
         self._offset = 0
         self._buf = b""        # an unfinished last line
@@ -2195,36 +2211,67 @@ class GameLogTailer(threading.Thread):
     def poll(self):
         """One check of the file. Returns seconds until the next."""
         try:
-            pst = os.stat(self.path)
-            sig = (pst.st_ino, pst.st_size, pst.st_mtime_ns)
-            lines = [] if sig == self._seen else self._read_new()
+            lines = self._read_new()
         except OSError:
-            self._seen = None
             if self.status != "not_found":
                 self.status = "not_found"
                 print("[bridge] game log not found: %s "
                       "(retrying every 10s)" % self.path)
             return 10
-        self._seen = sig
         self.status = "ok"
         if lines:
             ingest_lines(lines)
-        return 0.5
+        return 1
+
+    def _open(self):
+        direct = getattr(os, "O_DIRECT", 0)     # Linux only
+        if direct:
+            try:
+                return os.open(self.path, os.O_RDONLY | direct)
+            except OSError as exc:
+                if exc.errno != errno.EINVAL:   # not supported here
+                    raise
+        return os.open(self.path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+
+    def _pread(self, fd, pos, count):
+        if not hasattr(os, "preadv"):   # Windows
+            os.lseek(fd, pos, os.SEEK_SET)
+            return os.read(fd, count)
+        n = os.preadv(fd, [memoryview(self._chunk)[:count]], pos)
+        return self._chunk[:n]
+
+    def _read_from(self, fd, start):
+        """Bytes from start to the end of the file. None when the file
+        is now shorter than start."""
+        pos = start - start % self.BLOCK
+        out, end = [], pos
+        while True:
+            part = self._pread(fd, end, self.CHUNK)
+            out.append(part)
+            end += len(part)
+            if len(part) < self.CHUNK:
+                break       # the end; anything newer waits a second
+        return b"".join(out)[start - pos:] if end >= start else None
 
     def _read_new(self):
-        with open(self.path, "rb") as fh:
-            head = fh.read(self.HEAD_BYTES)
-            size = fh.seek(0, os.SEEK_END)
+        fd = self._open()
+        try:
+            head = self._pread(fd, 0, self.BLOCK)[:self.HEAD_BYTES]
+            data, buf = None, b""
             if self._head is None:
-                offset, buf = size, b""     # first open: only new lines
+                offset = os.fstat(fd).st_size   # first open: only new lines
+                offset += len(self._read_from(fd, offset) or b"")
+                data = b""
                 print("[bridge] tailing game log: %s" % self.path)
-            elif size < self._offset or not head.startswith(self._head):
-                offset, buf = 0, b""
-                print("[bridge] game log replaced; reading from the top")
-            else:
+            elif head.startswith(self._head):
                 offset, buf = self._offset, self._buf
-            fh.seek(offset)
-            data = fh.read()
+                data = self._read_from(fd, offset)
+            if data is None:
+                offset, buf = 0, b""
+                data = self._read_from(fd, 0)
+                print("[bridge] game log replaced; reading from the top")
+        finally:
+            os.close(fd)
         # Only now, so a failed read is retried from the same place.
         self._head = head
         self._offset = offset + len(data)

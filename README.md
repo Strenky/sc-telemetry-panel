@@ -267,7 +267,7 @@ the file itself.
    while the gaming PC is off. The container can then also read any
    other drive connected to the Mac.
 
-The bridge checks the file every 500ms and reads only new bytes. A
+The bridge checks the file every second and reads only new bytes. A
 new log (game restart) is read from the top, and the file is never
 written to or held open. If the share is unreachable, the EVENTS card
 shows "Game log: not found" and the bridge retries every 10 seconds;

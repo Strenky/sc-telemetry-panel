@@ -179,6 +179,11 @@ class ConverterTests(unittest.TestCase):
         self.assertIsNone(p["fuel_pct"])
         self.assertIsNone(p["flight"]["altitude_m"])
 
+    def test_largest_float_means_no_reading(self):
+        # Seen live in space: radar_altitude = FLT_MAX.
+        p = convert(vehicle=flying(radar_altitude=3.4028234663852886e+38))
+        self.assertIsNone(p["flight"]["radar_altitude_m"])
+
     def test_quantum_is_only_what_was_reported(self):
         spooled = T.VehicleMasterModeState(
             mode=T.VEHICLE_MASTER_MODE_NAVIGATION, spooled=True)
@@ -600,9 +605,36 @@ class GameLogTailerTests(unittest.TestCase):
         os.replace(copy, self.path)
         self.assertEqual(self.poll(), ["next"])
 
+    def test_a_frozen_file_size_does_not_hide_new_lines(self):
+        # As seen over SMB through Docker while the game has its log open.
+        frozen = os.stat(self.path)
+        self.write("new\n")
+        with mock.patch.object(server.os, "stat", return_value=frozen), \
+                mock.patch.object(server.os, "fstat", return_value=frozen):
+            self.assertEqual(self.poll(), ["new"])
+
+    def test_long_logs_cross_block_and_chunk_edges(self):
+        lines = ["%07d %s" % (i, "x" * (i % 90)) for i in range(40000)]
+        text = "\n".join(lines) + "\n"
+        self.assertGreater(len(text), self.tailer.CHUNK + 500000)
+        cut = self.tailer.CHUNK + 77
+        self.write(text[:cut])
+        got = self.poll()
+        self.write(text[cut:])
+        self.assertEqual(got + self.poll(), lines)
+
+    def test_works_without_direct_or_vectored_reads(self):
+        with mock.patch.object(server.os, "O_DIRECT", 0, create=True), \
+                mock.patch.object(server.os, "preadv", None, create=True):
+            del server.os.preadv
+            self.write("plain\n")
+            self.assertEqual(self.poll(), ["plain"])
+            server.os.preadv = None     # for the patch to undo
+
     def test_failed_read_reports_and_retries(self):
         self.write("kept\n")
-        with mock.patch("builtins.open", side_effect=OSError("share gone")):
+        with mock.patch.object(server.os, "open",
+                               side_effect=OSError("share gone")):
             self.assertEqual(self.poll(), [])
         self.assertEqual(self.tailer.status, "not_found")
         self.assertEqual(self.poll(), ["kept"])

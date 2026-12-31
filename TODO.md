@@ -3,8 +3,9 @@
 For whoever picks this up next, person or Claude. Written 2026-12-31.
 
 HUD, Mining and map features plus a local reliability pass are done and
-tested in mock mode on Linux and on the Mac mini, where the bridge now
-runs. Nothing here has been validated on the old iPad or with the game.
+running on the Mac mini. On 2026-12-31 the owner used it with the live
+game and on the iPad, and reported both working. The checks still open
+are under "Next steps".
 
 ## Scope
 
@@ -56,8 +57,8 @@ git diff --check
 
 | Check | Result |
 | --- | --- |
-| Python with the pinned protobuf and grpcio, x86-64 Linux | 49 passed, none skipped |
-| `test_server.py` without protobuf | 42 run, 2 wire-presence tests skipped |
+| Python with the pinned protobuf and grpcio, x86-64 Linux | 53 passed, none skipped |
+| `test_server.py` without protobuf | 46 run, 2 wire-presence tests skipped |
 | Page helpers and ES5 parse | 19 passed |
 | Headless Chromium, mock-only bridge laid out as in the Dockerfile | 34 checks passed: every tab at 1024 and 768 px, `/map`, a button press, a find saved, kept across a restart and deleted, NO DATA after a stop, recovery |
 | Compose file and image build on the Mac (arm64) | Valid; built |
@@ -107,12 +108,11 @@ Behaviour worth knowing:
    `git switch --detach <noted commit>` and
    `docker compose up -d --build`; that older code ignores the guard.
    Never use `docker compose down -v`: it deletes the saved data.
-3. **Gaming PC.** Headless Chromium there passed; the everyday browser is
-   still to try. Open `/#hud`, `/#mining`, `/#mfd` and `/map` from the
-   Mac's address. Keep to about five windows per browser.
-4. **Old iPad.** Open each tab in mock mode. Check layout, scrolling,
-   number inputs and speed. An ES5 parse covers none of these.
-5. **With the game.** Work through this list:
+3. **Done: gaming PC and iPad.** Owner's report, 2026-12-31. Keep to
+   about five windows per browser.
+4. **With the game.** Seen live in an Anvil Arrow: ship, location, 191
+   actions and log events, and landing gear pressed from the panel
+   (`OK`). Every `QUICK` action name exists. Left to check:
    - **Percent scale.** Compare fuel, shield, hull and boost with the
      cockpit, at high and low levels. The schema documents no scale;
      `_pct` treats readings up to 1.5 as fractions, so a true 1% would
@@ -123,8 +123,9 @@ Behaviour worth knowing:
      100 while the HUD uses the `_pct` rule, so the two would disagree if
      the game sends percents. Once the scale is known, fix `_pct` and
      boost reserve together and remove `scale_unverified`.
+     Seen live: a full boost reserve arrives as 1.0, so that one looks
+     like a fraction. Low readings are still needed.
    - Units of altitude, vertical speed and G.
-   - Whether the `QUICK` action names exist. Missing ones are left out.
    - Whether operator mode reads `MINING` in a mining ship.
    - Contract lines in `Game.log`. The sample has none, so those
      patterns in `bridge/gamelog.py` are guesses.
@@ -170,7 +171,7 @@ line.
 
 ## Setup and open questions
 
-Preferred setup, prepared but untested: the bridge in Docker on the Mac
+Current setup: the bridge in Docker on the Mac
 mini, lightweight pages in the gaming PC's browser, the game on the PC.
 The owner now prefers **no auxiliary PC service**. Prioritize the existing
 [read-only SMB Game.log option](README.md#alternative-a-read-only-shared-folder)
@@ -189,13 +190,18 @@ Tested with small made-up logs through the real share and Docker:
 - The share is read-only on the Mac and in the container.
 - New lines and a replaced log, even one of the same size, are seen
   within about 2 seconds.
+- While a program keeps the file open, as the game does, Docker's view of
+  its size freezes, and ordinary reads stop there too. The bridge missed
+  live events this way. It now uses `O_DIRECT` reads, which kept up.
 - After a forced disconnect the bridge reports the log as not found.
 - With `SCLIVE` mapped directly, a container cannot start while the share
   is missing. With `/Volumes` mapped, it starts and waits.
 
-Still to check: reading resumes after a reconnect without recreating the
-container; the Mac reconnects by itself after sleep or a restart; and the
-real game's log during play.
+- After a reconnect the bridge finds the log again without a restart.
+
+Still to check: lines written during a dropout, on the real share; and
+the Mac reconnecting by itself after sleep or a restart. Mounting from an
+SSH session did not work; Finder's Connect to Server did.
 
 - **Sending telemetry to the Mac.** The telemetry and passphrase cross
   the home network unencrypted. How CIG's terms treat this transfer is
