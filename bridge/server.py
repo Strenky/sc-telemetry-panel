@@ -195,6 +195,7 @@ ACTIONS = [
     {"group": "Flight", "id": "flight.boost",       "label": "Boost", "holdable": True},
     {"group": "Flight", "id": "flight.decouple",    "label": "Decoupled Mode", "holdable": False},
     {"group": "Flight", "id": "flight.speedlimiter", "label": "Speed Limiter", "holdable": False},
+    {"group": "Flight", "id": "flight.atc",         "label": "ATC Request", "holdable": False},
     {"group": "Systems", "id": "sys.power",         "label": "Power On/Off", "holdable": False},
     {"group": "Systems", "id": "sys.shields",       "label": "Shields Up", "holdable": False},
     {"group": "Systems", "id": "sys.weapons",       "label": "Weapons Power", "holdable": False},
@@ -806,7 +807,7 @@ def _flight_sec():
         _btn("v_lights", "Lights", "sys.lights",
              "vehicle.lights_enabled"),
         _btn("v_toggle_qdrive_engagement", "Spool Quantum",
-             "flight.spool", "vehicle.master_mode.spooled"),
+             "flight.spool", "vehicle.quantum.state"),
         _btn("v_ifcs_vector_decoupling_toggle", "Decoupled",
              "flight.decouple", "vehicle.ifcs.coupled", None, True),
         _btn("v_ifcs_speed_limiter_toggle", "Speed Limiter",
@@ -2177,7 +2178,9 @@ class GameLogTailer(threading.Thread):
     The reported size is not trusted. The game keeps its log open, and
     over SMB through Docker Desktop the size then stays frozen, for
     stat and for ordinary reads alike. An O_DIRECT read skips that
-    cache and sees the new lines (measured 2026-12-31).
+    cache and sees the new lines, but returns nothing if it starts
+    past the stale size, so each read starts at or before that size
+    (measured 2026-12-31).
 
     The log is recognised by its opening bytes, which carry the
     session's start time, not by inode: a network share or a Docker
@@ -2202,6 +2205,7 @@ class GameLogTailer(threading.Thread):
         self._chunk = mmap.mmap(-1, self.CHUNK)     # page-aligned
         self._head = None      # opening bytes; None until first opened
         self._offset = 0
+        self._reread = 0       # bytes read again by the last check
         self._buf = b""        # an unfinished last line
 
     def run(self):
@@ -2221,7 +2225,9 @@ class GameLogTailer(threading.Thread):
         self.status = "ok"
         if lines:
             ingest_lines(lines)
-        return 1
+        # The longer the size stays stale, the more each check re-reads.
+        # Keep that to about 1 MB a second.
+        return min(10, max(1, self._reread / 1e6))
 
     def _open(self):
         direct = getattr(os, "O_DIRECT", 0)     # Linux only
@@ -2237,36 +2243,46 @@ class GameLogTailer(threading.Thread):
         if not hasattr(os, "preadv"):   # Windows
             os.lseek(fd, pos, os.SEEK_SET)
             return os.read(fd, count)
+        if count > len(self._chunk):
+            self._chunk = mmap.mmap(-1, count)
         n = os.preadv(fd, [memoryview(self._chunk)[:count]], pos)
         return self._chunk[:n]
 
-    def _read_from(self, fd, start):
-        """Bytes from start to the end of the file. None when the file
-        is now shorter than start."""
-        pos = start - start % self.BLOCK
-        out, end = [], pos
+    def _read_from(self, fd, offset):
+        """Bytes from offset to the end of the file; b"" if none."""
+        size = os.fstat(fd).st_size     # may lag behind, see above
+        start = min(offset, max(size - 1, 0))
+        start -= start % self.BLOCK
+        self._reread = offset - start
+        # One read has to span from there to past the offset.
+        want = offset - start + self.CHUNK
+        want += -want % self.BLOCK
+        out, pos = [], start
         while True:
-            part = self._pread(fd, end, self.CHUNK)
+            part = self._pread(fd, pos, want)
             out.append(part)
-            end += len(part)
-            if len(part) < self.CHUNK:
+            pos += len(part)
+            if len(part) < want:
                 break       # the end; anything newer waits a second
-        return b"".join(out)[start - pos:] if end >= start else None
+        return b"".join(out)[offset - start:]
 
     def _read_new(self):
         fd = self._open()
         try:
             head = self._pread(fd, 0, self.BLOCK)[:self.HEAD_BYTES]
-            data, buf = None, b""
             if self._head is None:
-                offset = os.fstat(fd).st_size   # first open: only new lines
-                offset += len(self._read_from(fd, offset) or b"")
-                data = b""
+                offset, buf = os.fstat(fd).st_size, b""
+                offset += len(self._read_from(fd, offset))
+                data = b""      # first open: only new lines
                 print("[bridge] tailing game log: %s" % self.path)
+            elif not head:
+                return []       # emptied, or not readable just yet
             elif head.startswith(self._head):
+                # The same log, even if a stale view looks shorter:
+                # reading it again from the top would repeat events.
                 offset, buf = self._offset, self._buf
                 data = self._read_from(fd, offset)
-            if data is None:
+            else:
                 offset, buf = 0, b""
                 data = self._read_from(fd, 0)
                 print("[bridge] game log replaced; reading from the top")

@@ -130,6 +130,23 @@ test("auto-open Mining goes there and back, and leaves a manual move alone", () 
 
 let acorn = null;
 try { acorn = require("internal/deps/acorn/acorn/dist/acorn"); } catch (e) {}
+test("a spool button follows the quantum drive, not the master mode", () => {
+  const page = read("index.html");
+  const code = page.slice(page.indexOf("var TRANSITION_STATES"),
+    page.indexOf("function applyTileState"));
+  const cls = new Function("derivedBinding",
+    code + "; return stateClassFor;")(() => null);
+  // Seen live: SCM, drive idle, master mode "spooled".
+  const live = (q) => ({ "vehicle.master_mode.spooled": true,
+    "vehicle.quantum.state": q });
+  for (const state of ["vehicle.quantum.state", "vehicle.master_mode.spooled"]) {
+    assert.equal(cls({ state }, live("IDLE")).cls, "off");
+    assert.equal(cls({ state }, live("ALIGNING")).cls, "transition");
+    assert.equal(cls({ state }, live("TRAVELING")).cls, "on");
+    assert.equal(cls({ state }, { "vehicle.master_mode.spooled": true }).cls, "");
+  }
+});
+
 test("both pages parse as ES5 (old iPad Safari)",
   { skip: acorn ? false : "run with --expose-internals" }, () => {
     for (const file of ["index.html", "map.html"]) {

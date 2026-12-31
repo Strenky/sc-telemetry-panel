@@ -613,6 +613,42 @@ class GameLogTailerTests(unittest.TestCase):
                 mock.patch.object(server.os, "fstat", return_value=frozen):
             self.assertEqual(self.poll(), ["new"])
 
+    def test_direct_reads_past_a_stale_size(self):
+        # Docker's rule, seen live: a direct read that starts at or past
+        # the size it has cached returns nothing. That once looked like a
+        # new log and replayed every event.
+        self.write("x" * 9000 + "\n")
+        self.poll()
+        stale = os.stat(self.path)
+        real = self.tailer._pread
+
+        def pread(fd, pos, count):
+            return b"" if pos >= stale.st_size else real(fd, pos, count)
+        with mock.patch.object(server.os, "fstat", return_value=stale), \
+                mock.patch.object(self.tailer, "_pread", pread):
+            for i in range(300):
+                line = "%d %s" % (i, "y" * 99)
+                self.write(line + "\n")
+                self.assertEqual(self.poll(), [line])
+            self.assertEqual(self.poll(), [])
+            self.assertEqual(self.tailer.poll(), 1)
+            self.write("z" * 3000000 + "\n")
+            for _ in range(5):      # the backlog arrives in chunks
+                self.tailer.poll()
+            self.assertGreater(self.tailer.poll(), 2.9)
+
+    def test_a_shorter_or_empty_view_of_the_same_log_never_replays(self):
+        first = "<t1> old session " + "z" * 600 + "\n"
+        self.write(first, "w")
+        self.poll()
+        self.write("a\nb\n")
+        self.assertEqual(self.poll(), ["a", "b"])
+        for view in (first, ""):
+            self.write(view, "w")
+            self.assertEqual(self.poll(), [])
+        self.write(first + "a\nb\nc\n", "w")
+        self.assertEqual(self.poll(), ["c"])
+
     def test_long_logs_cross_block_and_chunk_edges(self):
         lines = ["%07d %s" % (i, "x" * (i % 90)) for i in range(40000)]
         text = "\n".join(lines) + "\n"

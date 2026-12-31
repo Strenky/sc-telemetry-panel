@@ -146,7 +146,7 @@ For Compose, set `BRIDGE_MOCK_ONLY=true` in `.env`, or for one run:
 - Streams fake telemetry over Server-Sent Events at ~5 updates/sec
   (`GET /api/telemetry`): ship name, speed, quantum state (it spools, jumps
   and cools down on a loose cycle), fuel %, shield %, CrimeStat, FPS, ping.
-- Serves a representative list of 29 triggerable actions grouped into
+- Serves a representative list of 30 triggerable actions grouped into
   Flight / Systems / Mining / Cargo-Doors (`GET /api/actions`).
 - Acknowledges button presses without touching the game
   (`POST /api/trigger {"id": "..."}`), logs them to the bridge console, and

@@ -161,6 +161,7 @@
     .grid.cols4 .btn { width: 23.5%; }
     .grid.cols5 .btn { width: 18.5%; }
     .grid.cols6 .btn { width: 15.2%; }
+    .grid.quick .btn { width: 112px; }
   }
   @supports (display: grid) {
     .grid { display: grid; gap: 8px; gap: var(--space-2); margin: 0 0 2px 0; }
@@ -169,6 +170,7 @@
     .grid.cols4 { grid-template-columns: repeat(4, 1fr); }
     .grid.cols5 { grid-template-columns: repeat(5, 1fr); }
     .grid.cols6 { grid-template-columns: repeat(6, 1fr); }
+    .grid.quick { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
   }
   .btn {
     position: relative; width: 100%; min-height: 76px; overflow: hidden;
@@ -190,6 +192,8 @@
     -webkit-transition: -webkit-transform var(--dur-fast) var(--ease);
     transition: transform var(--dur-fast) var(--ease);
   }
+  /* HUD and Mining quick buttons: compact, but still 44px to touch */
+  .grid.quick .btn { min-height: 44px; padding: 6px 14px 9px 4px; font-size: 13px; font-size: var(--text-sm); }
   .btn:active {
     background: rgb(8, 19, 28); background: var(--surface-1);
     -webkit-transform: scale(0.97); transform: scale(0.97);
@@ -846,12 +850,12 @@
     <div class="hint" id="hud-scale" style="display:none;"><b>%?</b> means unverified: the game doesn&rsquo;t say what scale it uses, so the number and its colour could be wrong. Check it in the cockpit.</div>
   </div>
   <div class="hud-title">QUICK CONTROLS</div>
-  <div class="grid cols4" id="hud-quick"></div>
+  <div class="grid quick" id="hud-quick"></div>
 </div>
 
 <div id="mining" role="tabpanel" aria-label="Mining">
   <div class="pg-conn" id="mn-conn">NO DATA</div>
-  <div class="grid cols3" id="mn-quick"></div>
+  <div class="grid quick" id="mn-quick"></div>
   <div class="hint" style="margin-bottom:10px;">Jettison stays on Controls, where it needs a press and hold.</div>
   <div class="mfd-grid">
     <div class="mfd-block">
@@ -985,7 +989,7 @@
     <div class="mfd-block">
       <div class="mfd-head">QUANTUM</div>
       <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="mfd-qstate">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">SPOOLED</span><span class="mfd-v" id="mfd-spooled">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">MODE SPOOLED</span><span class="mfd-v" id="mfd-spooled">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">SPOOL</span><span class="mfd-v" id="mfd-spool">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">CALIB</span><span class="mfd-v" id="mfd-calib">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">QT FUEL</span><span class="mfd-v" id="mfd-qfuel">&mdash;</span></div>
@@ -1146,8 +1150,7 @@ var STATE_BINDINGS = [
   ["vehicle.doors.open", "Doors open (enum)"],
   ["vehicle.doors.lock", "Doors lock (enum)"],
   ["vehicle.master_mode", "Master mode (enum)"],
-  ["vehicle.master_mode.spooled", "Quantum spooled"],
-  ["vehicle.quantum.state", "Quantum state (enum)"],
+    ["vehicle.quantum.state", "Quantum state (enum)"],
   ["vehicle.boost.engaged", "Boost engaged"],
   ["vehicle.power.powerplants", "Power: powerplants"],
   ["vehicle.power.engines", "Power: engines"],
@@ -1182,7 +1185,7 @@ var BINDING_HINTS = {
   "v_lights_on": ["vehicle.lights_enabled", null], "v_lights_off": ["vehicle.lights_enabled", null],
   "v_gear": ["vehicle.flight.gear", "DEPLOYED"], "flight.gear": ["vehicle.flight.gear", "DEPLOYED"],
   "v_vtol": ["vehicle.flight.vtol", "DEPLOYED"], "flight.vtol": ["vehicle.flight.vtol", "DEPLOYED"],
-  "v_quantum_spool": ["vehicle.master_mode.spooled", null], "flight.spool": ["vehicle.master_mode.spooled", null],
+  "v_quantum_spool": ["vehicle.quantum.state", null], "flight.spool": ["vehicle.quantum.state", null],
   "v_boost": ["vehicle.boost.engaged", null], "flight.boost": ["vehicle.boost.engaged", null],
   "v_master_mode_scm": ["vehicle.master_mode", "SCM"], "flight.scm": ["vehicle.master_mode", "SCM"],
   "v_master_mode_nav": ["vehicle.master_mode", "NAVIGATION"], "flight.nav": ["vehicle.master_mode", "NAVIGATION"],
@@ -1883,6 +1886,13 @@ function stateClassFor(btn, states) {
     stateKey = der[0];
     stateValue = der[1];
     invert = !!der[2];
+  }
+  /* "spooled" is about the master mode: the live game sends true in SCM
+     with the quantum drive idle. Saved layouts bind their spool button
+     to it, so read the drive's own state instead. */
+  if (stateKey === "vehicle.master_mode.spooled") {
+    stateKey = "vehicle.quantum.state";
+    stateValue = null;
   }
   var v = states[stateKey];
   if (v === undefined || v === null) return out;
@@ -3055,8 +3065,9 @@ var QUICK = {
   "hud-quick": [
     { action: "v_master_mode_set_scm", mockAction: "flight.scm", label: "SCM", state: MODE, stateValue: "SCM" },
     { action: "v_master_mode_set_nav", mockAction: "flight.nav", label: "NAV", state: MODE, stateValue: "NAVIGATION" },
-    { action: "v_toggle_qdrive_engagement", mockAction: "flight.spool", label: "Spool Quantum", state: MODE + ".spooled" },
+    { action: "v_toggle_qdrive_engagement", mockAction: "flight.spool", label: "Spool Quantum", state: "vehicle.quantum.state" },
     { action: "v_toggle_landing_system", mockAction: "flight.gear", label: "Landing Gear", state: "vehicle.flight.gear", stateValue: "DEPLOYED" },
+    { action: "v_atc_request", mockAction: "flight.atc", label: "ATC Request" },
     { action: "v_vtol_toggle", mockAction: "flight.vtol", label: "VTOL", state: "vehicle.flight.vtol", stateValue: "DEPLOYED" },
     { action: "v_ifcs_vector_decoupling_toggle", mockAction: "flight.decouple", label: "Decoupled", state: "vehicle.ifcs.coupled", invert: true },
     { action: "v_ifcs_speed_limiter_toggle", mockAction: "flight.speedlimiter", label: "Speed Limiter", state: "vehicle.ifcs.speed_limiter" },

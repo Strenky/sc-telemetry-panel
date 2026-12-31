@@ -57,9 +57,9 @@ git diff --check
 
 | Check | Result |
 | --- | --- |
-| Python with the pinned protobuf and grpcio, x86-64 Linux | 53 passed, none skipped |
-| `test_server.py` without protobuf | 46 run, 2 wire-presence tests skipped |
-| Page helpers and ES5 parse | 19 passed |
+| Python with the pinned protobuf and grpcio, x86-64 Linux | 55 passed, none skipped |
+| `test_server.py` without protobuf | 48 run, 2 wire-presence tests skipped |
+| Page helpers and ES5 parse | 20 passed |
 | Headless Chromium, mock-only bridge laid out as in the Dockerfile | 34 checks passed: every tab at 1024 and 768 px, `/map`, a button press, a find saved, kept across a restart and deleted, NO DATA after a stop, recovery |
 | Compose file and image build on the Mac (arm64) | Valid; built |
 | Python suite inside that image | 49 passed, none skipped |
@@ -123,9 +123,15 @@ Behaviour worth knowing:
      100 while the HUD uses the `_pct` rule, so the two would disagree if
      the game sends percents. Once the scale is known, fix `_pct` and
      boost reserve together and remove `scale_unverified`.
+     Compared with the cockpit at 96% hydrogen and full boost: they
+     match. Quantum fuel read 86 there and 87 here (86.7, rounded).
      Seen live: a full boost reserve arrives as 1.0, so that one looks
      like a fraction. Low readings are still needed.
-   - Units of altitude, vertical speed and G.
+   - Units of altitude and vertical speed away from the ground. Speed,
+     heading, G and a 9 m radar altitude matched the cockpit.
+   - The new ATC Request quick button, and the Spool Quantum light: it
+     follows the drive's state, because `master_mode.spooled` is true in
+     SCM with the drive idle.
    - Whether operator mode reads `MINING` in a mining ship.
    - Contract lines in `Game.log`. The sample has none, so those
      patterns in `bridge/gamelog.py` are guesses.
@@ -192,7 +198,11 @@ Tested with small made-up logs through the real share and Docker:
   within about 2 seconds.
 - While a program keeps the file open, as the game does, Docker's view of
   its size freezes, and ordinary reads stop there too. The bridge missed
-  live events this way. It now uses `O_DIRECT` reads, which kept up.
+  live events this way. It now uses `O_DIRECT` reads. Those return
+  nothing if they start past the frozen size, so each starts at or before
+  it. A first version without that rule replayed old events in the live
+  game. The current one read every line once with the size frozen for 40
+  seconds; it has not yet run through a real play session.
 - After a forced disconnect the bridge reports the log as not found.
 - With `SCLIVE` mapped directly, a container cannot start while the share
   is missing. With `/Volumes` mapped, it starts and waits.
