@@ -40,18 +40,31 @@ Endpoints:
                          learned_places.json next to markers.json
                          (BRIDGE_LEARNED_FILE), at most 500
   GET  /api/markers      saved markers; danger flags (kind "danger",
-  POST /api/markers      dangerType, expiresAt) lapse after an hour
+  POST /api/markers      dangerType, expiresAt) lapse after an hour;
+                         mining finds (kind "mining", resource, scu)
+                         are the pilot's own log and never lapse.
+                         "markers_rev" in the SSE payload moves when
+                         the list changes, so other screens refetch
   POST /api/map-focus    {"placeName": "..."} — the iPad asks the map
                          page to fly to a place; the latest focus rides
                          the SSE payload as "map_focus" {place, n}
   GET  /api/actions      triggerable actions (live list when connected,
-                         otherwise the mock 24); each action carries its
+                         otherwise the mock list); each action carries its
                          "holdable" flag
   GET  /api/telemetry    SSE stream (~5 updates/sec), mock or live data.
                          Payloads carry a "states" dict (see _convert and
                          MockState) that stateful panel tiles bind to,
                          plus the vehicle's raw "class_name" for
-                         profile auto-follow.
+                         profile auto-follow. "flight" and "weapons"
+                         carry the HUD's instruments. A value the
+                         game left out is null where the schema can
+                         tell; a plain proto3 number that reads 0 may
+                         be zero or unsent and is named in
+                         "zero_or_unset". Every live percentage is
+                         named in "scale_unverified": the schema
+                         doesn't document the gauges' scale (see
+                         _pct). "has_vehicle" says whether
+                         a ship is being sent at all.
   GET  /api/connection   connection settings + status
   POST /api/connection   {"host","port","connect":true|false,
                           "passphrase":"..." (blank/absent = keep saved),
@@ -98,6 +111,7 @@ the active profile: layout "pinnedProfile" (manual override) wins, else
 
 import hmac
 import json
+import math
 import os
 import random
 import re
@@ -105,7 +119,9 @@ import socket
 import sys
 import threading
 import time
+import tempfile
 import urllib.parse
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import gamelog
@@ -115,6 +131,9 @@ PORT = int(os.environ.get("BRIDGE_PORT", "8420"))
 # boot to the saved/env host. The panel still shows mock data until a
 # live stream is actually flowing.
 MOCK_MODE = os.environ.get("MOCK_MODE", "true").lower() == "true"
+# Explicit rollout guard. Unlike MOCK_MODE, saved intent and panel requests
+# cannot override it. It never rewrites the saved connection settings.
+MOCK_ONLY = os.environ.get("BRIDGE_MOCK_ONLY", "false").lower() == "true"
 ENV_HOST = os.environ.get("TELEMETRY_HOST", "host.docker.internal")
 ENV_TPORT = int(os.environ.get("TELEMETRY_PORT", "2942"))
 PASSPHRASE = os.environ.get("TELEMETRY_PASSPHRASE", "")
@@ -180,7 +199,12 @@ ACTIONS = [
     {"group": "Systems", "id": "sys.engines",       "label": "Engines Power", "holdable": False},
     {"group": "Systems", "id": "sys.lights",        "label": "Exterior Lights", "holdable": False},
     {"group": "Systems", "id": "sys.selfstatus",    "label": "Self Status", "holdable": False},
-    {"group": "Mining", "id": "mine.laser",         "label": "Mining Laser", "holdable": True},
+    {"group": "Mining", "id": "mine.mode",          "label": "Mining Mode", "holdable": False},
+    {"group": "Mining", "id": "mine.lasertype",     "label": "Laser Type", "holdable": False},
+    {"group": "Mining", "id": "mine.consumable1",   "label": "Consumable 1", "holdable": False},
+    {"group": "Mining", "id": "mine.consumable2",   "label": "Consumable 2", "holdable": False},
+    {"group": "Mining", "id": "mine.consumable3",   "label": "Consumable 3", "holdable": False},
+    {"group": "Mining", "id": "mine.laser",        "label": "Mining Laser", "holdable": True},
     {"group": "Mining", "id": "mine.jettison",      "label": "Jettison Cargo", "holdable": False},
     {"group": "Mining", "id": "mine.fracture",      "label": "Fracture Mode", "holdable": False},
     {"group": "Mining", "id": "mine.extract",       "label": "Extraction Mode", "holdable": False},
@@ -277,6 +301,15 @@ MOCK_ROUTE = [
 ]
 
 
+# Mock hardpoints per ship. Invented names, only ever shown while the
+# page says MOCK.
+MOCK_WEAPONS = {
+    "galaxy": ["Mock Turret L", "Mock Turret R"],
+    "mole": ["Mock Mining Head 1", "Mock Mining Head 2",
+             "Mock Mining Head 3"],
+}
+
+
 class MockState:
     """Fake ship state that drifts plausibly so the panel feels alive."""
 
@@ -285,7 +318,11 @@ class MockState:
         self.ship = "galaxy"
         self.speed = 0.0
         self.quantum = "Idle"          # Idle | Spooling | In Quantum | Cooldown
-        self.fuel = 87.4               # %
+        self.fuel = 87.4               # hydrogen, %
+        self.qfuel = 92.0              # quantum fuel, %
+        self.altitude = 1200.0         # m above the mock body
+        self.vspeed = 0.0              # m/s
+        self.g = 1.0
         self.shields = 100.0           # %
         self.hull = 100.0              # %
         self.crimestat = 0
@@ -297,6 +334,10 @@ class MockState:
         self._nav_leg = 0              # index into MOCK_ROUTE
         self._q_total = 25             # ticks the current jump lasts
         self.heading = 128.0           # degrees, drifts as it flies
+        self._contract_ends_ms = int((time.time() + 5400) * 1000)
+        self._frame_lock = threading.Lock()
+        self._frame = None
+        self._frame_at = 0.0
 
     def set_ship(self, key):
         with self.lock:
@@ -370,6 +411,10 @@ class MockState:
             elif action_id in ("flight.speedlimiter",
                                "v_ifcs_speed_limiter_toggle"):
                 self._toggle_avail("vehicle.ifcs.speed_limiter")
+            elif action_id in ("mine.mode", "v_set_mining_mode"):
+                s["actor.operator_mode"] = (
+                    "FLIGHT" if s["actor.operator_mode"] == "MINING"
+                    else "MINING")
             elif action_id in ("flight.boost", "v_boost"):
                 s["vehicle.boost.engaged"] = True
                 self._transitions["vehicle.boost.engaged"] = [False, 4]
@@ -459,13 +504,19 @@ class MockState:
                 else:
                     self._qtimer = 10
             if self.quantum == "In Quantum":
-                self.fuel = max(0.0, self.fuel - 0.05)
+                self.qfuel = max(0.0, self.qfuel - 0.05)
             self.fuel = max(0.0, self.fuel - 0.002)
             self.shields = max(72.0, min(100.0, self.shields + random.uniform(-1.5, 1.5)))
             self.hull = max(97.0, min(100.0,
                                       self.hull + random.uniform(-0.15, 0.15)))
             self.fps = max(24, min(90, self.fps + random.randint(-3, 3)))
             self.ping = max(18, min(90, self.ping + random.randint(-2, 2)))
+            # Instruments: a gentle climb and descent near the body.
+            self.vspeed = max(-40.0, min(
+                40.0, self.vspeed + random.uniform(-6, 6)))
+            self.altitude = max(80.0, min(
+                9000.0, self.altitude + self.vspeed * 0.2))
+            self.g = max(0.2, min(4.5, self.g + random.uniform(-0.25, 0.25)))
             # Settle any in-flight state transitions (gear deploying…).
             for key in list(self._transitions):
                 final, left = self._transitions[key]
@@ -477,6 +528,8 @@ class MockState:
                     self._transitions[key] = [final, left]
             # Keep the rich states in step with the quantum state machine.
             s = self.states
+            if self.speed > 5:
+                s["vehicle.flight.landed"] = False
             # Shield faces hover around the overall shield level, each
             # with its own offset, so the MFD face bars move plausibly.
             s["vehicle.shields.faces"] = [
@@ -520,6 +573,7 @@ class MockState:
             return {
                 "mock": True,
                 "live": False,
+                "has_vehicle": True,
                 "ship": ship["name"],
                 "ship_key": self.ship,
                 "class_name": ship["class_name"],
@@ -534,15 +588,57 @@ class MockState:
                 "ping_ms": self.ping,
                 "states": json.loads(json.dumps(self.states)),
                 "nav": self._mock_nav(),
+                "flight": self._mock_flight(),
+                "weapons": {
+                    "preset": "Mock preset",
+                    "items": [
+                        {"name": name,
+                         "powered": s["vehicle.power.weapons"],
+                         "ready": s["vehicle.power.weapons"]
+                         and self.quantum != "In Quantum"}
+                        for name in MOCK_WEAPONS[self.ship]]},
+                "zero_or_unset": [],
+                "scale_unverified": [],  # mock numbers are percents
                 "ts": int(time.time()),
             }
+
+    def frame(self):
+        """The current mock frame. Every open screen streams it, but the
+        mock ship moves once per interval however many are watching."""
+        with self._frame_lock:
+            now = time.monotonic()
+            if self._frame is None or now - self._frame_at >= 0.18:
+                self._frame = self.tick()
+                self._frame_at = now
+            return dict(self._frame)
+
+    def _mock_flight(self):
+        """Same shape as _flight_block(). In quantum there is no body
+        below, so the altitude fields go null as they do live."""
+        near = self.quantum != "In Quantum"
+        return {
+            "quantum_fuel_pct": round(self.qfuel, 1),
+            "altitude_m": round(self.altitude, 1) if near else None,
+            "radar_altitude_m":
+                round(max(0.0, self.altitude - 60.0), 1) if near else None,
+            "vertical_speed_ms": round(self.vspeed, 1) if near else 0.0,
+            "atmo_density":
+                round(max(0.0, 1.0 - self.altitude / 9000.0), 3)
+                if near else 0.0,
+            "g": round(self.g, 2),
+            "g_max": 8.0,
+        }
 
     def _mock_nav(self):
         """Nav block shaped like the live converter's, so the Map tab
         demos identically with or without the game."""
         leg = MOCK_ROUTE[self._nav_leg]
         contract = {"title": "Cargo Run — Stanton",
-                    "objective": "Deliver 24 SCU to " + leg["dest"]}
+                    "objective": "Deliver 24 SCU to " + leg["dest"],
+                    "giver": "Mock Logistics",
+                    "completed": self._nav_leg,
+                    "total": len(MOCK_ROUTE),
+                    "ends_at_ms": self._contract_ends_ms}
         if self.quantum == "In Quantum":
             frac = (self._qtimer / float(self._q_total)) \
                 if self._q_total else 0.0
@@ -763,11 +859,16 @@ def _cargo_sec():
 
 def _mining_sec():
     return _sec("sec-mining", "Mining", [
-        _btn("v_set_mining_mode", "Mining Mode"),
-        _btn("v_toggle_mining_laser_type", "Laser Type"),
-        _btn("v_mining_use_consumable1", "Consumable 1"),
-        _btn("v_mining_use_consumable2", "Consumable 2"),
-        _btn("v_mining_use_consumable3", "Consumable 3"),
+        _btn("v_set_mining_mode", "Mining Mode", "mine.mode",
+             "actor.operator_mode", "MINING"),
+        _btn("v_toggle_mining_laser_type", "Laser Type",
+             "mine.lasertype"),
+        _btn("v_mining_use_consumable1", "Consumable 1",
+             "mine.consumable1"),
+        _btn("v_mining_use_consumable2", "Consumable 2",
+             "mine.consumable2"),
+        _btn("v_mining_use_consumable3", "Consumable 3",
+             "mine.consumable3"),
         _btn("v_jettison_volatile_cargo", "Jettison Volatile Cargo",
              "mine.jettison"),
     ])
@@ -1075,6 +1176,14 @@ class LayoutStore:
 LAYOUT = LayoutStore()
 
 
+class MarkerPersistenceError(Exception):
+    pass
+
+
+class MarkerConflictError(Exception):
+    pass
+
+
 class MarkerStore:
     """Persisted personal map markers for the Map tab: a name pinned to
     a named location (system / body / zone) with an optional note.
@@ -1085,25 +1194,59 @@ class MarkerStore:
     def __init__(self):
         self.lock = threading.Lock()
         self.items = []
+        self.rev = 0    # moves on every change, for the SSE payload
+        self._load_failed = False
         try:
             with open(MARKERS_FILE) as fh:
                 data = json.load(fh)
-            if isinstance(data, list):
-                self.items = [m for m in data if isinstance(m, dict)]
-        except Exception:
-            self.items = []
+            if not isinstance(data, list) or not all(
+                    isinstance(m, dict) for m in data):
+                raise ValueError("invalid marker list")
+            # Invalid expiry values cannot safely participate in pruning.
+            # Unknown fields and legacy string IDs remain unchanged.
+            for marker in data:
+                expiry = marker.get("expiresAt")
+                if expiry is not None and (
+                        not isinstance(expiry, (int, float)) or
+                        not math.isfinite(expiry)):
+                    raise ValueError("invalid marker expiry")
+            self.items = data
+        except FileNotFoundError:
+            pass  # Only a missing file is an empty store.
+        except (OSError, ValueError, OverflowError):
+            self._load_failed = True
 
-    def _persist(self):
-        tmp = MARKERS_FILE + ".tmp"
+    def _ensure_loaded(self):
+        if self._load_failed:
+            raise MarkerPersistenceError(
+                "Existing marker data could not be read; no changes saved. "
+                "Restore or repair the file, then restart the bridge.")
+
+    def _persist(self, items):
+        """Publish memory/revision only after the atomic disk write succeeds."""
+        self._ensure_loaded()
+        tmp = None
         try:
-            parent = os.path.dirname(MARKERS_FILE)
-            if parent and not os.path.isdir(parent):
-                os.makedirs(parent)
-            with open(tmp, "w") as fh:
-                json.dump(self.items, fh)
+            parent = os.path.dirname(MARKERS_FILE) or "."
+            os.makedirs(parent, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                    mode="w", dir=parent, prefix=".markers-",
+                    suffix=".tmp", delete=False) as fh:
+                tmp = fh.name
+                json.dump(items, fh)
+                fh.flush()
+                os.fsync(fh.fileno())
             os.replace(tmp, MARKERS_FILE)
-        except Exception as exc:
-            print("[bridge] could not persist markers: %s" % exc)
+        except (OSError, TypeError, ValueError) as exc:
+            raise MarkerPersistenceError("Could not save markers; try again") from exc
+        finally:
+            if tmp is not None and os.path.exists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+        self.items = items
+        self.rev += 1
 
     DANGER_TYPES = ("pirates", "interdiction", "other")
     DANGER_TTL_S = 3600
@@ -1115,23 +1258,33 @@ class MarkerStore:
         keep = [m for m in self.items
                 if not m.get("expiresAt") or m["expiresAt"] > now]
         if len(keep) != len(self.items):
-            self.items = keep
-            self._persist()
+            self._persist(keep)
 
     def list(self):
         with self.lock:
+            self._ensure_loaded()
             self._prune()
             return json.loads(json.dumps(self.items))
 
+    def snapshot(self):
+        """Read a committed result without starting another disk write."""
+        with self.lock:
+            self._ensure_loaded()
+            return json.loads(json.dumps(self.items))
+
     def add(self, data):
-        name = _clean_str(data.get("name"), 60)
-        if not name:
-            raise ValueError("marker needs a name")
+        self._ensure_loaded()
         kind = data.get("kind") or "marker"
-        if kind not in ("marker", "danger"):
+        if kind not in ("marker", "danger", "mining"):
             raise ValueError("unknown marker kind")
+        # A mining find is named after what was found.
+        name = _clean_str(
+            data.get("resource" if kind == "mining" else "name"), 60)
+        if not name:
+            raise ValueError("a mining find needs a resource"
+                             if kind == "mining"
+                             else "marker needs a name")
         marker = {
-            "id": "m%d" % int(time.time() * 1000),
             "name": name,
             "system": _clean_str(data.get("system"), 40) or "",
             "body": _clean_str(data.get("body"), 60) or "",
@@ -1148,21 +1301,52 @@ class MarkerStore:
             marker["kind"] = "danger"
             marker["dangerType"] = dtype
             marker["expiresAt"] = int(time.time()) + self.DANGER_TTL_S
+        if kind == "mining":
+            marker["kind"] = "mining"
+            marker["resource"] = name
+            if not (marker["system"] or marker["body"] or marker["zone"]):
+                raise ValueError("a mining find needs a location")
+            scu = data.get("scu")
+            if scu is not None and scu != "":
+                try:
+                    scu = float(scu)
+                except (TypeError, ValueError):
+                    raise ValueError("scu must be a number")
+                if not 0 <= scu <= 100000:   # also rejects NaN
+                    raise ValueError("scu out of range")
+                marker["scu"] = round(scu, 2)
         with self.lock:
-            self._prune()
-            self.items.append(marker)
-            self._persist()
+            # Check even UUID collisions (and legacy IDs) under the lock.
+            used = {m.get("id") for m in self.items
+                    if isinstance(m.get("id"), str)}
+            base = "m" + uuid.uuid4().hex
+            marker_id, suffix = base, 0
+            while marker_id in used:
+                suffix += 1
+                marker_id = "%s-%d" % (base, suffix)
+            marker["id"] = marker_id
+            now = time.time()
+            keep = [m for m in self.items
+                    if not m.get("expiresAt") or m["expiresAt"] > now]
+            self._persist(keep + [marker])
             return dict(marker)
 
     def delete(self, marker_id):
         with self.lock:
-            before = len(self.items)
-            self.items = [m for m in self.items
-                          if m.get("id") != marker_id]
-            if len(self.items) != before:
-                self._persist()
-                return True
-            return False
+            self._ensure_loaded()
+            if not marker_id:
+                raise ValueError("marker id required")
+            matches = [i for i, m in enumerate(self.items)
+                       if m.get("id") == marker_id]
+            if len(matches) > 1:
+                # Old files may already contain timestamp collisions. Do not
+                # guess which record the user meant, or rewrite their IDs.
+                raise MarkerConflictError("Duplicate marker id; nothing deleted")
+            if not matches:
+                return False
+            i = matches[0]
+            self._persist(self.items[:i] + self.items[i + 1:])
+            return True
 
 
 MARKERS = MarkerStore()
@@ -1170,9 +1354,70 @@ MARKERS = MarkerStore()
 # ------------------------------------------------------------- live gRPC client
 
 def _pct(value):
-    """Game gauges arrive as fractions (0..1) or percents; normalize to %."""
+    """Game gauges arrive as fractions (0..1) or percents; normalize to %.
+    None when the game sent something that is not a finite number.
+    The schema doesn't document the scale, so this is a guess at every
+    value (a true 1% would come out as 100%). Live payloads therefore
+    name every percentage in "scale_unverified"."""
     value = float(value or 0.0)
+    if not math.isfinite(value):
+        return None
     return round(value * 100, 1) if value <= 1.5 else round(value, 1)
+
+
+def _pct_int(value):
+    pct = _pct(value)
+    return None if pct is None else int(round(pct))
+
+
+def _num(value, digits=1):
+    """A finite float, rounded, else None. NaN / Infinity would make
+    the SSE frame invalid JSON and the pages would drop it whole."""
+    value = float(value)
+    return round(value, digits) if math.isfinite(value) else None
+
+
+def _enum(enum_type, value, prefix):
+    """An enum value's short name. None for UNSPECIFIED (proto3's "not
+    set") and for a value newer than our vendored schema: Name() raises
+    on those, which would otherwise drop the whole stream."""
+    try:
+        name = enum_type.Name(value).replace(prefix, "")
+    except ValueError:
+        return None
+    return None if name == "UNSPECIFIED" else name
+
+
+# Presence in proto3. Fields marked `optional`, and all sub-messages,
+# have explicit presence: HasField() says whether the game sent them,
+# and a missing one becomes None. Plain scalars (speed, heading,
+# hydrogen_fuel, shields.level, every bool...) have none: a 0 on the
+# wire and a field never sent look identical. Those are passed through
+# as they read, and the numeric ones reading 0 are named in the
+# payload's "zero_or_unset" list so a page can say "0, or not reported"
+# instead of claiming either.
+
+def _flight_block(ins, implicit):
+    """The HUD's instruments, from VehicleFlightInstruments. implicit()
+    records a plain scalar that reads 0 (see above)."""
+    has_alt = ins.HasField("altitude")
+    has_g = ins.HasField("g_meter")
+    implicit("radar_altitude_m", ins.radar_altitude)
+    implicit("vertical_speed_ms", ins.vertical_speed_indicator)
+    implicit("atmo_density", ins.atmospheric_density)
+    if has_g:
+        implicit("g", ins.g_meter.current)
+        implicit("g_max", ins.g_meter.max)
+    return {
+        "quantum_fuel_pct": (_pct(ins.quantum_fuel)
+                             if ins.HasField("quantum_fuel") else None),
+        "altitude_m": _num(ins.altitude) if has_alt else None,
+        "radar_altitude_m": _num(ins.radar_altitude),
+        "vertical_speed_ms": _num(ins.vertical_speed_indicator),
+        "atmo_density": _num(ins.atmospheric_density, 3),
+        "g": _num(ins.g_meter.current, 2) if has_g else None,
+        "g_max": _num(ins.g_meter.max, 2) if has_g else None,
+    }
 
 
 def _classify_rpc_error(err):
@@ -1190,6 +1435,11 @@ def _classify_rpc_error(err):
                 "may still be loading, or telemetry is not enabled."
                 % (details or "no detail"))
     return "gRPC error %s: %s" % (code.name, details or "no detail")
+
+
+# QuantumTravelState -> the display words the pages already use.
+QUANTUM_LABELS = {"OFF": "Off", "IDLE": "Idle", "ALIGNING": "Spooling",
+                  "TRAVELING": "In Quantum", "COOLDOWN": "Cooldown"}
 
 
 class LiveClient:
@@ -1213,6 +1463,8 @@ class LiveClient:
 
     # -- lifecycle ------------------------------------------------------
     def start(self):
+        if MOCK_ONLY:
+            return
         if not GRPC_AVAILABLE:
             with self.lock:
                 self.state = "error"
@@ -1260,12 +1512,16 @@ class LiveClient:
             self.error = error
 
     def status(self):
+        if MOCK_ONLY:
+            return {"state": "mock", "error": "", "live": False}
         with self.lock:
             return {"state": self.state, "error": self.error,
                     "live": self.state == "live" and
                             (time.time() - self.latest_at) < 3.0}
 
     def payload(self):
+        if MOCK_ONLY:
+            return None
         with self.lock:
             if (self.state == "live" and self.latest is not None
                     and (time.time() - self.latest_at) < 3.0):
@@ -1274,7 +1530,7 @@ class LiveClient:
 
     # -- connection loop --------------------------------------------------
     def _run(self):
-        while not self._stop.is_set():
+        while not MOCK_ONLY and not self._stop.is_set():
             snap = self.settings.snapshot()
             host, port = snap["host"], snap["port"]
             self._set("connecting")
@@ -1348,21 +1604,39 @@ class LiveClient:
         ship = "—"
         class_name = ""
         role = ""
-        speed = 0.0
-        quantum = "Idle"
-        fuel = 0.0
-        shields = 0.0
-        crime = 0
+        # None = the game did not report it. The pages draw a dash.
+        speed = None
+        quantum = None
+        fuel = None
+        shields = None
+        crime = None
         hull = None
+        flight = None
+        weapons = None
+        has_vehicle = False
         states = {}
         nav = {"location": None, "quantum": None, "heading_deg": None,
                "contract": None, "player": ""}
+        zero_or_unset = []
+        scale_unverified = []
+
+        def implicit(name, raw):
+            if raw == 0:
+                zero_or_unset.append(name)
+
+        def scaled(name, *values):
+            if any(value is not None for value in values):
+                scale_unverified.append(name)
+
         if resp.HasField("actor"):
-            crime = int(resp.actor.state.crime_stat or 0)
+            if resp.actor.HasField("state"):
+                crime = int(resp.actor.state.crime_stat)
+                implicit("crimestat", crime)
             if resp.actor.state.HasField("operator_mode"):
-                states["actor.operator_mode"] = types_pb2.ActorOperatorMode \
-                    .Name(resp.actor.state.operator_mode) \
-                    .replace("ACTOR_OPERATOR_MODE_", "")
+                states["actor.operator_mode"] = _enum(
+                    types_pb2.ActorOperatorMode,
+                    resp.actor.state.operator_mode,
+                    "ACTOR_OPERATOR_MODE_")
             astate = resp.actor.state
             nav["player"] = astate.player_name or ""
             if astate.HasField("location"):
@@ -1384,6 +1658,12 @@ class LiveClient:
                     "objective": (
                         det.current_objective.text
                         if det.HasField("current_objective") else ""),
+                    "giver": det.giver_name or "",
+                    "completed": int(det.objectives_completed),
+                    "total": int(det.objectives_total),
+                    "ends_at_ms": (int(det.ends_at_unix_ms)
+                                   if det.HasField("ends_at_unix_ms")
+                                   else None),
                 }
         if resp.HasField("game") and resp.game.HasField("debug"):
             dbg = resp.game.debug
@@ -1393,6 +1673,12 @@ class LiveClient:
                 self._ping = int(round(dbg.network.ping_ms))
         if resp.HasField("weapons"):
             w = resp.weapons
+            weapons = {
+                "preset": w.preset_name or "",
+                "items": [{"name": i.name or "",
+                           "powered": bool(i.is_powered),
+                           "ready": bool(i.ready_to_fire)}
+                          for i in w.weapons]}
             if w.HasField("settings"):
                 states["weapons.staggered_fire"] = \
                     bool(w.settings.staggered_fire)
@@ -1407,48 +1693,58 @@ class LiveClient:
                 states["weapons.precision_lines"] = \
                     bool(w.settings.precision_lines)
             for cm in w.countermeasures:
-                tname = types_pb2.Countermeasures.CountermeasureType.Name(
-                    cm.type).replace("COUNTERMEASURE_TYPE_", "").lower()
-                if tname and tname != "unspecified":
-                    states["weapons.countermeasures." + tname] = \
+                tname = _enum(types_pb2.Countermeasures.CountermeasureType,
+                              cm.type, "COUNTERMEASURE_TYPE_")
+                if tname:
+                    states["weapons.countermeasures." + tname.lower()] = \
                         int(cm.amount)
+        # On foot the game may still send an empty vehicle message; its
+        # default values are not readings.
         if resp.HasField("vehicle") and resp.vehicle.HasField("state"):
             v = resp.vehicle.state
+            has_vehicle = bool(v.class_name or v.name or
+                               v.HasField("flight"))
+        if has_vehicle:
             ship = v.class_name or v.name or "—"
             class_name = v.class_name or ""
             role = v.manufacturer or ""
             states["vehicle.lights_enabled"] = bool(v.lights_enabled)
             if v.HasField("doors"):
-                states["vehicle.doors.open"] = types_pb2.VehicleDoorState \
-                    .DoorOpenState.Name(v.doors.open_state) \
-                    .replace("DOOR_OPEN_STATE_", "")
-                states["vehicle.doors.lock"] = types_pb2.VehicleDoorState \
-                    .DoorLockState.Name(v.doors.lock_state) \
-                    .replace("DOOR_LOCK_STATE_", "")
+                states["vehicle.doors.open"] = _enum(
+                    types_pb2.VehicleDoorState.DoorOpenState,
+                    v.doors.open_state, "DOOR_OPEN_STATE_")
+                states["vehicle.doors.lock"] = _enum(
+                    types_pb2.VehicleDoorState.DoorLockState,
+                    v.doors.lock_state, "DOOR_LOCK_STATE_")
             if v.HasField("annunciators"):
                 ann = v.annunciators
                 for fname in ("pwr", "wpn", "thr", "shld", "cool",
                               "qdrv", "radr", "prox", "hit", "misl"):
-                    states["vehicle.annunciators." + fname] = \
-                        types_pb2.VehicleAnnunciator.AnnunciatorState \
-                        .Name(getattr(ann, fname)) \
-                        .replace("ANNUNCIATOR_STATE_", "")
+                    states["vehicle.annunciators." + fname] = _enum(
+                        types_pb2.VehicleAnnunciator.AnnunciatorState,
+                        getattr(ann, fname), "ANNUNCIATOR_STATE_")
             if v.HasField("flight"):
                 fl = v.flight
-                speed = float(fl.instruments.speed or 0.0)
-                nav["heading_deg"] = round(
-                    float(fl.instruments.heading or 0.0), 1)
-                fuel = _pct(fl.instruments.hydrogen_fuel)
+                if fl.HasField("instruments"):
+                    ins = fl.instruments
+                    speed = _num(ins.speed)
+                    nav["heading_deg"] = _num(ins.heading)
+                    fuel = _pct(ins.hydrogen_fuel)
+                    implicit("speed_ms", ins.speed)
+                    implicit("heading_deg", ins.heading)
+                    implicit("fuel_pct", ins.hydrogen_fuel)
+                    flight = _flight_block(ins, implicit)
+                    scaled("fuel_pct", fuel)
+                    scaled("quantum_fuel_pct", flight["quantum_fuel_pct"])
                 if fl.HasField("state"):
                     fst = fl.state
                     states["vehicle.flight.landed"] = bool(fst.is_landed)
                     for fname in ("gear", "vtol", "transformation"):
                         if fst.HasField(fname):
-                            states["vehicle.flight." + fname] = \
-                                types_pb2.VehicleComponentDeploymentState \
-                                .Name(getattr(fst, fname)).replace(
-                                    "VEHICLE_COMPONENT_DEPLOYMENT_STATE_",
-                                    "")
+                            states["vehicle.flight." + fname] = _enum(
+                                types_pb2.VehicleComponentDeploymentState,
+                                getattr(fst, fname),
+                                "VEHICLE_COMPONENT_DEPLOYMENT_STATE_")
                 if fl.HasField("settings"):
                     st = fl.settings
                     for fname in ("ifcs_coupled", "ifcs_esp",
@@ -1469,15 +1765,22 @@ class LiveClient:
                     states["vehicle.advanced_hud"] = bool(
                         st.advanced_hud_enabled_scm
                         or st.advanced_hud_enabled_nav)
-                boost = fl.instruments.boost
-                states["vehicle.boost.engaged"] = bool(boost.engaged)
-                # output is normalised to a percent like the other
-                # gauges; reserves stays the raw 0..1 ratio it has
-                # always been in this dict.
-                states["vehicle.boost.output"] = _pct(boost.output)
-                states["vehicle.boost.reserves"] = \
-                    round(float(boost.reserves or 0.0), 3)
-                states["vehicle.boost.critical"] = bool(boost.critical)
+                if fl.HasField("instruments") and \
+                        fl.instruments.HasField("boost"):
+                    boost = fl.instruments.boost
+                    states["vehicle.boost.engaged"] = bool(boost.engaged)
+                    # output is normalised to a percent like the other
+                    # gauges; reserves stays the raw 0..1 ratio it has
+                    # always been in this dict.
+                    states["vehicle.boost.output"] = _pct(boost.output)
+                    states["vehicle.boost.reserves"] = \
+                        _num(boost.reserves, 3)
+                    states["vehicle.boost.critical"] = \
+                        bool(boost.critical)
+                    implicit("vehicle.boost.reserves", boost.reserves)
+                    for key in ("vehicle.boost.output",
+                                "vehicle.boost.reserves"):
+                        scaled(key, states[key])
             if v.HasField("power"):
                 pw = v.power
                 for fname in ("powerplants", "engines", "weapons",
@@ -1487,71 +1790,76 @@ class LiveClient:
                     states["vehicle.power." + fname] = \
                         bool(getattr(pw, fname))
             if v.HasField("shields"):
-                shields = _pct(v.shields.level)
+                shields = _pct_int(v.shields.level)
+                implicit("shield_pct", v.shields.level)
                 states["vehicle.shields.faces"] = [
-                    int(round(_pct(f))) for f in v.shields.faces]
+                    _pct_int(f) for f in v.shields.faces]
+                scaled("shield_pct", shields)
+                scaled("vehicle.shields.faces",
+                       *states["vehicle.shields.faces"])
             if v.HasField("health"):
-                hull = int(round(_pct(v.health)))
+                hull = _pct_int(v.health)
+                scaled("hull_pct", hull)
             if v.HasField("master_mode"):
-                states["vehicle.master_mode"] = types_pb2.VehicleMasterMode \
-                    .Name(v.master_mode.mode) \
-                    .replace("VEHICLE_MASTER_MODE_", "")
+                states["vehicle.master_mode"] = _enum(
+                    types_pb2.VehicleMasterMode, v.master_mode.mode,
+                    "VEHICLE_MASTER_MODE_")
                 states["vehicle.master_mode.spooled"] = \
                     bool(v.master_mode.spooled)
             if v.HasField("quantum_travel"):
                 qt = v.quantum_travel
-                qname = types_pb2.QuantumTravelState.Name(qt.state) \
-                    .replace("QUANTUM_TRAVEL_STATE_", "")
+                qname = _enum(types_pb2.QuantumTravelState, qt.state,
+                              "QUANTUM_TRAVEL_STATE_")
                 states["vehicle.quantum.state"] = qname
+                # The reported state only: nothing is inferred when the
+                # game sends no quantum_travel, or leaves it unspecified.
+                quantum = QUANTUM_LABELS.get(qname)
                 states["vehicle.quantum.spool_ratio"] = \
-                    round(float(qt.spool_ratio or 0.0), 3)
+                    _num(qt.spool_ratio, 3)
                 states["vehicle.quantum.calibration_ratio"] = \
-                    round(float(qt.calibration_ratio or 0.0), 3)
+                    _num(qt.calibration_ratio, 3)
                 if qt.HasField("destination"):
                     nav["quantum"] = {
                         "destination": qt.destination.display_name or "",
                         "destination_id": qt.destination.id or "",
-                        "eta_s": (float(qt.eta_seconds)
+                        "eta_s": (_num(qt.eta_seconds)
                                   if qt.HasField("eta_seconds")
                                   else None),
                         "remaining_m": (
-                            float(qt.remaining_distance_m)
+                            _num(qt.remaining_distance_m)
                             if qt.HasField("remaining_distance_m")
                             else None),
                     }
-                if qt.state == types_pb2.QUANTUM_TRAVEL_STATE_TRAVELING:
-                    quantum = "In Quantum"
-                elif qt.state == types_pb2.QUANTUM_TRAVEL_STATE_ALIGNING:
-                    quantum = "Spooling"
-                elif qt.state == types_pb2.QUANTUM_TRAVEL_STATE_COOLDOWN:
-                    quantum = "Cooldown"
-                elif v.HasField("master_mode") and v.master_mode.spooled:
-                    quantum = "Spooling"
-            elif v.HasField("master_mode") and v.master_mode.spooled:
-                quantum = "Spooling"
         return {
             "mock": False,
             "live": True,
+            "has_vehicle": has_vehicle,
             "ship": ship,
             "ship_key": None,
             "class_name": class_name,
             "role": role,
-            "speed_ms": round(speed, 1),
+            "speed_ms": speed,
             "quantum": quantum,
             "fuel_pct": fuel,
-            "shield_pct": int(round(shields)),
+            "shield_pct": shields,
             "hull_pct": hull,
             "crimestat": crime,
-            "fps": self._fps,
-            "ping_ms": self._ping,
+            "fps": self._fps or None,
+            "ping_ms": self._ping or None,
             "states": states,
             "nav": nav,
+            "flight": flight,
+            "weapons": weapons,
+            "zero_or_unset": zero_or_unset,
+            "scale_unverified": scale_unverified,
             "ts": int(time.time()),
         }
 
     # -- actions ------------------------------------------------------------
     def trigger(self, action_name):
         """Returns (ok, game_status_name, message)."""
+        if MOCK_ONLY:
+            return (False, "MOCK_ONLY", "Live transport is disabled")
         with self.lock:
             stub = self._stub
             live = self.state == "live"
@@ -2014,6 +2322,7 @@ def connection_view():
         "grpc_available": GRPC_AVAILABLE,
         "passphrase_set": SETTINGS.passphrase_set(),
         "mock_env": MOCK_MODE,
+        "mock_only": MOCK_ONLY,
         "gamelog": gamelog_status(),
     }
 
@@ -2080,7 +2389,10 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/layout":
             self._send(200, LAYOUT.get())
         elif path == "/api/markers":
-            self._send(200, {"markers": MARKERS.list()})
+            try:
+                self._send(200, {"markers": MARKERS.list()})
+            except MarkerPersistenceError as exc:
+                self._send(503, {"ok": False, "error": str(exc)})
         elif path == "/api/oms":
             self._send(200, OMS.snapshot())
         elif path == "/api/qtnames":
@@ -2104,7 +2416,7 @@ class Handler(BaseHTTPRequestHandler):
             while True:
                 payload = LIVE.payload()
                 if payload is None:
-                    payload = STATE.tick()
+                    payload = STATE.frame()
                 else:
                     payload = dict(payload)
                 st = LIVE.status()
@@ -2119,6 +2431,7 @@ class Handler(BaseHTTPRequestHandler):
                 # /api/events only when it moves.
                 payload["events_rev"] = EVENTS.latest_id()
                 payload["om_rev"] = OMS.rev
+                payload["markers_rev"] = MARKERS.rev
                 payload["gamelog"] = gamelog_status()
                 self.wfile.write(
                     ("data: " + json.dumps(payload) + "\n\n").encode())
@@ -2236,23 +2549,31 @@ class Handler(BaseHTTPRequestHandler):
                          "latest": EVENTS.latest_id()})
 
     def _markers(self, data):
-        if data.get("action") == "delete":
-            if MARKERS.delete(str(data.get("id", ""))):
-                self._send(200, {"ok": True,
-                                 "markers": MARKERS.list()})
-            else:
-                self._send(404, {"ok": False,
-                                 "error": "unknown marker"})
-            return
         try:
+            if data.get("action") == "delete":
+                if MARKERS.delete(str(data.get("id") or "")):
+                    self._send(200, {"ok": True,
+                                     "markers": MARKERS.snapshot()})
+                else:
+                    self._send(404, {"ok": False,
+                                     "error": "unknown marker"})
+                return
             marker = MARKERS.add(data)
+            self._send(200, {"ok": True, "marker": marker,
+                             "markers": MARKERS.snapshot()})
+        except MarkerPersistenceError as exc:
+            self._send(503, {"ok": False, "error": str(exc)})
+        except MarkerConflictError as exc:
+            self._send(409, {"ok": False, "error": str(exc)})
         except ValueError as exc:
             self._send(400, {"ok": False, "error": str(exc)})
-            return
-        self._send(200, {"ok": True, "marker": marker,
-                         "markers": MARKERS.list()})
 
     def _connection(self, data):
+        if MOCK_ONLY:
+            self._send(409, {"ok": False, "mock_only": True,
+                             "error": "Mock-only mode: connection settings "
+                                      "are unchanged; live transport is disabled"})
+            return
         host = data.get("host")
         port = data.get("port")
         connect = data.get("connect")

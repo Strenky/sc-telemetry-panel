@@ -408,7 +408,7 @@
   #mfd.open { display: block; }
   /* tab pages fade in on switch (the animation restarts when the
      page flips from display:none back to shown) */
-  #sections, #mfd.open {
+  #sections, #mfd.open, #hud.open, #mining.open {
     -webkit-animation: pagein 120ms ease-out; animation: pagein 120ms ease-out;
     -webkit-animation: pagein var(--dur-fast) var(--ease); animation: pagein var(--dur-fast) var(--ease);
   }
@@ -545,6 +545,114 @@
     #barStats { display: none; }
   }
 
+  /* ---- HUD and Mining tab pages ----
+     Floats and plain blocks only, so old iPad Safari lays them out
+     the same way. */
+  #hud, #mining { display: none; padding: 10px 0 20px 0; overflow: hidden; }
+  #hud.open, #mining.open { display: block; }
+  body.tab-hud #statusStrip, body.tab-hud #sections,
+  body.tab-hud #addSectionRow, body.tab-hud #editbar,
+  body.tab-mining #statusStrip, body.tab-mining #sections,
+  body.tab-mining #addSectionRow, body.tab-mining #editbar { display: none !important; }
+  .pg-conn { font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px; color: rgb(95, 124, 140); color: var(--text-muted); margin: 0 0 8px 0; }
+  .pg-conn.live { color: rgb(74, 222, 128); color: var(--success); }
+  .pg-conn.mock { color: rgb(255, 215, 106); color: var(--warning); }
+  .pg-conn.stale { color: rgb(255, 106, 106); color: var(--danger); }
+  .pg-note {
+    border: 1px solid rgb(42, 80, 107); border: 1px solid var(--border-strong);
+    border-radius: 6px; border-radius: var(--radius-sm);
+    color: rgb(255, 215, 106); color: var(--warning);
+    font-size: 13px; font-size: var(--text-sm); line-height: 1.5;
+    padding: 10px 12px; margin: 0 0 10px 0;
+  }
+  .hud-tape {
+    position: relative; height: 46px; overflow: hidden; margin: 0 0 10px 0;
+    background: rgb(2, 7, 11); background: var(--bg);
+    border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle);
+    border-radius: 6px; border-radius: var(--radius-sm);
+  }
+  .hud-strip { position: absolute; top: 0; left: 0; width: 2160px; height: 100%; }
+  .hud-tick {
+    position: absolute; bottom: 0; width: 60px; margin-left: -30px; height: 100%;
+    text-align: center; padding-top: 24px; box-sizing: border-box;
+    font-size: 11px; font-size: var(--text-xs);
+    color: rgb(135, 165, 186); color: var(--text-muted);
+  }
+  .hud-tick.card { font-size: 15px; font-size: var(--text-md); font-weight: bold; padding-top: 21px; color: rgb(183, 210, 226); color: var(--text-secondary); }
+  .hud-tapemark {
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px;
+    background: rgb(127, 212, 255); background: var(--accent);
+  }
+  .hud-hdg {
+    position: absolute; left: 50%; top: 2px; width: 76px; margin-left: -38px;
+    text-align: center; line-height: 20px; font-weight: bold;
+    background: rgb(8, 19, 28); background: var(--surface-1);
+    border: 1px solid rgb(127, 212, 255); border: 1px solid var(--accent);
+    border-radius: 4px; font-size: 14px; font-size: var(--text-md);
+  }
+  .hud-row { overflow: hidden; margin: 0 -4px; }
+  .hud-cell { float: left; width: 33.33%; padding: 0 4px 8px 4px; box-sizing: border-box; }
+  .hud-box {
+    min-height: 196px; padding: 8px 12px 10px 12px; box-sizing: border-box;
+    background: rgb(8, 19, 28); background: var(--surface-1);
+    border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle);
+    border-radius: 6px; border-radius: var(--radius-sm);
+  }
+  .hud-box.hot { border-color: rgb(127, 212, 255); border-color: var(--accent); }
+  .hud-big {
+    font-size: 46px; line-height: 1.15; font-weight: bold; white-space: nowrap;
+    overflow: hidden; color: rgb(234, 247, 255); color: var(--text-primary);
+  }
+  .hud-big.word { font-size: 24px; font-size: var(--text-xl); line-height: 53px; }
+  .hud-big.info { color: rgb(127, 212, 255); color: var(--info); }
+  .hud-big, .hud-hdg, .hud-tick, .hud-bar .v, .chip {
+    font-family: Consolas, Menlo, monospace; font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-unit { font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px; color: rgb(135, 165, 186); color: var(--text-muted); margin-bottom: 6px; }
+  .hud-bar { overflow: hidden; margin: 7px 0; }
+  .hud-bar .k { float: left; font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px; color: rgb(135, 165, 186); color: var(--text-muted); }
+  .hud-bar .v { float: right; font-size: 13px; font-size: var(--text-sm); font-weight: bold; }
+  .hud-bar .v.warn { color: rgb(255, 215, 106); color: var(--warning); }
+  .hud-bar .v.bad { color: rgb(255, 106, 106); color: var(--danger); }
+  .hud-bar .track { clear: both; height: 8px; overflow: hidden; border-radius: 4px; background: rgb(18, 34, 47); background: var(--surface-3); }
+  .hud-bar .fill { height: 100%; width: 0; background: rgb(127, 212, 255); background: var(--accent); }
+  .hud-bar .fill.warn { background: rgb(255, 215, 106); background: var(--warning); }
+  .hud-bar .fill.bad { background: rgb(255, 106, 106); background: var(--danger); }
+  .hud-title { font-size: 11px; font-size: var(--text-xs); letter-spacing: 2px; color: rgb(127, 212, 255); color: var(--accent); margin: 6px 0 6px 0; }
+  .chip {
+    display: inline-block; margin: 0 5px 6px 0; padding: 5px 9px;
+    font-size: 11px; font-size: var(--text-xs); border-radius: 4px;
+    color: rgb(135, 165, 186); color: var(--text-muted);
+    background: rgb(12, 26, 38); background: var(--surface-2);
+    border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle);
+  }
+  .chip.on { color: rgb(74, 222, 128); color: var(--success); border-color: rgb(74, 222, 128); border-color: var(--success); }
+  .chip.warn { color: rgb(255, 215, 106); color: var(--warning); border-color: rgb(255, 215, 106); border-color: var(--warning); }
+  .chip.bad { color: rgb(4, 7, 11); color: var(--bg); background: rgb(255, 106, 106); background: var(--danger); border-color: rgb(255, 106, 106); border-color: var(--danger); font-weight: bold; }
+  .chip.flash { -webkit-animation: lampflash 1s infinite; animation: lampflash 1s infinite; }
+  /* a 0 the game may simply not have sent (see zero_or_unset) */
+  .unsure { opacity: 0.6; border-bottom: 1px dotted rgb(135, 165, 186); border-bottom: 1px dotted var(--text-muted); }
+  .mfd-block.wide { width: 98%; width: calc(100% - 8px); }
+  .find-form input {
+    display: block; width: 100%; margin: 0 0 8px 0; padding: 11px 9px;
+    background: rgb(5, 8, 12); background: var(--bg);
+    color: rgb(234, 247, 255); color: var(--text-primary);
+    border: 1px solid rgb(35, 70, 92); border: 1px solid var(--border-strong);
+    border-radius: 4px; border-radius: var(--radius-sm);
+    font-size: 16px;
+  }
+  .find-form button, .find-row button, #findScope { min-height: 44px; }
+  .find-form button:disabled { opacity: 0.4; cursor: default; }
+  .find-row { overflow: hidden; padding: 8px 0; border-top: 1px solid rgb(29, 53, 71); border-top: 1px solid var(--border-subtle); }
+  .find-row .acts { float: right; }
+  .find-row .acts .ship-btn { margin: 0 0 0 6px; }
+  .find-row .nm { font-weight: bold; font-size: 15px; font-size: var(--text-md); }
+  @media (max-width: 760px) {
+    .hud-cell { width: 100%; }
+    .hud-box { min-height: 0; }
+  }
+
   /* ---- modals (picker / tile editor) ---- */
   .modal {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60;
@@ -666,7 +774,7 @@
 
 <div id="tabbar" role="tablist">
   <span id="tabhl"></span>
-  <button type="button" class="tab active" id="tab-controls" role="tab" aria-selected="true">CONTROLS</button><button type="button" class="tab" id="tab-mfd" role="tab" aria-selected="false">MFD</button>
+  <button type="button" class="tab active" id="tab-controls" role="tab" aria-selected="true">CONTROLS</button><button type="button" class="tab" id="tab-hud" role="tab" aria-selected="false">HUD</button><button type="button" class="tab" id="tab-mining" role="tab" aria-selected="false">MINING</button><button type="button" class="tab" id="tab-mfd" role="tab" aria-selected="false">MFD</button>
 </div>
 
 <div id="editbar">
@@ -678,14 +786,115 @@
   <div class="stat"><div class="k">SHIP</div><div class="v sm" id="s-ship">—</div></div>
   <div class="stat"><div class="k">SPEED</div><div class="v"><span id="s-speed">0</span> <small>m/s</small></div></div>
   <div class="stat"><div class="k">QUANTUM</div><div class="v sm" id="s-quantum">—</div></div>
-  <div class="stat"><div class="k">FUEL</div><div class="v"><span id="s-fuel">0</span><small>%</small></div></div>
-  <div class="stat"><div class="k">SHIELDS</div><div class="v"><span id="s-shield">0</span><small>%</small></div></div>
+  <div class="stat"><div class="k">FUEL</div><div class="v"><span id="s-fuel">—</span><small id="s-fuel-u"></small></div></div>
+  <div class="stat"><div class="k">SHIELDS</div><div class="v"><span id="s-shield">—</span><small id="s-shield-u"></small></div></div>
   <div class="stat"><div class="k">CRIMESTAT</div><div class="v" id="s-crime">0</div></div>
   <div class="stat"><div class="k">FPS / PING</div><div class="v sm"><span id="s-fps">0</span> <small>/</small> <span id="s-ping">0</span><small>ms</small></div></div>
+  <div class="hint" id="s-scale" style="display:none; clear:both;"><b>%?</b> means unverified: the game doesn&rsquo;t say what scale it uses. Check it in the cockpit.</div>
 </div>
 
 <div id="sections" role="tabpanel" aria-label="Controls"></div>
 <div id="addSectionRow" style="display:none;"><button type="button" class="addbtn" id="addSectionBtn"><svg class="icon" aria-hidden="true"><use xlink:href="#i-plus" href="#i-plus"></use></svg> Add section</button></div>
+
+<!-- HUD: everything here comes from the telemetry stream. The gauges,
+     chips and quick tiles are built once by buildHud(). -->
+<div id="hud" role="tabpanel" aria-label="Flight HUD">
+  <div class="pg-conn" id="hud-conn">NO DATA</div>
+  <div class="pg-note" id="hud-noship" style="display:none;">No ship active. The game is connected but isn&rsquo;t sending a ship right now.</div>
+  <div id="hud-body">
+    <div class="hud-tape" id="hud-tape"><div class="hud-strip" id="hud-strip"></div><span class="hud-tapemark"></span><span class="hud-hdg" id="hud-hdg">&mdash;</span></div>
+    <div class="hud-row">
+      <div class="hud-cell"><div class="hud-box">
+        <div class="hud-title">SPEED</div>
+        <div class="hud-big" id="hud-speed">&mdash;</div><div class="hud-unit">M/S</div>
+        <div class="mfd-row"><span class="mfd-k">MASTER MODE</span><span class="mfd-v" id="hud-mode">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="hud-landed">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">GEAR</span><span class="mfd-v" id="hud-gear">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">G / MAX</span><span class="mfd-v" id="hud-g">&mdash;</span></div>
+      </div></div>
+      <div class="hud-cell"><div class="hud-box" id="hud-qbox">
+        <div class="hud-title">QUANTUM</div>
+        <div class="hud-big word" id="hud-qstate">&mdash;</div>
+        <div class="mfd-row"><span class="mfd-k">TO</span><span class="mfd-v sm" id="hud-qdest">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">ETA</span><span class="mfd-v" id="hud-qeta">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">DISTANCE</span><span class="mfd-v" id="hud-qdist">&mdash;</span></div>
+        <div id="hud-qbars"></div>
+      </div></div>
+      <div class="hud-cell"><div class="hud-box">
+        <div class="hud-title">ALTITUDE</div>
+        <div class="hud-big" id="hud-alt">&mdash;</div><div class="hud-unit" id="hud-altunit">M</div>
+        <div class="mfd-row"><span class="mfd-k">RADAR ALT</span><span class="mfd-v" id="hud-radar">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">VERT SPEED</span><span class="mfd-v" id="hud-vs">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">ATMO DENSITY</span><span class="mfd-v" id="hud-atmo">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">LOCATION</span><span class="mfd-v sm" id="hud-loc">&mdash;</span></div>
+      </div></div>
+    </div>
+    <div class="hud-row">
+      <div class="hud-cell"><div class="hud-box"><div class="hud-title">FUEL AND BOOST</div><div id="hud-fuelbars"></div></div></div>
+      <div class="hud-cell"><div class="hud-box"><div class="hud-title">HULL AND SHIELDS</div><div id="hud-defbars"></div><div class="hint" id="hud-faces"></div></div></div>
+      <div class="hud-cell"><div class="hud-box"><div class="hud-title">WEAPONS</div>
+        <div class="mfd-row"><span class="mfd-k">PRESET</span><span class="mfd-v sm" id="hud-preset">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">READY</span><span class="mfd-v" id="hud-ready">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">DECOY</span><span class="mfd-v" id="hud-decoy">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">NOISE</span><span class="mfd-v" id="hud-noise">&mdash;</span></div>
+        <div class="mfd-row"><span class="mfd-k">CRIMESTAT</span><span class="mfd-v" id="hud-crime">&mdash;</span></div>
+      </div></div>
+    </div>
+    <div class="hud-title">WARNINGS</div><div id="hud-ann"></div>
+    <div class="hud-title">FLIGHT AIDS</div><div id="hud-aids"></div>
+    <div class="hint" id="hud-unsure" style="display:none;"><span class="unsure">0</span> with a dotted line: the game sends the same thing for zero and for &ldquo;not reported&rdquo;, so it could be either.</div>
+    <div class="hint" id="hud-scale" style="display:none;"><b>%?</b> means unverified: the game doesn&rsquo;t say what scale it uses, so the number and its colour could be wrong. Check it in the cockpit.</div>
+  </div>
+  <div class="hud-title">QUICK CONTROLS</div>
+  <div class="grid cols4" id="hud-quick"></div>
+</div>
+
+<div id="mining" role="tabpanel" aria-label="Mining">
+  <div class="pg-conn" id="mn-conn">NO DATA</div>
+  <div class="grid cols3" id="mn-quick"></div>
+  <div class="hint" style="margin-bottom:10px;">Jettison stays on Controls, where it needs a press and hold.</div>
+  <div class="mfd-grid">
+    <div class="mfd-block">
+      <div class="mfd-head">MINING STATUS</div>
+      <div class="mfd-row"><span class="mfd-k">OPERATOR MODE</span><span class="mfd-v" id="mn-mode">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">WEAPONS POWER</span><span class="mfd-v" id="mn-wpow">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">PRESET</span><span class="mfd-v sm" id="mn-preset">&mdash;</span></div>
+      <div id="mn-heads"></div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">SITE</div>
+      <div class="mfd-row"><span class="mfd-k">LOCATION</span><span class="mfd-v sm" id="mn-loc">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">ARMISTICE</span><span class="mfd-v" id="mn-arm">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">RADAR ALT</span><span class="mfd-v" id="mn-radar">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">VERT SPEED</span><span class="mfd-v" id="mn-vs">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">SPEED</span><span class="mfd-v" id="mn-speed">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">SHIELDS</span><span class="mfd-v" id="mn-shields">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">HYDROGEN</span><span class="mfd-v" id="mn-fuel">&mdash;</span></div>
+      <div class="hint" id="mn-scale" style="display:none;"><b>%?</b> means unverified: the game doesn&rsquo;t say what scale it uses. Check it in the cockpit.</div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">LOG A FIND</div>
+      <div class="find-form">
+        <input id="find-res" type="text" maxlength="60" autocomplete="off" placeholder="What you found" aria-label="What you found">
+        <input id="find-scu" type="text" maxlength="9" autocomplete="off" placeholder="SCU (optional)" aria-label="SCU, optional">
+        <input id="find-note" type="text" maxlength="140" autocomplete="off" placeholder="Note (optional)" aria-label="Note, optional">
+        <button type="button" class="ship-btn" id="find-save" disabled>Save here</button>
+        <div class="hint" id="find-where"></div>
+      </div>
+    </div>
+    <div class="mfd-block">
+      <div class="mfd-head">NOT IN THE GAME&rsquo;S TELEMETRY</div>
+      <div class="hint">Rock mass, resistance, instability and composition. Laser power and charge level. Cargo or saddlebag fill. Read these in the cockpit; this panel won&rsquo;t estimate them.</div>
+    </div>
+    <div class="mfd-block wide">
+      <div class="mfd-head">MY FINDS</div>
+      <button type="button" class="ship-btn" id="findScope">Show this place only</button>
+      <div class="hint" id="find-totals"></div>
+      <div class="hint" id="find-error" role="status"></div>
+      <div id="find-list"></div>
+    </div>
+  </div>
+</div>
 
 <div id="scrim"></div>
 
@@ -703,7 +912,9 @@
   <div class="drawer-sec">DISPLAY</div>
   <label class="checkrow"><input type="checkbox" id="opt-statusstrip"> Status strip</label>
   <div class="hint">Tip: on the iPad, Add to Home Screen launches this panel full-screen (chromeless). Guided Access can lock it in place.</div>
-  <div class="hint">Map: open /map in Chrome on the gaming PC &mdash; the star map lives there now. Tap your location on the MFD tab and it flies there.</div>
+  <label class="checkrow"><input type="checkbox" id="opt-automining"> Open Mining when the game enters mining mode (this screen only)</label>
+  <div class="hint">One window per screen: add #hud, #mining or #mfd to this page&rsquo;s address to open that tab directly.</div>
+  <div class="hint">Map: open <a href="/map" target="_blank" style="color:#7fd4ff;">/map</a> in Chrome on the gaming PC &mdash; the star map lives there now. Tap your location on the MFD tab and it flies there.</div>
 
   </div>
   <div class="dcard">
@@ -761,6 +972,7 @@
     <div class="mfd-block">
       <div class="mfd-head">FLIGHT</div>
       <div class="mfd-row"><span class="mfd-k">SPEED</span><span class="mfd-v" id="mfd-speed">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">HYDROGEN</span><span class="mfd-v" id="mfd-fuel">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">GEAR</span><span class="mfd-v" id="mfd-gear">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">VTOL</span><span class="mfd-v" id="mfd-vtol">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="mfd-landed">&mdash;</span></div>
@@ -776,7 +988,7 @@
       <div class="mfd-row"><span class="mfd-k">SPOOLED</span><span class="mfd-v" id="mfd-spooled">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">SPOOL</span><span class="mfd-v" id="mfd-spool">&mdash;</span></div>
       <div class="mfd-row"><span class="mfd-k">CALIB</span><span class="mfd-v" id="mfd-calib">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">FUEL</span><span class="mfd-v" id="mfd-fuel">&mdash;</span></div>
+      <div class="mfd-row"><span class="mfd-k">QT FUEL</span><span class="mfd-v" id="mfd-qfuel">&mdash;</span></div>
     </div>
     <div class="mfd-block">
       <div class="mfd-head">DEFENSE</div>
@@ -806,6 +1018,7 @@
       <div class="mfd-row"><span class="mfd-k">DOOR LOCK</span><span class="mfd-v" id="mfd-doorlock">&mdash;</span></div>
     </div>
   </div>
+  <div class="hint" id="mfd-scale" style="display:none;"><b>%?</b> means unverified: the game doesn&rsquo;t say what scale it uses, so the number and its colour could be wrong. Check it in the cockpit.</div>
   <div class="hint">Read-only displays fed by the telemetry stream &mdash; nothing here fires an action. Close to return to the button panel.</div>
 </div>
 
@@ -893,12 +1106,20 @@ function logLine(msg) { toast(msg); }
 function setConnState(state) {
   var pill = document.getElementById("connPill");
   if (!pill) return;
+  /* Frames stopped: whatever the last state was, it isn't current. */
+  if (lastFrameAt && frameStale()) state = "nodata";
   var cls = state === "live" ? "live"
     : state === "connecting" ? "connecting"
-    : state === "error" ? "error" : "mock";
+    : state === "error" || state === "nodata" ? "error" : "mock";
   pill.className = "pill " + cls;
   var txt = document.getElementById("connPillText");
-  if (txt) txt.innerHTML = cls.toUpperCase();
+  if (txt) txt.innerHTML =
+    state === "nodata" ? "NO DATA" : cls.toUpperCase();
+}
+var STALE_MS = 2500;
+function frameStale() {
+  return !lastFrame || !lastFrameAt ||
+    new Date().getTime() - lastFrameAt > STALE_MS;
 }
 
 /* ================= state ================= */
@@ -1350,6 +1571,7 @@ function loadActions() {
       }
       actionsLoaded = true;
       maybeRender();
+      buildQuickTiles();
     } else {
       toast("Could not load action list from bridge.", true);
     }
@@ -1614,13 +1836,17 @@ sectionsEl.addEventListener("keyup", function (ev) {
 function fireTile(el, si, bi) {
   var prof = profileById(displayedProfile);
   if (!prof) return;
-  var btn = prof.sections[si].buttons[bi];
-  var act = resolveAction(btn);
-  if (!act) return;
   var reg = null;
   for (var i = 0; i < tiles.length; i++) {
     if (tiles[i].el === el) { reg = tiles[i]; break; }
   }
+  fireButton(prof.sections[si].buttons[bi], reg);
+}
+/* The one path that triggers an action: Controls tiles and the quick
+   tiles on HUD / Mining all end up here. */
+function fireButton(btn, reg) {
+  var act = resolveAction(btn);
+  if (!act) return;
   post("/api/trigger", { id: act.id }, function (status, data) {
     if (status === 200 && data && data.ok) {
       toast("&#10003; " + esc(data.message) + (data.mock ? " (mock ack)" : ""));
@@ -1683,7 +1909,7 @@ function stateClassFor(btn, states) {
 function applyTileState(reg) {
   var cls = "btn";
   if (editMode) cls += " editing";
-  var states = lastFrame ? lastFrame.states : null;
+  var states = frameStale() ? null : lastFrame.states;
   var sc = stateClassFor(reg.btn, states);
   if (sc.cls) cls += " " + sc.cls;
   if (reg.fired) cls += " fired";
@@ -1739,7 +1965,11 @@ function setEditMode(on) {
   document.getElementById("editBtn").className = "bar-btn" + (on ? " active" : "");
   renderSections();
 }
-document.getElementById("editBtn").onclick = function () { setEditMode(!editMode); };
+document.getElementById("editBtn").onclick = function () {
+  /* the layout being edited is the Controls page */
+  if (currentTab !== "controls") switchTab("controls");
+  setEditMode(!editMode);
+};
 document.getElementById("editDone").onclick = function () { setEditMode(false); };
 
 function moveButton(si, bi, dir) {
@@ -1996,7 +2226,6 @@ document.getElementById("te-delete").onclick = function () {
 
 /* ================= drawer ================= */
 function openDrawer() {
-  closeMfd();
   document.getElementById("drawer").className = "open";
   document.getElementById("scrim").className = "open";
 }
@@ -2004,16 +2233,15 @@ function closeDrawer() {
   var wasOpen =
     document.getElementById("drawer").className.indexOf("open") >= 0;
   document.getElementById("drawer").className = "";
-  if (!mfdOpen) document.getElementById("scrim").className = "";
+  document.getElementById("scrim").className = "";
   if (wasOpen) {
     var gb = document.getElementById("drawerBtn");
     if (gb && gb.focus) gb.focus();
   }
 }
-function closeOverlays() { closeDrawer(); closeMfd(); }
 document.getElementById("drawerBtn").onclick = openDrawer;
 document.getElementById("drawerClose").onclick = closeDrawer;
-document.getElementById("scrim").onclick = closeOverlays;
+document.getElementById("scrim").onclick = closeDrawer;
 
 /* Escape closes the topmost layer: dialog first, then the drawer.
    Focus returns via closePicker/closeTileEditor/closeDrawer. */
@@ -2290,7 +2518,7 @@ var MFD_VALUE_IDS = [
   "mfd-speed", "mfd-gear", "mfd-vtol", "mfd-landed", "mfd-coupled",
   "mfd-limiter", "mfd-boost", "mfd-boostout", "mfd-boostres",
   "mfd-qstate", "mfd-spooled", "mfd-spool", "mfd-calib",
-  "mfd-fuel", "mfd-shields", "mfd-hull", "mfd-crime", "mfd-decoy",
+  "mfd-fuel", "mfd-qfuel", "mfd-shields", "mfd-hull", "mfd-crime", "mfd-decoy",
   "mfd-noise", "mfd-lights", "mfd-doors", "mfd-doorlock"
 ];
 /* [lamp element id, power bool key, annunciator key or null]. The
@@ -2309,6 +2537,22 @@ var MFD_LAMPS = [
   ["mfd-pw-emitters", "vehicle.power.shield_emitters", "vehicle.annunciators.shld"]
 ];
 var currentTab = "controls";
+var TABS = ["controls", "hud", "mining", "mfd"];
+function tabFromHash() {
+  var h = String(window.location.hash || "").replace(/^#\/?/, "");
+  return TABS.indexOf(h) >= 0 ? h : null;
+}
+window.addEventListener("hashchange", function () {
+  var t = tabFromHash();
+  if (t && t !== currentTab) switchTab(t);
+});
+function renderPage() {
+  if (docHidden) return;
+  if (currentTab === "mfd") renderMfd();
+  else if (currentTab === "hud") renderHud();
+  else if (currentTab === "mining") renderMining();
+  else applyStates();
+}
 function positionTabHighlight() {
   var hl = document.getElementById("tabhl");
   var btn = document.getElementById("tab-" + currentTab);
@@ -2320,18 +2564,20 @@ function switchTab(name) {
   currentTab = name;
   if (name !== "controls" && editMode) setEditMode(false);
   document.body.className = "tab-" + name;
-  var names = ["controls", "mfd"];
-  for (var i = 0; i < names.length; i++) {
-    var tab = document.getElementById("tab-" + names[i]);
-    tab.className = "tab" + (name === names[i] ? " active" : "");
-    tab.setAttribute("aria-selected",
-                     name === names[i] ? "true" : "false");
+  for (var i = 0; i < TABS.length; i++) {
+    var tab = document.getElementById("tab-" + TABS[i]);
+    var here = name === TABS[i];
+    tab.className = "tab" + (here ? " active" : "");
+    tab.setAttribute("aria-selected", here ? "true" : "false");
+    if (TABS[i] !== "controls")
+      document.getElementById(TABS[i]).className = here ? "open" : "";
   }
   positionTabHighlight();
   mfdOpen = (name === "mfd");
-  document.getElementById("mfd").className = mfdOpen ? "open" : "";
-  if (mfdOpen) renderMfd();
-  else if (lastFrame) applyStates();
+  /* The address keeps the tab, so a window can be bookmarked or
+     reloaded straight into it. */
+  try { history.replaceState(null, "", "#" + name); } catch (e) {}
+  renderPage();
 }
 function closeMfd() { switchTab("controls"); }
 document.getElementById("mfdClose").onclick = closeMfd;
@@ -2353,6 +2599,12 @@ document.getElementById("mfd-loc").onclick = function () {
 document.getElementById("tab-controls").onclick = function () {
   switchTab("controls");
 };
+document.getElementById("tab-hud").onclick = function () {
+  switchTab("hud");
+};
+document.getElementById("tab-mining").onclick = function () {
+  switchTab("mining");
+};
 document.getElementById("tab-mfd").onclick = function () {
   switchTab("mfd");
 };
@@ -2361,7 +2613,7 @@ document.getElementById("tab-mfd").onclick = function () {
 document.getElementById("tabbar").onkeydown = function (ev) {
   var code = ev.keyCode || ev.which;
   if (code !== 37 && code !== 39) return;
-  var order = ["controls", "mfd"];
+  var order = TABS;
   var idx = order.indexOf(currentTab);
   if (idx < 0) idx = 0;
   idx = (idx + (code === 39 ? 1 : -1) + order.length) % order.length;
@@ -2416,6 +2668,7 @@ function renderMfd() {
     var n0 = document.getElementById("mfd-noship");
     if (g0) g0.style.display = "";
     if (n0) n0.style.display = "none";
+    show("mfd-scale", false);
     mfdDash();
     return;
   }
@@ -2437,9 +2690,14 @@ function renderMfd() {
   var noship = document.getElementById("mfd-noship");
   var hasStates = false;
   for (var k in s) { if (s.hasOwnProperty(k)) { hasStates = true; break; } }
-  var noShip = !!t.live && !t.class_name && !hasStates;
+  /* has_vehicle is the bridge's own answer; the older guess covers a
+     bridge that has not been updated yet. */
+  var noShip = !!t.live && (typeof t.has_vehicle === "boolean"
+    ? !t.has_vehicle : (!t.class_name && !hasStates));
   if (grid) grid.style.display = noShip ? "none" : "";
   if (noship) noship.style.display = noShip ? "block" : "none";
+  show("mfd-scale", !noShip &&
+    !!(t.scale_unverified && t.scale_unverified.length));
   if (noShip) return;
   /* SHIP */
   mfdVal("mfd-ship", esc(t.ship || "—"), "", "mfd-v sm");
@@ -2452,7 +2710,13 @@ function renderMfd() {
   mfdVal("mfd-ping", (t.ping_ms === undefined || t.ping_ms === null)
     ? "&mdash;" : t.ping_ms + " ms");
   /* FLIGHT */
-  mfdVal("mfd-speed", Math.round(t.speed_ms || 0) + " m/s");
+  mfdVal("mfd-speed", typeof t.speed_ms === "number"
+    ? Math.round(t.speed_ms) + " m/s" : "&mdash;");
+  var qfuel = t.flight ? t.flight.quantum_fuel_pct : null;
+  mfdVal("mfd-qfuel", typeof qfuel === "number"
+    ? qfuel + pctUnit(t, "quantum_fuel_pct", qfuel) : "&mdash;",
+    typeof qfuel !== "number" ? ""
+      : (qfuel < 10 ? "bad" : (qfuel < 25 ? "warn" : "")));
   mfdEnum("mfd-gear", s["vehicle.flight.gear"]);
   mfdEnum("mfd-vtol", s["vehicle.flight.vtol"]);
   var landed = s["vehicle.flight.landed"];
@@ -2475,9 +2739,11 @@ function renderMfd() {
   else mfdVal("mfd-boost", beng ? "ENGAGED" : "OFF", beng ? "good" : "dim");
   var bout = s["vehicle.boost.output"];
   mfdVal("mfd-boostout", (bout === undefined || bout === null)
-    ? "&mdash;" : Math.round(bout) + "%");
+    ? "&mdash;" : Math.round(bout) +
+      pctUnit(t, "vehicle.boost.output", bout));
   var bres = s["vehicle.boost.reserves"];
-  mfdVal("mfd-boostres", mfdPct(bres),
+  mfdVal("mfd-boostres", mfdPct(bres) +
+    (isScaleGuess(t, "vehicle.boost.reserves") ? "?" : ""),
     (bres === undefined || bres === null) ? ""
       : (bcrit || bres < 0.2 ? "bad" : (bres < 0.4 ? "warn" : "")));
   /* QUANTUM */
@@ -2491,13 +2757,13 @@ function renderMfd() {
   mfdVal("mfd-calib", mfdPct(s["vehicle.quantum.calibration_ratio"]));
   var fuel = t.fuel_pct;
   mfdVal("mfd-fuel", (fuel === undefined || fuel === null)
-    ? "&mdash;" : fuel + "%",
+    ? "&mdash;" : fuel + pctUnit(t, "fuel_pct", fuel),
     (fuel === undefined || fuel === null) ? ""
       : (fuel < 10 ? "bad" : (fuel < 25 ? "warn" : "")));
   /* DEFENSE */
   var sh = t.shield_pct;
   mfdVal("mfd-shields", (sh === undefined || sh === null)
-    ? "&mdash;" : sh + "%",
+    ? "&mdash;" : sh + pctUnit(t, "shield_pct", sh),
     (sh === undefined || sh === null) ? ""
       : (sh < 25 ? "bad" : (sh < 50 ? "warn" : "good")));
   /* Per-face shield bars (states list, percent ints from the bridge).
@@ -2511,12 +2777,14 @@ function renderMfd() {
       var labels6 = ["FWD", "AFT", "LEFT", "RIGHT", "TOP", "BTM"];
       var fh = "";
       for (var fi = 0; fi < faces.length; fi++) {
+        if (typeof faces[fi] !== "number") continue;
         var fv = Math.max(0, Math.min(100, Math.round(faces[fi])));
         var flab = faces.length === 6 ? labels6[fi]
           : ("FACE " + (fi + 1));
         var fcls = fv < 25 ? " bad" : (fv < 50 ? " warn" : "");
         fh += '<div class="mfd-face"><span class="fl">' + flab +
-          '</span><span class="fv">' + fv + '%</span>' +
+          '</span><span class="fv">' + fv +
+          pctUnit(t, "vehicle.shields.faces", fv) + '</span>' +
           '<div class="track"><div class="fill' + fcls +
           '" style="width:' + fv + '%"></div></div></div>';
       }
@@ -2525,7 +2793,7 @@ function renderMfd() {
   }
   var hull = t.hull_pct;
   mfdVal("mfd-hull", (hull === undefined || hull === null)
-    ? "&mdash;" : hull + "%",
+    ? "&mdash;" : hull + pctUnit(t, "hull_pct", hull),
     (hull === undefined || hull === null) ? ""
       : (hull < 25 ? "bad" : (hull < 50 ? "warn" : "good")));
   var crime = t.crimestat;
@@ -2581,7 +2849,594 @@ function renderMfd() {
     nav.quantum && nav.quantum.destination ? "info" : "",
     "mfd-v sm");
 }
-setInterval(function () { if (mfdOpen) renderMfd(); }, 1000);
+/* Once a second: notice a stream that stopped, and blank every page
+   that would otherwise sit on old numbers. */
+setInterval(function () {
+  if (docHidden) return;
+  if (lastFrameAt && frameStale()) {
+    setConnState("nodata");
+    renderStrip(null);
+  }
+  renderPage();
+}, 1000);
+
+/* ================= HUD helpers (pure; tested) =================
+   No DOM in here: panel/tests/panel.test.js runs this block alone. */
+/* HUD_PURE_BEGIN */
+var DASH = "—";
+function isNum(v) { return typeof v === "number" && isFinite(v); }
+function fmtNum(v, digits, unit) {
+  if (!isNum(v)) return DASH;
+  return v.toFixed(digits || 0) + (unit || "");
+}
+function fmtSigned(v, digits, unit) {
+  if (!isNum(v)) return DASH;
+  var s = v.toFixed(digits || 0);
+  if (Number(s) === 0) s = (0).toFixed(digits || 0);
+  return (Number(s) > 0 ? "+" : "") + s + (unit || "");
+}
+function fmtMetres(m) {
+  if (!isNum(m)) return DASH;
+  var a = Math.abs(m);
+  if (a >= 1e9) return (m / 1e9).toFixed(2) + " Gm";
+  if (a >= 1e6) return (m / 1e6).toFixed(1) + " Mm";
+  if (a >= 1e4) return (m / 1e3).toFixed(1) + " km";
+  return Math.round(m) + " m";
+}
+function fmtSeconds(s) {
+  if (!isNum(s)) return DASH;
+  s = Math.max(0, Math.round(s));
+  var m = Math.floor(s / 60), r = s % 60;
+  return (m ? m + "m " + (r < 10 ? "0" : "") : "") + r + "s";
+}
+/* Did the bridge flag this number as "0, or never sent"? */
+function isUnsure(frame, key) {
+  var list = frame && frame.zero_or_unset;
+  return !!(list && list.indexOf(key) >= 0);
+}
+/* A percentage, with "?" when the bridge says its scale is unverified.
+   Kept apart from isUnsure: that one is about 0 or not sent. */
+function isScaleGuess(frame, key) {
+  var list = frame && frame.scale_unverified;
+  return !!(list && list.indexOf(key) >= 0);
+}
+function fmtPct(pct, guess) {
+  return isNum(pct) ? Math.round(pct) + "%" + (guess ? "?" : "") : DASH;
+}
+/* Just the sign, for the MFD and status strip, which format their own
+   numbers: "%", "%?" for unverified, nothing beside a missing value. */
+function pctUnit(frame, key, pct) {
+  if (!isNum(pct)) return "";
+  return isScaleGuess(frame, key) ? "%?" : "%";
+}
+/* Alarm colour for a 0..100 level. A 0 that may only mean "not
+   reported" is amber, not a red alarm. */
+function levelClass(pct, unsure) {
+  if (!isNum(pct)) return "";
+  if (unsure) return "warn";
+  return pct < 10 ? "bad" : (pct < 25 ? "warn" : "");
+}
+function annInfo(state) {
+  switch (state) {
+    case "NOMINAL": return { text: "OK", cls: "on" };
+    case "OFF": return { text: "OFF", cls: "" };
+    case "MINOR_ON": return { text: "CAUTION", cls: "warn" };
+    case "MINOR_FLASHING": return { text: "CAUTION", cls: "warn flash" };
+    case "MAJOR_ON": return { text: "WARNING", cls: "bad" };
+    case "MAJOR_FLASHING": return { text: "WARNING", cls: "bad flash" };
+  }
+  return { text: DASH, cls: "" };
+}
+function aidInfo(av) {
+  if (!av || typeof av !== "object") return { text: DASH, cls: "" };
+  if (!av.enabled) return { text: "N/A", cls: "" };
+  return av.active ? { text: "ON", cls: "on" } : { text: "OFF", cls: "" };
+}
+function weaponCounts(weapons) {
+  if (!weapons || !weapons.items || !weapons.items.length) return null;
+  var ready = 0;
+  for (var i = 0; i < weapons.items.length; i++)
+    if (weapons.items[i].ready) ready++;
+  return { ready: ready, total: weapons.items.length };
+}
+/* Where the feed says the ship is, in the shape a marker stores. */
+function placeFromNav(nav) {
+  var h = nav && nav.location ? nav.location.hierarchy : null;
+  var names = [];
+  for (var i = 0; h && i < h.length; i++)
+    if (h[i] && h[i].name) names.push(h[i].name);
+  if (!names.length) return null;
+  return { system: names[0], body: names.length > 2 ? names[1] : "",
+           zone: names.length > 1 ? names[names.length - 1] : "",
+           label: names.join(" › ") };
+}
+function samePlace(mk, place) {
+  if (!place) return false;
+  return (mk.system || "") === place.system &&
+    (mk.zone || "") === place.zone;
+}
+/* "12", "12.5" or "12,5" -> number; "" -> null; anything else NaN. */
+function parseScu(text) {
+  var s = String(text || "").replace(/^\s+|\s+$/g, "").replace(",", ".");
+  if (!s) return null;
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
+function miningFinds(markers, place, onlyHere) {
+  var out = [];
+  for (var i = 0; i < (markers || []).length; i++) {
+    var m = markers[i];
+    if (m && m.kind === "mining" && (!onlyHere || samePlace(m, place)))
+      out.push(m);
+  }
+  return out.sort(function (a, b) {
+    return (b.created || 0) - (a.created || 0);
+  });
+}
+/* SCU per resource over the finds that carry an amount. */
+function findTotals(finds) {
+  var by = {}, order = [];
+  for (var i = 0; i < finds.length; i++) {
+    var f = finds[i], k = String(f.resource || f.name).toLowerCase();
+    if (!by.hasOwnProperty(k)) {
+      by[k] = { resource: f.resource || f.name, finds: 0, scu: 0,
+                noAmount: 0 };
+      order.push(by[k]);
+    }
+    by[k].finds++;
+    if (isNum(f.scu)) by[k].scu = Math.round((by[k].scu + f.scu) * 100) / 100;
+    else by[k].noAmount++;
+  }
+  return order;
+}
+/* Auto-open Mining: which tab to show when the operator mode moves.
+   back is the tab to return to, or null when we did not switch. */
+function autoMiningTab(prevMode, mode, tab, back) {
+  if (mode === prevMode) return { tab: tab, back: back };
+  if (mode === "MINING" && tab !== "mining")
+    return { tab: "mining", back: tab };
+  if (prevMode === "MINING" && back)
+    return { tab: tab === "mining" ? back : tab, back: null };
+  return { tab: tab, back: back };
+}
+/* HUD_PURE_END */
+
+/* ================= HUD and Mining pages ================= */
+/* Write to the page only when a value changed: five frames a second
+   is a lot of layout work for an old iPad. */
+var shown = {};
+function put(id, txt, cls, base) {
+  var key = txt + "|" + (cls || "");
+  if (shown[id] === key) return;
+  shown[id] = key;
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = txt;
+  el.className = (base || "mfd-v") + (cls ? " " + cls : "");
+}
+function show(id, on) {
+  var v = on ? "" : "none", el = document.getElementById(id);
+  if (el && el.style.display !== v) el.style.display = v;
+}
+function barHtml(id, label) {
+  return '<div class="hud-bar"><span class="k">' + label +
+    '</span><span class="v" id="' + id + '">' + DASH + '</span>' +
+    '<div class="track"><div class="fill" id="' + id +
+    '-f"></div></div></div>';
+}
+function putBar(id, pct, cls, unsure, guess) {
+  put(id, fmtPct(pct, guess), cls + (unsure ? " unsure" : ""), "v");
+  var w = isNum(pct) ? Math.max(0, Math.min(100, Math.round(pct))) : 0;
+  var key = w + "|" + cls;
+  if (shown[id + "-f"] === key) return;
+  shown[id + "-f"] = key;
+  var f = document.getElementById(id + "-f");
+  f.style.width = w + "%";
+  f.className = "fill" + (cls ? " " + cls : "");
+}
+var HUD_ANN = [["pwr", "POWER"], ["wpn", "WEAPONS"], ["thr", "THRUST"],
+  ["shld", "SHIELD"], ["cool", "COOLING"], ["qdrv", "Q-DRIVE"],
+  ["radr", "RADAR"], ["prox", "PROXIMITY"], ["hit", "HIT"],
+  ["misl", "MISSILE"]];
+var HUD_AIDS = [["coupled", "COUPLED"], ["g_safe", "G-SAFE"],
+  ["esp", "ESP"], ["speed_limiter", "LIMITER"],
+  ["cruise_mode", "CRUISE"], ["gravity_compensation", "GRAVITY"],
+  ["stability", "STABILITY"], ["proximity_assist", "PROX ASSIST"],
+  ["wind_compensation", "WIND"]];
+/* Quick tiles: the same action ids the starter layouts use. One the
+   game does not offer is left out. Nothing dangerous goes here. */
+var MODE = "vehicle.master_mode";
+var QUICK = {
+  "hud-quick": [
+    { action: "v_master_mode_set_scm", mockAction: "flight.scm", label: "SCM", state: MODE, stateValue: "SCM" },
+    { action: "v_master_mode_set_nav", mockAction: "flight.nav", label: "NAV", state: MODE, stateValue: "NAVIGATION" },
+    { action: "v_toggle_qdrive_engagement", mockAction: "flight.spool", label: "Spool Quantum", state: MODE + ".spooled" },
+    { action: "v_toggle_landing_system", mockAction: "flight.gear", label: "Landing Gear", state: "vehicle.flight.gear", stateValue: "DEPLOYED" },
+    { action: "v_vtol_toggle", mockAction: "flight.vtol", label: "VTOL", state: "vehicle.flight.vtol", stateValue: "DEPLOYED" },
+    { action: "v_ifcs_vector_decoupling_toggle", mockAction: "flight.decouple", label: "Decoupled", state: "vehicle.ifcs.coupled", invert: true },
+    { action: "v_ifcs_speed_limiter_toggle", mockAction: "flight.speedlimiter", label: "Speed Limiter", state: "vehicle.ifcs.speed_limiter" },
+    { action: "v_lights", mockAction: "sys.lights", label: "Lights", state: "vehicle.lights_enabled" }
+  ],
+  "mn-quick": [
+    { action: "v_set_mining_mode", mockAction: "mine.mode", label: "Mining Mode", state: "actor.operator_mode", stateValue: "MINING" },
+    { action: "v_toggle_mining_laser_type", mockAction: "mine.lasertype", label: "Laser Type" },
+    { action: "v_power_toggle_weapons", mockAction: "sys.weapons", label: "Weapons Power", state: "vehicle.power.weapons" },
+    { action: "v_mining_use_consumable1", mockAction: "mine.consumable1", label: "Consumable 1" },
+    { action: "v_mining_use_consumable2", mockAction: "mine.consumable2", label: "Consumable 2" },
+    { action: "v_mining_use_consumable3", mockAction: "mine.consumable3", label: "Consumable 3" }
+  ]
+};
+var quickTiles = { "hud-quick": [], "mn-quick": [] };
+function buildQuickTiles() {
+  for (var id in QUICK) {
+    if (!QUICK.hasOwnProperty(id)) continue;
+    var box = document.getElementById(id);
+    box.innerHTML = "";
+    quickTiles[id] = [];
+    for (var i = 0; i < QUICK[id].length; i++)
+      if (resolveAction(QUICK[id][i])) addQuickTile(box, id, QUICK[id][i]);
+    if (!quickTiles[id].length)
+      box.innerHTML = '<div class="hint">The game isn&rsquo;t offering ' +
+        'these actions right now.</div>';
+    applyQuick(id);
+  }
+}
+function addQuickTile(box, id, btn) {
+  var el = document.createElement("button");
+  el.type = "button";
+  el.innerHTML = '<span class="blabel">' + esc(btn.label) + '</span>' +
+    (btn.state ? '<span class="sdot"></span>' : "") +
+    '<span class="statebar"><span class="sfill"></span></span>';
+  var reg = { el: el, btn: btn, fired: false, holding: false,
+              missing: false, danger: false, badgeEl: null,
+              fillEl: el.getElementsByClassName("sfill")[0] };
+  el.onclick = function () { fireButton(btn, reg); };
+  box.appendChild(el);
+  quickTiles[id].push(reg);
+}
+function applyQuick(id) {
+  for (var i = 0; i < quickTiles[id].length; i++)
+    applyTileState(quickTiles[id][i]);
+}
+function buildHud() {
+  var i, h = "";
+  document.getElementById("hud-qbars").innerHTML =
+    barHtml("hud-spool", "SPOOL") + barHtml("hud-calib", "CALIBRATION");
+  document.getElementById("hud-fuelbars").innerHTML =
+    barHtml("hud-h2", "HYDROGEN") + barHtml("hud-qfuel", "QUANTUM FUEL") +
+    barHtml("hud-boostres", "BOOST RESERVE") +
+    barHtml("hud-boostout", "BOOST OUTPUT");
+  document.getElementById("hud-defbars").innerHTML =
+    barHtml("hud-hull", "HULL") + barHtml("hud-shield", "SHIELDS");
+  for (i = 0; i < HUD_ANN.length; i++)
+    h += '<span class="chip" id="hud-ann-' + HUD_ANN[i][0] + '"></span>';
+  document.getElementById("hud-ann").innerHTML = h;
+  h = "";
+  for (i = 0; i < HUD_AIDS.length; i++)
+    h += '<span class="chip" id="hud-aid-' + HUD_AIDS[i][0] + '"></span>';
+  document.getElementById("hud-aids").innerHTML = h;
+  /* Tape: 4px per degree from -90 to 450, so it never runs out. */
+  h = "";
+  var cards = { 0: "N", 90: "E", 180: "S", 270: "W" };
+  for (i = -90; i <= 450; i += 15) {
+    var d = (i + 360) % 360;
+    h += '<span class="hud-tick' + (cards[d] ? " card" : "") +
+      '" style="left:' + (i + 90) * 4 + 'px">' + (cards[d] || d) +
+      "</span>";
+  }
+  document.getElementById("hud-strip").innerHTML = h;
+}
+/* The page's own source line. Returns the frame to draw, or null when
+   there is nothing current (every reading then falls to a dash). */
+function pageFrame(connId) {
+  if (frameStale()) {
+    put(connId, "● NO DATA — the bridge has stopped sending", "stale",
+        "pg-conn");
+    return null;
+  }
+  put(connId, lastFrame.live ? "● LIVE — GAME TELEMETRY"
+      : "● MOCK DATA — GAME NOT CONNECTED",
+      lastFrame.live ? "live" : "mock", "pg-conn");
+  return lastFrame;
+}
+function renderHud() {
+  var t = pageFrame("hud-conn");
+  var noShip = !!t && t.has_vehicle === false;
+  show("hud-noship", noShip);
+  show("hud-body", !noShip);
+  applyQuick("hud-quick");
+  if (noShip) return;
+  var s = (t && t.states) || {}, f = (t && t.flight) || {};
+  var nav = (t && t.nav) || {}, q = nav.quantum || {}, i, info;
+  var anyUnsure = false;
+  function u(key) {
+    if (!isUnsure(t, key)) return "";
+    anyUnsure = true;
+    return "unsure";
+  }
+  function g(key) { return isScaleGuess(t, key); }
+  t = t || {};
+  put("hud-speed", fmtNum(t.speed_ms), u("speed_ms"), "hud-big");
+  put("hud-mode", s["vehicle.master_mode"] || DASH,
+      s["vehicle.master_mode"] === "NAVIGATION" ? "info" : "");
+  var landed = s["vehicle.flight.landed"];
+  put("hud-landed", typeof landed !== "boolean" ? DASH
+      : (landed ? "LANDED" : "IN FLIGHT"));
+  var gear = s["vehicle.flight.gear"];
+  put("hud-gear", gear || DASH, TRANSITION_STATES[gear] ? "warn" : "");
+  put("hud-g", fmtNum(f.g, 1) + " / " + fmtNum(f.g_max, 1),
+      u("g") || u("g_max"));
+  /* heading */
+  var hdg = nav.heading_deg;
+  put("hud-hdg", isNum(hdg) ? Math.round(hdg) % 360 + "°" : DASH,
+      u("heading_deg"), "hud-hdg");
+  var strip = document.getElementById("hud-strip");
+  show("hud-strip", isNum(hdg));
+  if (isNum(hdg)) {
+    var x = Math.round(document.getElementById("hud-tape").clientWidth / 2 -
+      ((hdg % 360 + 360) % 360 + 90) * 4);
+    strip.style.webkitTransform = strip.style.transform =
+      "translateX(" + x + "px)";
+  }
+  /* quantum */
+  var qs = s["vehicle.quantum.state"];
+  put("hud-qstate", qs || DASH, qs === "TRAVELING" ? "info" : "",
+      "hud-big word");
+  var qbox = "hud-box" + (qs === "ALIGNING" || qs === "TRAVELING" ? " hot" : "");
+  var qel = document.getElementById("hud-qbox");
+  if (qel.className !== qbox) qel.className = qbox;
+  put("hud-qdest", q.destination || DASH, "", "mfd-v sm");
+  put("hud-qeta", fmtSeconds(q.eta_s));
+  put("hud-qdist", fmtMetres(q.remaining_m));
+  var spool = s["vehicle.quantum.spool_ratio"];
+  var calib = s["vehicle.quantum.calibration_ratio"];
+  putBar("hud-spool", isNum(spool) ? spool * 100 : null, "");
+  putBar("hud-calib", isNum(calib) ? calib * 100 : null, "");
+  /* altitude */
+  var alt = fmtMetres(f.altitude_m).split(" ");
+  put("hud-alt", alt[0], "", "hud-big");
+  put("hud-altunit", (alt[1] || "m").toUpperCase(), "", "hud-unit");
+  put("hud-radar", fmtMetres(f.radar_altitude_m), u("radar_altitude_m"));
+  put("hud-vs", fmtSigned(f.vertical_speed_ms, 0, " m/s"),
+      u("vertical_speed_ms"));
+  put("hud-atmo", fmtNum(f.atmo_density, 2), u("atmo_density"));
+  var here = placeFromNav(nav);
+  put("hud-loc", here ? here.label : DASH, "", "mfd-v sm");
+  /* levels */
+  /* reserves is the game's raw number: same scale rule as the bridge */
+  var res = s["vehicle.boost.reserves"];
+  var resPct = !isNum(res) ? null : (res <= 1.5 ? res * 100 : res);
+  var us = u("fuel_pct");
+  putBar("hud-h2", t.fuel_pct, levelClass(t.fuel_pct, us), us,
+         g("fuel_pct"));
+  putBar("hud-qfuel", f.quantum_fuel_pct, levelClass(f.quantum_fuel_pct),
+         "", g("quantum_fuel_pct"));
+  us = u("vehicle.boost.reserves");
+  putBar("hud-boostres", resPct, s["vehicle.boost.critical"] === true
+    ? "bad" : levelClass(resPct, us), us, g("vehicle.boost.reserves"));
+  putBar("hud-boostout", s["vehicle.boost.output"], "", "",
+         g("vehicle.boost.output"));
+  putBar("hud-hull", t.hull_pct, levelClass(t.hull_pct), "", g("hull_pct"));
+  us = u("shield_pct");
+  putBar("hud-shield", t.shield_pct, levelClass(t.shield_pct, us), us,
+         g("shield_pct"));
+  var faces = s["vehicle.shields.faces"], ft = [];
+  for (i = 0; faces && i < faces.length; i++)
+    ft.push((i + 1) + ": " + fmtPct(faces[i], g("vehicle.shields.faces")));
+  show("hud-scale", !!(t.scale_unverified && t.scale_unverified.length));
+  put("hud-faces", ft.length ? "Faces  " + ft.join("  ") : "", "", "hint");
+  /* weapons */
+  var wc = weaponCounts(t.weapons);
+  put("hud-preset", (t.weapons && t.weapons.preset) || DASH, "", "mfd-v sm");
+  put("hud-ready", wc ? wc.ready + " of " + wc.total : DASH);
+  put("hud-decoy", fmtNum(s["weapons.countermeasures.decoy"]));
+  put("hud-noise", fmtNum(s["weapons.countermeasures.noise"]));
+  put("hud-crime", fmtNum(t.crimestat), t.crimestat > 0 ? "bad"
+      : u("crimestat"));
+  for (i = 0; i < HUD_ANN.length; i++) {
+    info = annInfo(s["vehicle.annunciators." + HUD_ANN[i][0]]);
+    put("hud-ann-" + HUD_ANN[i][0], HUD_ANN[i][1] + " " + info.text,
+        info.cls, "chip");
+  }
+  for (i = 0; i < HUD_AIDS.length; i++) {
+    info = aidInfo(s["vehicle.ifcs." + HUD_AIDS[i][0]]);
+    put("hud-aid-" + HUD_AIDS[i][0], HUD_AIDS[i][1] + " " + info.text,
+        info.cls, "chip");
+  }
+  show("hud-unsure", anyUnsure);
+}
+
+/* ---- Mining page ---- */
+var markers = null;          // null until the bridge has answered
+var markersRev = null;
+var findsHereOnly = false;
+var findPlace = null;        // where "Save here" would save
+var headsKey = "", findsKey = "";
+function renderMining() {
+  var t = pageFrame("mn-conn");
+  applyQuick("mn-quick");
+  var s = (t && t.states) || {}, f = (t && t.flight) || {};
+  var nav = (t && t.nav) || {};
+  function u(key) { return isUnsure(t, key) ? "unsure" : ""; }
+  t = t || {};
+  var mode = s["actor.operator_mode"];
+  put("mn-mode", mode ? mode.replace(/_/g, " ") : DASH,
+      mode === "MINING" ? "good" : "");
+  var wp = s["vehicle.power.weapons"];
+  put("mn-wpow", typeof wp !== "boolean" ? DASH : (wp ? "ON" : "OFF"),
+      wp ? "good" : "");
+  put("mn-preset", (t.weapons && t.weapons.preset) || DASH, "", "mfd-v sm");
+  renderHeads(t.weapons);
+  var here = placeFromNav(nav);
+  put("mn-loc", here ? here.label : DASH, "", "mfd-v sm");
+  put("mn-arm", nav.location ? (nav.location.armistice ? "YES" : "NO") : DASH);
+  put("mn-radar", fmtMetres(f.radar_altitude_m), u("radar_altitude_m"));
+  put("mn-vs", fmtSigned(f.vertical_speed_ms, 0, " m/s"),
+      u("vertical_speed_ms"));
+  put("mn-speed", fmtNum(t.speed_ms, 0, " m/s"), u("speed_ms"));
+  show("mn-scale", isScaleGuess(t, "shield_pct") ||
+    isScaleGuess(t, "fuel_pct"));
+  put("mn-shields", fmtPct(t.shield_pct, isScaleGuess(t, "shield_pct")),
+      levelClass(t.shield_pct, isUnsure(t, "shield_pct")) + " " +
+      u("shield_pct"));
+  put("mn-fuel", fmtPct(t.fuel_pct, isScaleGuess(t, "fuel_pct")),
+      levelClass(t.fuel_pct, isUnsure(t, "fuel_pct")) + " " + u("fuel_pct"));
+  findPlace = here;
+  updateFindForm();
+  if (isNum(t.markers_rev) && t.markers_rev !== markersRev) {
+    markersRev = t.markers_rev;
+    loadFinds();
+  }
+  renderFinds();
+}
+function renderHeads(weapons) {
+  var items = (weapons && weapons.items) || [];
+  var key = JSON.stringify(items);
+  if (key === headsKey) return;
+  headsKey = key;
+  var h = "";
+  for (var i = 0; i < items.length; i++)
+    h += '<div class="mfd-row"><span class="mfd-k">' +
+      esc(items[i].name || "HARDPOINT " + (i + 1)) +
+      '</span><span class="mfd-v sm' + (items[i].ready ? " good" : "") +
+      '">' + (items[i].powered ? "POWERED" : "NO POWER") + " &middot; " +
+      (items[i].ready ? "READY" : "NOT READY") + "</span></div>";
+  document.getElementById("mn-heads").innerHTML = h
+    ? h + '<div class="hint">Every hardpoint the game lists. It ' +
+      "doesn&rsquo;t say which ones are mining lasers.</div>"
+    : '<div class="hint">The game isn&rsquo;t listing any hardpoints.</div>';
+}
+function updateFindForm() {
+  var res = document.getElementById("find-res").value.replace(/\s/g, "");
+  var scu = parseScu(document.getElementById("find-scu").value);
+  var why = !findPlace ? "The game isn’t reporting a location, so there " +
+      "is nowhere to pin this yet."
+    : (scu !== null && !isNum(scu)) ? "SCU needs to be a number."
+    : !findPlace.zone ? "Saves to " + findPlace.label + " as a whole: the " +
+      "game isn’t naming a closer place, so it gets no pin on the star map."
+    : "Saves to " + findPlace.label + ". Shows on the star map too.";
+  put("find-where", why, "", "hint");
+  document.getElementById("find-save").disabled =
+    !(res && findPlace && (scu === null || isNum(scu)));
+}
+document.getElementById("find-res").oninput = updateFindForm;
+document.getElementById("find-scu").oninput = updateFindForm;
+document.getElementById("find-save").onclick = function () {
+  if (!findPlace) return;
+  var body = { kind: "mining", system: findPlace.system,
+    body: findPlace.body, zone: findPlace.zone,
+    resource: document.getElementById("find-res").value,
+    note: document.getElementById("find-note").value };
+  var scu = parseScu(document.getElementById("find-scu").value);
+  if (isNum(scu)) body.scu = scu;
+  post("/api/markers", body, function (status, data) {
+    if (status !== 200 || !data || !data.markers) {
+      toast("&#10007; Couldn&rsquo;t save that find" +
+        (data && data.error ? ": " + esc(data.error) : ""), true);
+      return;
+    }
+    markers = data.markers;
+    document.getElementById("find-res").value = "";
+    document.getElementById("find-scu").value = "";
+    document.getElementById("find-note").value = "";
+    updateFindForm();
+    renderFinds();
+    toast("&#10003; Find saved");
+  });
+};
+document.getElementById("findScope").onclick = function () {
+  findsHereOnly = !findsHereOnly;
+  this.innerHTML = findsHereOnly ? "Show every place" : "Show this place only";
+  renderFinds();
+};
+function loadFinds() {
+  getJSON("/api/markers", function (status, data) {
+    if (status !== 200 || !data || !data.markers) {
+      markersRev = null;   /* ask again on the next frame */
+      put("find-error", data && data.error ? data.error
+        : "Could not load saved finds. Please try again.", "", "hint");
+      return;
+    }
+    put("find-error", "", "", "hint");
+    markers = data.markers;
+    renderFinds();
+  });
+}
+function renderFinds() {
+  var finds = miningFinds(markers, findPlace, findsHereOnly);
+  var key = JSON.stringify([markers === null, findsHereOnly, finds]);
+  if (key === findsKey) return;
+  findsKey = key;
+  var tot = findTotals(finds), tt = [], i;
+  for (i = 0; i < tot.length; i++)
+    tt.push(tot[i].resource + ": " +
+      (tot[i].finds > tot[i].noAmount ? tot[i].scu + " SCU" : "no amount") +
+      (tot[i].noAmount && tot[i].finds > tot[i].noAmount
+        ? " + " + tot[i].noAmount + " without an amount" : ""));
+  document.getElementById("find-totals").textContent = tt.length
+    ? "As you logged it — " + tt.join(" · ") : "";
+  var box = document.getElementById("find-list");
+  box.innerHTML = "";
+  if (!finds.length)
+    box.innerHTML = '<div class="hint">' + (markers === null
+      ? "Loading&hellip;" : findsHereOnly
+        ? "Nothing logged at this place." : "Nothing logged yet.") + "</div>";
+  for (i = 0; i < finds.length; i++) addFindRow(box, finds[i]);
+}
+function addFindRow(box, mk) {
+  var row = document.createElement("div"), where = [];
+  var parts = [mk.system, mk.body, mk.zone];
+  for (var i = 0; i < parts.length; i++)
+    if (parts[i] && where.indexOf(parts[i]) < 0) where.push(parts[i]);
+  row.className = "find-row";
+  row.innerHTML = '<span class="acts">' +
+    '<button type="button" class="ship-btn">Show on map</button>' +
+    '<button type="button" class="ship-btn danger">Delete</button></span>' +
+    '<div class="nm">' + esc(mk.resource || mk.name) +
+    (isNum(mk.scu) ? " &middot; " + mk.scu + " SCU" : "") + "</div>" +
+    '<div class="hint">' + esc(where.join(" › ")) +
+    (mk.created ? " &middot; " +
+      esc(new Date(mk.created * 1000).toLocaleString()) : "") + "</div>" +
+    (mk.note ? '<div class="hint">' + esc(mk.note) + "</div>" : "");
+  var btns = row.getElementsByTagName("button");
+  btns[0].onclick = function () {
+    var place = mk.zone || mk.body || mk.system;
+    post("/api/map-focus", { placeName: place }, function (status) {
+      toast(status === 200 ? "Star map flying to " + esc(place)
+        : "&#10007; The bridge didn&rsquo;t answer", status !== 200);
+    });
+  };
+  btns[1].onclick = function () {
+    if (!confirm("Delete this " + (mk.resource || mk.name) + " find?")) return;
+    post("/api/markers", { action: "delete", id: mk.id },
+      function (status, data) {
+        if (status === 200 && data && data.markers) {
+          markers = data.markers;
+          renderFinds();
+        } else toast("&#10007; Couldn&rsquo;t delete that find", true);
+      });
+  };
+  box.appendChild(row);
+}
+
+/* ---- open Mining when the game enters mining mode (opt-in) ---- */
+var AUTO_MINING_KEY = "scPanelAutoMining";
+var autoMining = false, autoPrevMode = null, autoBack = null;
+try { autoMining = localStorage.getItem(AUTO_MINING_KEY) === "1"; } catch (e) {}
+document.getElementById("opt-automining").checked = autoMining;
+document.getElementById("opt-automining").onchange = function () {
+  autoMining = this.checked;
+  autoBack = null;
+  try { localStorage.setItem(AUTO_MINING_KEY, autoMining ? "1" : "0"); } catch (e) {}
+};
+function followOperatorMode(frame) {
+  var mode = (frame.states && frame.states["actor.operator_mode"]) || null;
+  if (autoMining && !editMode) {
+    var next = autoMiningTab(autoPrevMode, mode, currentTab, autoBack);
+    autoBack = next.back;
+    if (next.tab !== currentTab) switchTab(next.tab);
+  }
+  autoPrevMode = mode;
+}
 
 /* ================= telemetry stream (SSE) ================= */
 function startStream() {
@@ -2602,20 +3457,30 @@ document.addEventListener("visibilitychange", function () {
   docHidden = document.hidden;
   if (!docHidden && lastFrame) handleFrame(lastFrame);
 });
+/* Status strip and top-bar numbers. null = nothing current to show. */
+function renderStrip(t) {
+  t = t || {};
+  put("s-ship", t.ship || DASH, "", "v sm");
+  put("s-speed", fmtNum(t.speed_ms), "", "s");
+  put("s-quantum", t.quantum || DASH,
+      t.quantum === "In Quantum" || t.quantum === "Spooling"
+        ? "q-active" : "", "v sm");
+  put("s-fuel", fmtNum(t.fuel_pct, 1), "", "s");
+  put("s-fuel-u", pctUnit(t, "fuel_pct", t.fuel_pct), "", "unit");
+  put("s-shield", fmtNum(t.shield_pct), "", "s");
+  put("s-shield-u", pctUnit(t, "shield_pct", t.shield_pct), "", "unit");
+  show("s-scale", isScaleGuess(t, "fuel_pct") ||
+    isScaleGuess(t, "shield_pct"));
+  put("s-crime", fmtNum(t.crimestat), "", "v");
+  put("s-fps", fmtNum(t.fps), "", "s");
+  put("s-ping", fmtNum(t.ping_ms), "", "s");
+  put("barStats", fmtNum(t.fps) + " fps · " + fmtNum(t.ping_ms) + " ms",
+      "", "s");
+}
 function handleFrame(t) {
-    document.getElementById("s-ship").innerHTML = esc(t.ship);
-    document.getElementById("s-speed").innerHTML = Math.round(t.speed_ms);
-    var q = document.getElementById("s-quantum");
-    q.innerHTML = esc(t.quantum);
-    q.className = "v" + (t.quantum === "In Quantum" || t.quantum === "Spooling" ? " q-active" : "");
-    document.getElementById("s-fuel").innerHTML = t.fuel_pct;
-    document.getElementById("s-shield").innerHTML = t.shield_pct;
-    document.getElementById("s-crime").innerHTML = t.crimestat;
-    document.getElementById("s-fps").innerHTML = t.fps;
-    document.getElementById("s-ping").innerHTML = t.ping_ms;
+    renderStrip(t);
     document.getElementById("barShip").innerHTML = esc(t.ship);
-    document.getElementById("barStats").innerHTML =
-      t.fps + " fps &middot; " + t.ping_ms + " ms";
+    followOperatorMode(t);
     if (t.conn_state) setConnState(t.conn_state);
     if (t.ship_key) markShip(t.ship_key);
     /* Layout changed on another screen? Reload it. Skipped while our
@@ -2639,8 +3504,7 @@ function handleFrame(t) {
         renderDrawerProfiles();
       }
     }
-    if (currentTab !== "mfd") applyStates();
-    if (mfdOpen) renderMfd();
+    renderPage();
 }
 
 window.addEventListener("resize", function () {
@@ -2650,6 +3514,8 @@ window.addEventListener("load", positionTabHighlight);
 
 /* ================= boot ================= */
 markShip("galaxy");
+buildHud();
+if (tabFromHash()) switchTab(tabFromHash());
 loadHiddenSections();
 loadLayout();
 loadActions();

@@ -1,0 +1,12 @@
+# Keep local settings and runtime state out of the build context.
+# Every .env variant, at any depth. (docker compose still reads the
+# .env next to docker-compose.yml itself, on the host.)
+**/.env*
+.git
+**/__pycache__
+**/connection.json
+**/layout.json
+**/markers.json
+**/learned_places.json
+**/qtnames.json
+**/*.bak-*

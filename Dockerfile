@@ -12,6 +12,8 @@ COPY panel/data/places.json /app/data/places.json
 COPY panel/theme.css /app/theme.css
 COPY panel/vendor/leaflet/leaflet.js /app/vendor/leaflet/leaflet.js
 COPY panel/vendor/leaflet/leaflet.css /app/vendor/leaflet/leaflet.css
+# Leaflet's own licence travels with its code (not served).
+COPY panel/vendor/leaflet/LICENSE /app/vendor/leaflet/LICENSE
 
 EXPOSE 8420
 CMD ["python3", "/app/server.py"]

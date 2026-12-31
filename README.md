@@ -22,7 +22,11 @@ bridge/proto/        the game's telemetry .proto files (vendored; extracted
                      from the game client by Sokren's sc-telemetry-deck —
                      the schema is CIG's and may change with any patch)
 bridge/gen/          Python stubs generated from bridge/proto (do not edit)
-panel/index.html     single-file panel UI (no build step, old-Safari friendly)
+panel/index.html     single-file panel UI (no build step, old-Safari friendly):
+                     Controls, HUD, Mining and MFD tabs
+panel/map.html       star map
+bridge/test_*.py, panel/tests/  tests (never served, not in the image)
+TODO.md              remaining work, known gaps, how to resume
 ```
 
 ## Run it
@@ -61,14 +65,88 @@ Docker needing to be running on the gaming PC first.
 
 The only place the host choice matters is live mode — see below.
 
+### Bridge on the Mac mini, screens on the gaming PC
+
+> **Untested.** This is the intended setup, but it has not been run on a
+> Mac or with the live game. See `TODO.md` for what is left to check.
+
+```
+gaming PC                                Mac mini
+  Star Citizen (telemetry, TCP 2942) <---  bridge container (port 8420)
+  browser windows                    --->  pages, telemetry, button presses
+  log_agent.py (optional)            --->  Game.log lines
+```
+
+| Runs in Docker | Runs on the host |
+| --- | --- |
+| The bridge: pages, telemetry stream, map data, saved settings | The game, the browsers, and `log_agent.py` (it reads a file in the game's folder) |
+
+Open one browser window per screen on the gaming PC:
+`http://<mac-ip>:8420/#hud`, `/#mining`, `/#mfd`, `/#controls` and `/map`.
+
+- **About five windows per browser.** Each holds a connection open, and
+  browsers allow about six to one address. A sixth window can leave
+  button presses waiting. The iPad has its own allowance.
+- **Telemetry leaves the gaming PC in this setup**, along with the
+  passphrase. The game's service does not encrypt either, and the
+  bridge's own pages are plain HTTP with no login: anyone who can reach
+  port 8420 can see the panel and press its buttons. Use a home network
+  you trust and never forward these ports to the internet.
+- This is off until you turn it on: allow network connections in the
+  game, open TCP 2942 on the gaming PC, and connect from the panel.
+- **CIG's terms:** how they treat sending telemetry from the PC to a Mac
+  is unresolved. This project makes no claim either way.
+- On the Mac, Docker Desktop has to be running, and the Mac awake, for
+  the screens to work.
+
+## HUD and Mining
+
+**HUD** shows heading, speed, altitude, vertical speed, G, quantum
+progress, fuel, boost, hull, shields, weapon readiness, warning lights
+and flight aids, with quick buttons for common flight actions.
+
+**Mining** shows operator mode, hardpoints, location and altitude, with
+buttons for mining mode, laser type and consumables. **Log a find**
+saves a resource, an optional SCU amount and a note at your current
+place. Finds stay on your bridge until you delete them and appear on the
+star map. A setting in the ⚙ drawer opens Mining when the game enters
+mining mode and goes back afterwards. It only changes the page; nothing
+is ever pressed for you.
+
+What the readings mean:
+
+- **—** the game isn't reporting it, or data has stopped arriving. After
+  2.5 seconds without data the badge says NO DATA.
+- **%?** unverified. The game doesn't document the scale of its fuel,
+  hull, shield and boost readings, so the number could be wrong. Check
+  the cockpit. The MFD tab and the Controls status strip use the same
+  mark.
+- **0 with a dotted line** the game may have sent 0 or nothing at all. Its format
+  can't tell those apart for some numbers (the bridge lists them in
+  `zero_or_unset`).
+
+The game's telemetry has no pitch or roll, targets, rock mass,
+resistance or composition, laser charge, or cargo fill, so no page
+shows them.
+
 ## How mock mode works
+
+For a strictly mock-only run, explicitly set `BRIDGE_MOCK_ONLY=true` in
+the bridge process/container environment. It blocks saved auto-connect,
+manual connection requests and live action transport. Connection-setting
+requests return an error without changing saved settings; mock actions
+still work. The guard is off by default. `MOCK_MODE=true` alone is only a
+startup default and can be overridden by saved connection intent.
+For Compose, the guard must be passed into the service's `environment`
+(for example, through a temporary rollout override); setting a shell
+variable alone does not add it to the container.
 
 `MOCK_MODE=true` is set in `docker-compose.yml`. In mock mode the bridge:
 
 - Streams fake telemetry over Server-Sent Events at ~5 updates/sec
   (`GET /api/telemetry`): ship name, speed, quantum state (it spools, jumps
   and cools down on a loose cycle), fuel %, shield %, CrimeStat, FPS, ping.
-- Serves a representative list of ~24 triggerable actions grouped into
+- Serves a representative list of 29 triggerable actions grouped into
   Flight / Systems / Mining / Cargo-Doors (`GET /api/actions`).
 - Acknowledges button presses without touching the game
   (`POST /api/trigger {"id": "..."}`), logs them to the bridge console, and
@@ -207,6 +285,12 @@ The star map lives at `/map` (open it in Chrome on the gaming PC).
   anything it can't place is listed under "Unknown places". **Plan
   stops** orders them by the fewest route steps and numbers them on
   the map.
+- **Find a place.** Search by name or by a resource you logged, or pick a
+  service above the map ("mining sale"). Results are ordered by fewest
+  route steps, not distance: the feed has no coordinates. Services come
+  from `places.json`, so they are only as complete as that list.
+- **Mining finds** show as green rings. A find saved while the game named
+  only the system appears in the list but has no pin.
 - **Danger flags.** **Flag danger here** (on the selected place, or
   on NAVIGATION for where you are) saves a pirates, interdiction or
   other flag. Flags are yours only, kept on your bridge, and drop off
@@ -260,3 +344,16 @@ reference to a game action plus an optional **state binding**.
   so all of this is testable without the game.
 
 Design and rationale: `docs/panel-layout-strategy.md`.
+
+## Tests
+
+No game, network or extra packages needed:
+
+```bash
+python3 -m unittest bridge/test_server.py bridge/test_gamelog.py
+node --expose-internals --test panel/tests/panel.test.js
+```
+
+Without protobuf installed, two tests of real wire behaviour are skipped
+and the rest use stand-in messages. Install `bridge/requirements.txt` to
+run them all.

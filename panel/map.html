@@ -520,6 +520,24 @@
     transform: rotate(45deg);
     box-shadow: 0 0 6px rgba(255, 215, 106, 0.55);
   }
+  /* mining finds: a ring, so they don't read as a parked-here pin */
+  .mn-ring {
+    position: absolute; left: -7px; top: -7px; width: 9px; height: 9px;
+    border: 2px solid #4ade80; border: 2px solid var(--success);
+    border-radius: 50%; background: rgba(5, 10, 16, 0.85);
+  }
+  .mk-label.mining { color: #4ade80; color: var(--success); }
+  .marker-row.mining .mname { color: #4ade80; color: var(--success); }
+  /* FIND A PLACE results */
+  #fd-list button {
+    display: block; width: 100%; box-sizing: border-box;
+    min-height: 44px; padding: 7px 4px; text-align: left;
+    font: inherit; cursor: pointer; background: none; border: 0;
+    border-top: 1px solid #1c3448;
+    border-top: 1px solid var(--border-subtle);
+    color: #eaf7ff; color: var(--text-primary);
+  }
+  #fd-list .fd-steps { float: right; margin-left: 8px; }
   /* the only two animations on this page: the here pulse and the
      route dash. Both pause while the window is hidden. */
   .here-pulse {
@@ -678,6 +696,14 @@
       </div>
     </div>
     <div class="card">
+      <h2>FIND A PLACE</h2>
+      <div class="mkadd">
+        <input id="fd-text" type="text" autocomplete="off" aria-label="Place name, or something you mined" placeholder="Place, or something you mined">
+      </div>
+      <div id="fd-note" class="note"></div>
+      <div id="fd-list"></div>
+    </div>
+    <div class="card">
       <h2>NAVIGATION</h2>
       <div class="row"><span class="k">LOCATION</span><span class="v sm" id="nav-loc">—</span></div>
       <div class="row"><span class="k">JURISDICTION</span><span class="v sm" id="nav-jur">—</span></div>
@@ -709,6 +735,7 @@
         <input id="marker-name" type="text" placeholder="Name this place (optional)">
         <button type="button" id="marker-add">Mark</button>
       </div>
+      <div id="marker-error" class="note" role="status"></div>
       <div id="marker-list"></div>
       <div class="note">Markers pin to the place you are at — the feed names places but gives no coordinates.</div>
     </div>
@@ -1328,6 +1355,7 @@ function buildGalaxy() {
 }
 var galaxyDynKey = "";
 function buildGalaxyDyn(shipSystemId) {
+  if (streamStale()) shipSystemId = null;
   var key = shipSystemId || "-";
   if (key === galaxyDynKey) return;
   galaxyDynKey = key;
@@ -1562,6 +1590,7 @@ function hereLatLng(info) {
   return ll;
 }
 function refreshDyn() {
+  if (expireMapTelemetry()) return;
   if (!lastInfo) return;
   buildDyn(lastInfo);
 }
@@ -1585,6 +1614,7 @@ function jumpProgress(info) {
    origin — no marker and no line, just the destination ring
    and an "In space" label. */
 function shipPos(info) {
+  if (streamStale()) return null;
   if (info.herePlace) {
     var ll = hereLatLng(info);
     return ll ? { ll: ll, mode: "place" } : null;
@@ -1728,7 +1758,9 @@ function renderMarkerLayer() {
   markersKey = key;
   markerLayer.clearLayers();
   mapMarkers.forEach(function (mk, n) {
-    if (mk.system && mapNorm(mk.system) !== view.systemId) return;
+    /* the feed says "Nyx System", the chart says "nyx" */
+    if (mk.system && systemIdFromName(mk.system) !== view.systemId)
+      return;
     if (isDanger(mk) && dangerMinutes(mk) <= 0) return;
     var b = markerPlace(mk);
     if (!b || !PLACE_LL[b.id]) return;
@@ -1759,13 +1791,16 @@ function renderMarkerLayer() {
     markerLayer.addLayer(L.marker(off, {
       interactive: false,
       icon: L.divIcon({ className: "mk-wrap",
-                        html: '<span class="mk-diamond"></span>',
+                        html: isMining(mk)
+                          ? '<span class="mn-ring"></span>'
+                          : '<span class="mk-diamond"></span>',
                         iconSize: [0, 0] })
     }));
     markerLayer.addLayer(L.marker(off, {
       interactive: false,
-      icon: L.divIcon({ className: "mk-label",
-                        html: esc(mk.name), iconSize: [0, 0] })
+      icon: L.divIcon({ className: "mk-label" +
+                          (isMining(mk) ? " mining" : ""),
+                        html: esc(markerTitle(mk)), iconSize: [0, 0] })
     }));
   });
 }
@@ -1774,6 +1809,13 @@ function renderMarkerLayer() {
 var DANGER_LABELS = { pirates: "Pirates",
                       interdiction: "Interdiction", other: "Danger" };
 function isDanger(mk) { return !!mk && mk.kind === "danger"; }
+/* Finds logged on the panel's MINING page. */
+function isMining(mk) { return !!mk && mk.kind === "mining"; }
+function markerTitle(mk) {
+  if (!isMining(mk)) return mk.name;
+  return (mk.resource || mk.name) +
+    (typeof mk.scu === "number" ? " · " + mk.scu + " SCU" : "");
+}
 function dangerMinutes(mk) {
   if (!mk.expiresAt) return 0;
   return Math.max(0, Math.ceil((mk.expiresAt * 1000 - Date.now()) /
@@ -1823,6 +1865,7 @@ function renderMarkerList() {
     var row = document.createElement("div");
     var mp = markerPlace(mk);
     row.className = "marker-row" + (isDanger(mk) ? " danger" : "") +
+      (isMining(mk) ? " mining" : "") +
       (mp && typeof mapSel !== "undefined" &&
        mapSel.placeId === mp.id ? " sel" : "");
     row.addEventListener("click", function () {
@@ -1847,7 +1890,7 @@ function renderMarkerList() {
     nm.textContent = isDanger(mk)
       ? "⚠ " + dangerLabel(mk) + " · " + dangerMinutes(mk) +
         " min left"
-      : mk.name;
+      : markerTitle(mk);
     var wh = document.createElement("span");
     wh.className = "mwhere";
     wh.textContent = parts.join(" › ");
@@ -1882,18 +1925,31 @@ function xhrJSON(method, url, body, cb) {
 function loadMarkers() {
   xhrJSON("GET", "/api/markers", null, function (status, data) {
     if (status === 200 && data && data.markers) {
+      setText("marker-error", "");
       mapMarkers = data.markers;
       renderMarkerLayer();
       renderMarkerList();
       if (typeof renderSelCard === "function") renderSelCard();
+      if (typeof renderFind === "function") renderFind();
+    } else {
+      lastMarkersRev = null;  /* ask again on the next frame */
+      setText("marker-error", data && data.error ? data.error
+        : "Could not load saved markers. Please try again.");
     }
   });
+}
+var lastMarkersRev = null;
+function markerWriteOK(status, data) {
+  if (status === 200 && data && data.ok && data.markers) return true;
+  alert(data && data.error ? data.error
+    : "Could not save the marker change. Please try again.");
+  return false;
 }
 function deleteMarker(id) {
   xhrJSON("POST", "/api/markers",
     { action: "delete", id: id },
     function (status, data) {
-      if (status === 200 && data && data.markers) {
+      if (markerWriteOK(status, data)) {
         mapMarkers = data.markers;
         markersKey = "";
         renderMarkerLayer();
@@ -1904,6 +1960,7 @@ function deleteMarker(id) {
 }
 document.getElementById("marker-add").addEventListener("click",
   function () {
+    if (streamStale()) return;
     var info = lastInfo;
     if (!info || !info.loc || !info.loc.hierarchy ||
         !info.loc.hierarchy.length) return;
@@ -1920,7 +1977,7 @@ document.getElementById("marker-add").addEventListener("click",
       zone: names[names.length - 1] || "",
       note: ""
     }, function (status, data) {
-      if (status === 200 && data && data.markers) {
+      if (markerWriteOK(status, data)) {
         mapMarkers = data.markers;
         input.value = "";
         markersKey = "";
@@ -2220,15 +2277,18 @@ function renderSelCard() {
       var doneIdx = routeDoneIndex();
       if (!route.steps.length) {
         var li0 = document.createElement("li");
-        li0.textContent = "You are already here";
-        li0.className = "done";
+        var atTarget = !streamStale() && lastInfo && lastInfo.herePlace &&
+          lastInfo.herePlace.id === route.targetId;
+        li0.textContent = atTarget ? "You are already here"
+          : "Saved destination — current arrival unconfirmed";
+        li0.className = atTarget ? "done" : "";
         rlist.appendChild(li0);
       }
       for (var ri = 0; ri < route.steps.length; ri++) {
         var li = document.createElement("li");
         li.textContent = route.steps[ri].label;
         if (ri <= doneIdx) li.className = "done";
-        else if (ri === doneIdx + 1) li.className = "current";
+        else if (!streamStale() && ri === doneIdx + 1) li.className = "current";
         var dz = route.steps[ri].start ? [] :
           activeDangerAt(PLACE_BY_ID[route.steps[ri].placeId]);
         if (dz.length) {
@@ -2258,7 +2318,7 @@ function renderSelCard() {
     markBtn.textContent = "Pick a planet or station";
     if (routeBtn) routeBtn.textContent = "Pick a planet or station";
   }
-  if (lastInfo) {
+  if (lastInfo && !streamStale()) {
     if (place && lastInfo.herePlace &&
         lastInfo.herePlace.id === place.id)
       flagsEl.innerHTML +=
@@ -2275,10 +2335,10 @@ function renderSelCard() {
   for (var i = 0; i < mapMarkers.length; i++) {
     var mp = markerPlace(mapMarkers[i]);
     if (place && mp && mp.id === place.id)
-      here.push(mapMarkers[i].name);
+      here.push(markerTitle(mapMarkers[i]));
     else if (!place && sys && mapMarkers[i].system &&
-             mapNorm(mapMarkers[i].system) === sys.id)
-      here.push(mapMarkers[i].name);
+             systemIdFromName(mapMarkers[i].system) === sys.id)
+      here.push(markerTitle(mapMarkers[i]));
   }
   if (here.length)
     mkEl.textContent = "Markers here: " + here.join(", ");
@@ -2419,10 +2479,12 @@ function loadLearned() {
 }
 /* ---- danger flags ---- */
 var dangerTarget = null;
-function openDangerForm(place) {
+var dangerFromTelemetry = false;
+function openDangerForm(place, fromTelemetry) {
   var form = document.getElementById("danger-form");
   if (!place) { form.style.display = "none"; return; }
   dangerTarget = place;
+  dangerFromTelemetry = !!fromTelemetry;
   document.getElementById("dg-where").textContent =
     "Flag danger at " + place.name;
   document.getElementById("dg-note").value = "";
@@ -2436,13 +2498,14 @@ document.getElementById("sel-danger").addEventListener("click",
   });
 document.getElementById("nav-danger").addEventListener("click",
   function () {
+    if (streamStale()) return;
     var place = lastInfo && lastInfo.herePlace ? lastInfo.herePlace
       : (lastBody && lastInfo &&
          systemOfPlace(lastBody) === lastInfo.systemId ? lastBody
                                                        : null);
     if (!place) return;
     selectPlace(place.id, "panel");
-    openDangerForm(place);
+    openDangerForm(place, true);
   });
 document.getElementById("dg-cancel").addEventListener("click",
   function () {
@@ -2451,6 +2514,7 @@ document.getElementById("dg-cancel").addEventListener("click",
   });
 document.getElementById("dg-save").addEventListener("click",
   function () {
+    if (dangerFromTelemetry && streamStale()) return;
     var place = dangerTarget;
     if (!place) return;
     var dtype = document.getElementById("dg-type").value;
@@ -2466,7 +2530,7 @@ document.getElementById("dg-save").addEventListener("click",
       zone: place.name,
       note: document.getElementById("dg-note").value
     }, function (status, data) {
-      if (status === 200 && data && data.markers) {
+      if (markerWriteOK(status, data)) {
         mapMarkers = data.markers;
         markersKey = "";
         renderMarkerLayer();
@@ -2540,6 +2604,7 @@ function buildFilterBar() {
         serviceFilter = svc;
         buildFilterBar();
         applyServiceFilter();
+        renderFind();
       });
       bar.appendChild(b);
     })(defs[i]);
@@ -2618,7 +2683,7 @@ function approachSteps(steps, target, herePlace) {
                label: "Travel to " + target.name });
 }
 function computeRoute(target) {
-  var info = lastInfo;
+  var info = streamStale() ? null : lastInfo;
   return computeRouteFrom(info ? info.herePlace : null,
                           info ? info.systemId : null, target);
 }
@@ -2652,7 +2717,7 @@ function computeRouteFrom(here, hereSys, target) {
   return { targetId: target.id, sysPath: path, steps: steps };
 }
 function routeDoneIndex() {
-  if (!route || !lastInfo || !lastInfo.herePlace) return -1;
+  if (streamStale() || !route || !lastInfo || !lastInfo.herePlace) return -1;
   var here = lastInfo.herePlace;
   var done = -1;
   for (var i = 0; i < route.steps.length; i++) {
@@ -2725,7 +2790,105 @@ document.getElementById("sel-route").addEventListener("click",
 document.getElementById("route-clear").addEventListener("click",
   function () { setRoute(null); });
 
+/* ================= find a place ================================ */
+/* Text (a name, an alias, or a resource logged there on the MINING
+   page) and the service filter narrow the same list. A find saved
+   with only a system has no place to match. Nearest means fewest
+   route steps: the feed gives no coordinates, so there are no
+   distances to sort by. */
+var FIND_MAX = 12;
+function placeHasFind(place, n) {
+  for (var i = 0; i < mapMarkers.length; i++) {
+    if (!isMining(mapMarkers[i])) continue;
+    if (mapNorm(mapMarkers[i].resource || mapMarkers[i].name)
+          .indexOf(n) < 0) continue;
+    var mp = markerPlace(mapMarkers[i]);
+    if (mp && mp.id === place.id) return true;
+  }
+  return false;
+}
+function placeFits(place, n, svc) {
+  if (svc && !(place.services && place.services.indexOf(svc) >= 0))
+    return false;
+  if (!n || mapNorm(place.name).indexOf(n) >= 0) return true;
+  for (var i = 0; place.aliases && i < place.aliases.length; i++)
+    if (place.aliases[i].indexOf(n) >= 0) return true;
+  return placeHasFind(place, n);
+}
+function findPlaces(text, svc) {
+  var n = mapNorm(text), out = [], here = null, hereSys = null;
+  if (lastInfo && lastInfo.loc && !streamStale()) {
+    hereSys = lastInfo.systemId;
+    here = lastInfo.herePlace ||
+      (lastBody && systemOfPlace(lastBody) === hereSys ? lastBody : null);
+  }
+  for (var i = 0; i < MAP_UNIVERSE.places.length; i++) {
+    var p = MAP_UNIVERSE.places[i];
+    if (!placeFits(p, n, svc)) continue;
+    var r = hereSys ? computeRouteFrom(here, hereSys, p) : null;
+    out.push({ place: p, steps: !r ? null : r.steps.filter(
+      function (s) { return !s.start; }).length });
+  }
+  out.sort(function (a, b) {
+    if (a.steps !== b.steps && a.steps !== null && b.steps !== null)
+      return a.steps - b.steps;
+    return a.place.name < b.place.name ? -1 : 1;
+  });
+  return out;
+}
+function renderFind() {
+  var text = document.getElementById("fd-text").value;
+  var list = document.getElementById("fd-list");
+  list.innerHTML = "";
+  if (!mapNorm(text) && !serviceFilter) {
+    setText("fd-note", "Type a name or a resource you logged, or pick " +
+      "a service above the map.");
+    return;
+  }
+  var hits = findPlaces(text, serviceFilter);
+  var what = serviceFilter ? "Service: " + serviceFilter + ". " : "";
+  setText("fd-note", what + (!hits.length ? "Nothing on this chart matches."
+    : (hits[0].steps === null
+        ? "Alphabetical: the game isn't reporting where you are."
+        : "Fewest route steps first, not distance.") +
+      (hits.length > FIND_MAX
+        ? " First " + FIND_MAX + " of " + hits.length + "." : "")));
+  hits.slice(0, FIND_MAX).forEach(function (hit) {
+    var b = document.createElement("button");
+    var sys = SYSTEM_BY_ID[systemOfPlace(hit.place)];
+    b.type = "button";
+    b.innerHTML = (hit.steps === null ? ""
+      : '<span class="fd-steps note">' + (hit.steps === 0 ? "here"
+          : hit.steps + (hit.steps === 1 ? " step" : " steps")) +
+        "</span>") + esc(hit.place.name) +
+      '<div class="note">' + esc((TYPE_LABELS[hit.place.type] ||
+        hit.place.type) + (sys ? " · " + sys.name : "")) + "</div>";
+    b.addEventListener("click", function () {
+      selectPlace(hit.place.id, "list");
+    });
+    list.appendChild(b);
+  });
+}
+document.getElementById("fd-text").addEventListener("input", renderFind);
+
 /* ================= contracts =================================== */
+/* Giver, objectives done and time left, as far as the game says. */
+function contractProgress(fc) {
+  var out = [];
+  if (fc.giver) out.push(fc.giver);
+  if (fc.total > 0) out.push((fc.completed || 0) + " of " + fc.total +
+    " objectives done");
+  if (fc.ends_at_ms > 0) {
+    var min = Math.ceil((fc.ends_at_ms - Date.now()) / 60000);
+    out.push(min <= 0 ? "time is up" : min < 60 ? min + " min left"
+      : Math.floor(min / 60) + " h " + (min % 60) + " min left");
+  }
+  return out.join(" · ");
+}
+setInterval(function () {
+  if (!document.hidden && lastInfo && lastInfo.contract)
+    renderContracts();
+}, 15000);
 /* Active contracts come from the Game.log events (accepted,
    objective, completed / failed) plus the feed's nav.contract.
    Each objective's text is scanned for a known place name; the
@@ -2773,7 +2936,7 @@ function buildContracts() {
           ? "done" : "failed";
     }
   }
-  var fc = lastInfo && lastInfo.contract;
+  var fc = !streamStale() && lastInfo && lastInfo.contract;
   if (fc && fc.title) {
     var fcC = open(fc.title);
     if (!fcC) {
@@ -2781,6 +2944,7 @@ function buildContracts() {
       list.push(fcC);
     }
     addObjective(fcC, fc.objective);
+    fcC.progress = contractProgress(fc);
   }
   var active = list.filter(function (x) {
     return x.status === "active";
@@ -2809,7 +2973,7 @@ function allStops(active) {
   return out;
 }
 function planStops(stops) {
-  var info = lastInfo;
+  var info = streamStale() ? null : lastInfo;
   var here = info ? (info.herePlace || lastBody) : null;
   var hereSys = info ? info.systemId : null;
   var left = stops.slice(), order = [];
@@ -2832,7 +2996,7 @@ function renderContracts() {
   if (!box) return;
   var active = buildContracts();
   var key = JSON.stringify(active.map(function (c) {
-    return [c.title, c.objectives,
+    return [c.title, c.progress || "", c.objectives,
             c.stops.map(function (p) { return p.id; })];
   })) + "|" + (plannedStops ? plannedStops.join(",") : "");
   if (key === contractsKey) return;
@@ -2857,6 +3021,12 @@ function renderContracts() {
     t.className = "ct-title";
     t.textContent = ct.title;
     box.appendChild(t);
+    if (ct.progress) {
+      var pg = document.createElement("div");
+      pg.className = "note";
+      pg.textContent = ct.progress;
+      box.appendChild(pg);
+    }
     if (ct.stops.length) {
       var ol = document.createElement("ul");
       ol.className = "ct-stops";
@@ -2996,12 +3166,13 @@ function findQuantumAction() {
   });
 }
 function renderSpoolState(frame) {
+  if (streamStale()) frame = null;
   var btn = document.getElementById("sel-spool");
   if (!btn) return;
   /* The button keeps its name; the state shows under it. */
   if (btn.textContent !== "Spool quantum")
     btn.textContent = "Spool quantum";
-  btn.disabled = !quantumActionId;
+  btn.disabled = !quantumActionId || !frame;
   var stateEl = document.getElementById("sel-spoolstate");
   if (!stateEl) return;
   var label = "";
@@ -3022,7 +3193,7 @@ function renderSpoolState(frame) {
 }
 document.getElementById("sel-spool").addEventListener("click",
   function () {
-    if (!quantumActionId) return;
+    if (streamStale() || !quantumActionId) return;
     var btn = document.getElementById("sel-spool");
     xhrJSON("POST", "/api/trigger", { id: quantumActionId },
       function (status) {
@@ -3045,7 +3216,7 @@ document.getElementById("sel-mark").addEventListener("click",
       zone: place.name,
       note: ""
     }, function (status, data) {
-      if (status === 200 && data && data.markers) {
+      if (markerWriteOK(status, data)) {
         mapMarkers = data.markers;
         markersKey = "";
         renderMarkerLayer();
@@ -3071,6 +3242,7 @@ function fitHereDest(info) {
 }
 document.getElementById("recenterBtn").addEventListener("click",
   function () {
+    if (streamStale()) return;
     setFollow(true);
     if (!lastInfo) return;
     if (view.level !== "galaxy" && lastInfo.systemId &&
@@ -3082,6 +3254,7 @@ document.getElementById("backBtn").addEventListener("click",
   backOne);
 document.getElementById("q-dest").addEventListener("click",
   function () {
+    if (streamStale()) return;
     if (lastInfo && lastInfo.destPlace)
       selectPlace(lastInfo.destPlace.id, "panel");
   });
@@ -3258,6 +3431,7 @@ function renderNavLoc(info) {
     s.textContent = nm;
     s.setAttribute("data-nm", nm);
     s.addEventListener("click", function () {
+      if (streamStale()) return;
       var name = s.getAttribute("data-nm");
       var p = mapResolve(lastInfo ? lastInfo.system : null, name);
       if (p) selectPlace(p.id, "panel");
@@ -3303,6 +3477,56 @@ function setPill(frame) {
   if (pill.className !== want) pill.className = want;
   setText("pillText", cls.toUpperCase());
 }
+/* The stream stopped: say so, and blank the readouts instead of
+   leaving the last ones up as if they were current. */
+var lastFrameAt = 0;
+var telemetryExpired = false;
+function streamStale() {
+  return !lastFrameAt || Date.now() - lastFrameAt > 2500;
+}
+function expireMapTelemetry() {
+  if (!dataReady || !streamStale()) return false;
+  if (telemetryExpired) return true;
+  telemetryExpired = true;
+  lastFrame = null;
+  lastInfo = null;
+  lastBody = null;
+  jumpTrack = { key: "", startRemaining: null };
+  prevShipSystemId = null;
+  lastRouteKey = "";
+  lastContractKey = null;
+  lastDoneIdx = -2;
+  dynKey = "";
+  dynLayer.clearLayers();
+  galaxyDynKey = "";
+  buildGalaxyDyn(null);
+  setPill({ conn_state: "error" });
+  setText("pillText", "NO DATA");
+  var empty = navInfo(null);
+  renderCards(null, empty);
+  renderSysSeg(empty);
+  setText("spaceNote", "");
+  document.getElementById("nav-danger").disabled = true;
+  document.getElementById("marker-add").disabled = true;
+  document.getElementById("recenterBtn").disabled = true;
+  if (dangerFromTelemetry) {
+    dangerTarget = null;
+    document.getElementById("danger-form").style.display = "none";
+  }
+  // Keep manual selection, view, follow preference and planned route.
+  // Remove only claims about the current ship and live contract progress.
+  drawRoute();
+  renderSelCard();
+  renderFind();
+  renderContracts();
+  return true;
+}
+setInterval(function () {
+  if (!document.hidden) expireMapTelemetry();
+}, 1000);
+// Expire before an interaction, including between timer ticks. Manual
+// selection/marking still works; current-location actions lose their source.
+document.addEventListener("click", expireMapTelemetry, true);
 
 /* ================= cross-device focus ========================== */
 /* The iPad MFD location tap lands here: it selects the place, so
@@ -3554,21 +3778,29 @@ setInterval(function () {
 var prevShipSystemId = null;
 var lastRouteKey = "";
 var es = new EventSource("/api/telemetry");
-es.onmessage = function (ev) {
+function receiveMapFrame(ev) {
   var frame;
   try { frame = JSON.parse(ev.data); } catch (e) { return; }
+  if (!frame || typeof frame !== "object" || Array.isArray(frame)) return;
+  expireMapTelemetry();
   lastFrame = frame;
+  lastFrameAt = Date.now();
+  telemetryExpired = false;
   if (!dataReady) return;  /* processFrame runs at boot instead */
   if (document.hidden) return;  /* rendered on return, below */
   processFrame(frame);
-};
+}
+es.onmessage = receiveMapFrame;
 /* Rendering pauses while the window is hidden; the latest frame
    is painted once when it comes back. */
-document.addEventListener("visibilitychange", function () {
+function resumeMapTelemetry() {
+  if (document.hidden || expireMapTelemetry()) return;
   if (!document.hidden && lastFrame && dataReady)
     processFrame(lastFrame);
-});
+}
+document.addEventListener("visibilitychange", resumeMapTelemetry);
 function processFrame(frame) {
+  if (expireMapTelemetry()) return;
   var info = navInfo(frame);
   lastInfo = info;
   /* Ship-position bookkeeping: the last resolved place is the
@@ -3595,6 +3827,10 @@ function processFrame(frame) {
   }
   if (frame.events_rev != null && frame.events_rev !== evSeen)
     fetchEvents();
+  if (frame.markers_rev != null && frame.markers_rev !== lastMarkersRev) {
+    lastMarkersRev = frame.markers_rev;
+    loadMarkers();
+  }
   if (frame.om_rev != null && frame.om_rev !== lastOmRev) {
     lastOmRev = frame.om_rev;
     fetchOms();
@@ -3647,6 +3883,7 @@ function processFrame(frame) {
   if (rKey !== lastRouteKey) {
     lastRouteKey = rKey;
     renderSelCard();
+    renderFind();
     if (followMode && view.level !== "galaxy" &&
         info.systemId === view.systemId)
       fitHereDest(info);
@@ -3662,8 +3899,12 @@ function processFrame(frame) {
   var navDg = document.getElementById("nav-danger");
   if (navDg) navDg.disabled = !(info.herePlace ||
     (lastBody && systemOfPlace(lastBody) === info.systemId));
+  document.getElementById("marker-add").disabled = !(info.loc &&
+    info.loc.hierarchy && info.loc.hierarchy.length);
+  document.getElementById("recenterBtn").disabled = !info.systemId;
   var ctKey = info.contract
-    ? (info.contract.title || "") + "|" + (info.contract.objective || "")
+    ? (info.contract.title || "") + "|" + (info.contract.objective || "") +
+      "|" + (info.contract.completed || 0)
     : "";
   if (ctKey !== lastContractKey) {
     lastContractKey = ctKey;
@@ -3709,6 +3950,7 @@ function startWithData() {
   bootMap();
   loadLearned();
   renderContracts();
+  renderFind();
 }
 function normalizeUniverse(data) {
   var out = { systems: [], places: [] };
