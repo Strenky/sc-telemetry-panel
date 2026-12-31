@@ -404,15 +404,9 @@
   .ship-btn.active { background: rgb(20, 64, 94); background: var(--accent-soft); color: rgb(255, 255, 255); color: var(--text-primary); border-color: rgb(127, 212, 255); border-color: var(--accent); }
   .ship-btn.danger { color: rgb(255, 106, 106); color: var(--danger); border-color: rgb(255, 106, 106); border-color: var(--danger); }
 
-  /* ---- MFD tab page (read-only ship displays) ---- */
-  #mfd {
-    display: none; background: rgb(6, 13, 18); background: var(--surface-1);
-    padding: 10px 12px 20px 12px; overflow: hidden;
-  }
-  #mfd.open { display: block; }
   /* tab pages fade in on switch (the animation restarts when the
      page flips from display:none back to shown) */
-  #sections, #mfd.open, #hud.open, #mining.open {
+  #sections, #hud.open, #mining.open {
     -webkit-animation: pagein 120ms ease-out; animation: pagein 120ms ease-out;
     -webkit-animation: pagein var(--dur-fast) var(--ease); animation: pagein var(--dur-fast) var(--ease);
   }
@@ -429,7 +423,6 @@
       -webkit-transition: none !important; transition: none !important;
     }
   }
-  #mfdClose { display: none; }
 
   /* ---- top tabs: one segmented control, sliding highlight ---- */
   #tabbar {
@@ -458,90 +451,40 @@
     background: none; border: 0; border-radius: 999px; cursor: pointer;
   }
   .tab.active { color: rgb(174, 230, 255); color: var(--accent-strong); }
-  body.tab-mfd #statusStrip, body.tab-mfd #sections,
-  body.tab-mfd #addSectionRow, body.tab-mfd #editbar { display: none !important; }
-
-  .mfd-v.loc-tap {
+  .pg-v.loc-tap {
     cursor: pointer; color: rgb(127, 212, 255); color: var(--accent);
     text-decoration: underline;
   }
-  #mfd-conn { font-size: 11px; font-size: var(--text-xs); letter-spacing: 1px; color: rgb(95, 124, 140); color: var(--text-muted); margin: 2px 0 10px 0; }
-  #mfd-conn.live { color: rgb(74, 222, 128); color: var(--success); }
-  #mfd-conn.mock { color: rgb(255, 215, 106); color: var(--warning); }
-  #mfd-conn.stale { color: rgb(255, 106, 106); color: var(--danger); }
-  .mfd-grid { overflow: hidden; margin-right: -8px; }
-  #mfd-noship {
-    display: none; border: 1px solid rgb(43, 63, 77); border: 1px solid var(--border-strong); background: rgb(10, 20, 27); background: var(--surface-1);
-    color: rgb(255, 215, 106); color: var(--warning); text-align: center; letter-spacing: 2px; font-size: 14px; font-size: var(--text-md);
-    padding: 26px 14px 20px 14px; margin-top: 4px;
-  }
-  #mfd-noship .sub {
-    color: rgb(95, 124, 140); color: var(--text-muted); letter-spacing: 0; font-size: 11px; font-size: var(--text-xs); margin-top: 10px;
-    line-height: 1.5;
-  }
-  .mfd-block {
+  .pg-grid { overflow: hidden; margin-right: -8px; }
+  .pg-block {
     float: left; width: 48.5%; margin: 0 8px 8px 0; padding: 8px 10px 10px 10px;
     background: rgb(2, 7, 11); background: var(--bg); border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle); border-radius: 4px; border-radius: var(--radius-sm);
     -webkit-box-shadow: inset 0 0 18px rgba(38,120,160,0.12);
     box-shadow: inset 0 0 18px rgba(38,120,160,0.12);
   }
-  .mfd-head {
+  .pg-head {
     font-size: 10px; font-size: var(--text-xs); letter-spacing: 2px; color: rgb(127, 212, 255); color: var(--accent);
     border-bottom: 1px solid rgb(29, 53, 71); border-bottom: 1px solid var(--border-subtle); padding-bottom: 5px; margin-bottom: 7px;
   }
-  .mfd-row { overflow: hidden; margin: 5px 0; }
-  .mfd-k { float: left; font-size: 10px; font-size: var(--text-xs); letter-spacing: 1px; color: rgb(95, 124, 140); color: var(--text-muted); padding-top: 3px; }
-  .mfd-v {
+  .pg-row { overflow: hidden; margin: 5px 0; }
+  .pg-k { float: left; font-size: 10px; font-size: var(--text-xs); letter-spacing: 1px; color: rgb(95, 124, 140); color: var(--text-muted); padding-top: 3px; }
+  .pg-v {
     float: right; font-size: 15px; font-size: var(--text-md); font-weight: bold; color: rgb(234, 247, 255); color: var(--text-primary);
     font-family: "Courier New", Courier, monospace;
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
-  .mfd-v.sm { font-size: 12px; font-size: var(--text-sm); padding-top: 2px; }
-  .mfd-v.good { color: rgb(74, 222, 128); color: var(--success); }
-  .mfd-v.warn { color: rgb(255, 215, 106); color: var(--warning); }
-  .mfd-v.bad { color: rgb(255, 106, 106); color: var(--danger); }
-  .mfd-v.info { color: rgb(127, 212, 255); color: var(--info); }
-  .mfd-v.dim { color: rgb(95, 124, 140); color: var(--text-muted); }
-  .mfd-lamp-row {
-    float: left; width: 50%; margin: 5px 0; font-size: 10px; font-size: var(--text-xs);
-    letter-spacing: 1px; color: rgb(159, 185, 201); color: var(--text-secondary);
-  }
-  .mfd-lamp {
-    display: inline-block; width: 10px; height: 10px; border-radius: 5px; border-radius: var(--radius-sm);
-    background: rgb(34, 48, 58); background: var(--surface-3); border: 1px solid rgb(42, 80, 107); border: 1px solid var(--border-strong); margin-right: 7px;
-    vertical-align: -1px;
-  }
-  .mfd-lamp.on { background: rgb(74, 222, 128); background: var(--success); border-color: rgb(74, 222, 128); border-color: var(--success); }
-  .mfd-lamp.minor { background: rgb(255, 215, 106); background: var(--warning); border-color: rgb(255, 215, 106); border-color: var(--warning); }
-  .mfd-lamp.major { background: rgb(255, 106, 106); background: var(--danger); border-color: rgb(255, 106, 106); border-color: var(--danger); }
-  .mfd-lamp.flash {
-    -webkit-animation: lampflash 1s infinite; animation: lampflash 1s infinite;
-  }
+  .pg-v.sm { font-size: 12px; font-size: var(--text-sm); padding-top: 2px; }
+  .pg-v.good { color: rgb(74, 222, 128); color: var(--success); }
+  .pg-v.warn { color: rgb(255, 215, 106); color: var(--warning); }
+  .pg-v.bad { color: rgb(255, 106, 106); color: var(--danger); }
+  .pg-v.info { color: rgb(127, 212, 255); color: var(--info); }
+  .pg-v.dim { color: rgb(95, 124, 140); color: var(--text-muted); }
   @-webkit-keyframes lampflash { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
   @keyframes lampflash { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
-  .mfd-face { overflow: hidden; margin: 4px 0; }
-  .mfd-face .fl {
-    float: left; width: 44px; font-size: 9px; font-size: var(--text-xs); letter-spacing: 1px;
-    color: rgb(95, 124, 140); color: var(--text-muted); padding-top: 2px;
-  }
-  .mfd-face .fv {
-    float: right; width: 36px; text-align: right; font-size: 11px; font-size: var(--text-xs);
-    color: rgb(234, 247, 255); color: var(--text-primary);
-    font-family: "Courier New", Courier, monospace;
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-  .mfd-face .track {
-    margin: 2px 40px 0 48px; height: 9px; background: rgb(18, 34, 47); background: var(--surface-2);
-    border: 1px solid rgb(29, 53, 71); border: 1px solid var(--border-subtle); border-radius: 2px; border-radius: var(--radius-sm);
-  }
-  .mfd-face .fill { height: 100%; background: rgb(74, 222, 128); background: var(--success); }
-  .mfd-face .fill.warn { background: rgb(255, 215, 106); background: var(--warning); }
-  .mfd-face .fill.bad { background: rgb(255, 106, 106); background: var(--danger); }
   @media (max-width: 600px) {
-    .mfd-block { width: 98%; }
+    .pg-block { width: 98%; }
     /* phones: two tile columns, and the top bar drops FPS / ping */
     .grid.cols3, .grid.cols4, .grid.cols5, .grid.cols6 {
       grid-template-columns: repeat(2, 1fr);
@@ -638,7 +581,7 @@
   .chip.flash { -webkit-animation: lampflash 1s infinite; animation: lampflash 1s infinite; }
   /* a 0 the game may simply not have sent (see zero_or_unset) */
   .unsure { opacity: 0.6; border-bottom: 1px dotted rgb(135, 165, 186); border-bottom: 1px dotted var(--text-muted); }
-  .mfd-block.wide { width: 98%; width: calc(100% - 8px); }
+  .pg-block.wide { width: 98%; width: calc(100% - 8px); }
   .find-form input {
     display: block; width: 100%; margin: 0 0 8px 0; padding: 11px 9px;
     background: rgb(5, 8, 12); background: var(--bg);
@@ -670,9 +613,9 @@
     #hud .hud-big { display: inline-block; font-size: 34px; line-height: 38px; max-width: 100%; vertical-align: baseline; }
     #hud .hud-big.word { display: block; font-size: 21px; line-height: 38px; }
     #hud .hud-unit { display: inline-block; margin: 0 0 0 6px; }
-    #hud .mfd-row { margin: 1px 0; line-height: 19px; }
-    #hud .mfd-k { padding-top: 1px; }
-    #hud .mfd-v.sm { padding-top: 0; }
+    #hud .pg-row { margin: 1px 0; line-height: 19px; }
+    #hud .pg-k { padding-top: 1px; }
+    #hud .pg-v.sm { padding-top: 0; }
     #hud .hud-bar { margin: 4px 0; }
     #hud .hud-bar .track { height: 6px; }
     #hud .chiprow { overflow: hidden; }
@@ -680,6 +623,19 @@
     #hud .chiprow .chips { margin-left: 92px; }
     #hud .chip { padding: 3px 6px; margin: 0 3px 5px 0; }
     #hud .hint { margin: 0 0 2px 0; line-height: 1.3; }
+    #mining { padding-top: 2px; }
+    #mining .pg-conn { margin-bottom: 4px; }
+    #mining .pg-row { margin: 1px 0; line-height: 19px; }
+    #mining .pg-k { padding-top: 1px; }
+    #mining .pg-v.sm { padding-top: 0; }
+    #mining > .hint { margin: 3px 0 6px 0 !important; }
+    #mining .find-form { overflow: hidden; }
+    #find-scu { float: left; width: 32%; }
+    #find-note { clear: none; float: right; width: 66%; }
+    #find-save { clear: both; float: left; margin: 0 10px 0 0; }
+    #findScope { float: right; margin: 0 0 4px 10px; }
+    #sections .btn { min-height: 58px; }
+    #sections .group-title { margin: 8px 0 5px 0; }
     #hud .grid.quick { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
   }
 
@@ -804,7 +760,7 @@
 
 <div id="tabbar" role="tablist">
   <span id="tabhl"></span>
-  <button type="button" class="tab active" id="tab-controls" role="tab" aria-selected="true">CONTROLS</button><button type="button" class="tab" id="tab-hud" role="tab" aria-selected="false">HUD</button><button type="button" class="tab" id="tab-mining" role="tab" aria-selected="false">MINING</button><button type="button" class="tab" id="tab-mfd" role="tab" aria-selected="false">MFD</button>
+  <button type="button" class="tab active" id="tab-controls" role="tab" aria-selected="true">CONTROLS</button><button type="button" class="tab" id="tab-hud" role="tab" aria-selected="false">HUD</button><button type="button" class="tab" id="tab-mining" role="tab" aria-selected="false">MINING</button>
 </div>
 
 <div id="editbar">
@@ -837,37 +793,37 @@
       <div class="hud-cell"><div class="hud-box">
         <div class="hud-title">SPEED</div>
         <div class="hud-big" id="hud-speed">&mdash;</div><div class="hud-unit">M/S</div>
-        <div class="mfd-row"><span class="mfd-k">MASTER MODE</span><span class="mfd-v" id="hud-mode">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="hud-landed">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">GEAR</span><span class="mfd-v" id="hud-gear">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">G / MAX</span><span class="mfd-v" id="hud-g">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">MASTER MODE</span><span class="pg-v" id="hud-mode">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">STATE</span><span class="pg-v" id="hud-landed">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">GEAR</span><span class="pg-v" id="hud-gear">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">G / MAX</span><span class="pg-v" id="hud-g">&mdash;</span></div>
       </div></div>
       <div class="hud-cell"><div class="hud-box" id="hud-qbox">
         <div class="hud-title">QUANTUM</div>
         <div class="hud-big word" id="hud-qstate">&mdash;</div>
-        <div class="mfd-row"><span class="mfd-k">TO</span><span class="mfd-v sm" id="hud-qdest">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">ETA</span><span class="mfd-v" id="hud-qeta">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">DISTANCE</span><span class="mfd-v" id="hud-qdist">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">TO</span><span class="pg-v sm" id="hud-qdest">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">ETA</span><span class="pg-v" id="hud-qeta">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">DISTANCE</span><span class="pg-v" id="hud-qdist">&mdash;</span></div>
         <div id="hud-qbars"></div>
       </div></div>
       <div class="hud-cell"><div class="hud-box">
         <div class="hud-title">ALTITUDE</div>
         <div class="hud-big" id="hud-alt">&mdash;</div><div class="hud-unit" id="hud-altunit">M</div>
-        <div class="mfd-row"><span class="mfd-k">RADAR ALT</span><span class="mfd-v" id="hud-radar">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">VERT SPEED</span><span class="mfd-v" id="hud-vs">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">ATMO DENSITY</span><span class="mfd-v" id="hud-atmo">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">LOCATION</span><span class="mfd-v sm" id="hud-loc">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">RADAR ALT</span><span class="pg-v" id="hud-radar">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">VERT SPEED</span><span class="pg-v" id="hud-vs">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">ATMO DENSITY</span><span class="pg-v" id="hud-atmo">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">LOCATION</span><span class="pg-v sm" id="hud-loc">&mdash;</span></div>
       </div></div>
     </div>
     <div class="hud-row">
       <div class="hud-cell"><div class="hud-box"><div class="hud-title">FUEL AND BOOST</div><div id="hud-fuelbars"></div></div></div>
       <div class="hud-cell"><div class="hud-box"><div class="hud-title">HULL AND SHIELDS</div><div id="hud-defbars"></div><div class="hint" id="hud-faces"></div></div></div>
       <div class="hud-cell"><div class="hud-box"><div class="hud-title">WEAPONS</div>
-        <div class="mfd-row"><span class="mfd-k">PRESET</span><span class="mfd-v sm" id="hud-preset">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">READY</span><span class="mfd-v" id="hud-ready">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">DECOY</span><span class="mfd-v" id="hud-decoy">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">NOISE</span><span class="mfd-v" id="hud-noise">&mdash;</span></div>
-        <div class="mfd-row"><span class="mfd-k">CRIMESTAT</span><span class="mfd-v" id="hud-crime">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">PRESET</span><span class="pg-v sm" id="hud-preset">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">READY</span><span class="pg-v" id="hud-ready">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">DECOY</span><span class="pg-v" id="hud-decoy">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">NOISE</span><span class="pg-v" id="hud-noise">&mdash;</span></div>
+        <div class="pg-row"><span class="pg-k">CRIMESTAT</span><span class="pg-v" id="hud-crime">&mdash;</span></div>
       </div></div>
     </div>
     <div class="chiprow"><div class="hud-title">WARNINGS</div><div class="chips" id="hud-ann"></div></div>
@@ -883,27 +839,27 @@
   <div class="pg-conn" id="mn-conn">NO DATA</div>
   <div class="grid quick" id="mn-quick"></div>
   <div class="hint" style="margin-bottom:10px;">Jettison stays on Controls, where it needs a press and hold.</div>
-  <div class="mfd-grid">
-    <div class="mfd-block">
-      <div class="mfd-head">MINING STATUS</div>
-      <div class="mfd-row"><span class="mfd-k">OPERATOR MODE</span><span class="mfd-v" id="mn-mode">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">WEAPONS POWER</span><span class="mfd-v" id="mn-wpow">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">PRESET</span><span class="mfd-v sm" id="mn-preset">&mdash;</span></div>
+  <div class="pg-grid">
+    <div class="pg-block">
+      <div class="pg-head">MINING STATUS</div>
+      <div class="pg-row"><span class="pg-k">OPERATOR MODE</span><span class="pg-v" id="mn-mode">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">WEAPONS POWER</span><span class="pg-v" id="mn-wpow">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">PRESET</span><span class="pg-v sm" id="mn-preset">&mdash;</span></div>
       <div id="mn-heads"></div>
     </div>
-    <div class="mfd-block">
-      <div class="mfd-head">SITE</div>
-      <div class="mfd-row"><span class="mfd-k">LOCATION</span><span class="mfd-v sm" id="mn-loc">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">ARMISTICE</span><span class="mfd-v" id="mn-arm">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">RADAR ALT</span><span class="mfd-v" id="mn-radar">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">VERT SPEED</span><span class="mfd-v" id="mn-vs">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">SPEED</span><span class="mfd-v" id="mn-speed">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">SHIELDS</span><span class="mfd-v" id="mn-shields">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">HYDROGEN</span><span class="mfd-v" id="mn-fuel">&mdash;</span></div>
+    <div class="pg-block">
+      <div class="pg-head">SITE</div>
+      <div class="pg-row"><span class="pg-k">LOCATION</span><span class="pg-v sm" id="mn-loc">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">ARMISTICE</span><span class="pg-v" id="mn-arm">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">RADAR ALT</span><span class="pg-v" id="mn-radar">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">VERT SPEED</span><span class="pg-v" id="mn-vs">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">SPEED</span><span class="pg-v" id="mn-speed">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">SHIELDS</span><span class="pg-v" id="mn-shields">&mdash;</span></div>
+      <div class="pg-row"><span class="pg-k">HYDROGEN</span><span class="pg-v" id="mn-fuel">&mdash;</span></div>
       <div class="hint" id="mn-scale" style="display:none;"><b>%?</b> means unverified: the game doesn&rsquo;t say what scale it uses. Check it in the cockpit.</div>
     </div>
-    <div class="mfd-block">
-      <div class="mfd-head">LOG A FIND</div>
+    <div class="pg-block">
+      <div class="pg-head">LOG A FIND</div>
       <div class="find-form">
         <input id="find-res" type="text" maxlength="60" autocomplete="off" placeholder="What you found" aria-label="What you found">
         <input id="find-scu" type="text" maxlength="9" autocomplete="off" placeholder="SCU (optional)" aria-label="SCU, optional">
@@ -912,12 +868,12 @@
         <div class="hint" id="find-where"></div>
       </div>
     </div>
-    <div class="mfd-block">
-      <div class="mfd-head">NOT IN THE GAME&rsquo;S TELEMETRY</div>
+    <div class="pg-block">
+      <div class="pg-head">NOT IN THE GAME&rsquo;S TELEMETRY</div>
       <div class="hint">Rock mass, resistance, instability and composition. Laser power and charge level. Cargo or saddlebag fill. Read these in the cockpit; this panel won&rsquo;t estimate them.</div>
     </div>
-    <div class="mfd-block wide">
-      <div class="mfd-head">MY FINDS</div>
+    <div class="pg-block wide">
+      <div class="pg-head">MY FINDS</div>
       <button type="button" class="ship-btn" id="findScope">Show this place only</button>
       <div class="hint" id="find-totals"></div>
       <div class="hint" id="find-error" role="status"></div>
@@ -943,8 +899,8 @@
   <label class="checkrow"><input type="checkbox" id="opt-statusstrip"> Status strip</label>
   <div class="hint">Tip: on the iPad, Add to Home Screen launches this panel full-screen (chromeless). Guided Access can lock it in place.</div>
   <label class="checkrow"><input type="checkbox" id="opt-automining"> Open Mining when the game enters mining mode (this screen only)</label>
-  <div class="hint">One window per screen: add #hud, #mining or #mfd to this page&rsquo;s address to open that tab directly.</div>
-  <div class="hint">Map: open <a href="/map" target="_blank" style="color:#7fd4ff;">/map</a> in Chrome on the gaming PC &mdash; the star map lives there now. Tap your location on the MFD tab and it flies there.</div>
+  <div class="hint">One window per screen: add #hud or #mining to this page&rsquo;s address to open that tab directly.</div>
+  <div class="hint">Map: open <a href="/map" target="_blank" style="color:#7fd4ff;">/map</a> in Chrome on the gaming PC &mdash; the star map lives there now. Tap your location on the HUD and it flies there.</div>
 
   </div>
   <div class="dcard">
@@ -978,78 +934,6 @@
     <div id="cfg-status">Connection: &hellip;</div>
   </div>
   </div>
-</div>
-
-<div id="mfd" role="tabpanel" aria-label="MFD">
-  <div class="drawer-head">MFD &mdash; SHIP DISPLAYS<button type="button" class="bar-btn" id="mfdClose" aria-label="Close MFD"><svg class="icon" aria-hidden="true"><use xlink:href="#i-close" href="#i-close"></use></svg></button></div>
-  <div id="mfd-conn">NO DATA</div>
-  <div id="mfd-noship">NO SHIP ACTIVE<div class="sub">The game is connected but is not sending a ship right now. The displays come back when you are in one.</div></div>
-  <div class="mfd-grid" id="mfd-grid">
-    <div class="mfd-block">
-      <div class="mfd-head">SHIP</div>
-      <div class="mfd-row"><span class="mfd-k">SHIP</span><span class="mfd-v sm" id="mfd-ship">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">CLASS</span><span class="mfd-v sm" id="mfd-class">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">MASTER MODE</span><span class="mfd-v" id="mfd-mode">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">FPS</span><span class="mfd-v" id="mfd-fps">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">PING</span><span class="mfd-v" id="mfd-ping">&mdash;</span></div>
-    </div>
-    <div class="mfd-block">
-      <div class="mfd-head">NAVIGATION</div>
-      <div class="mfd-row"><span class="mfd-k">LOCATION</span><span class="mfd-v sm loc-tap" id="mfd-loc" title="Tap to fly the star map here">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">DESTINATION</span><span class="mfd-v sm" id="mfd-navdest">&mdash;</span></div>
-      <div class="hint">Tap LOCATION to fly the star map (on the gaming PC) to where you are.</div>
-    </div>
-    <div class="mfd-block">
-      <div class="mfd-head">FLIGHT</div>
-      <div class="mfd-row"><span class="mfd-k">SPEED</span><span class="mfd-v" id="mfd-speed">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">HYDROGEN</span><span class="mfd-v" id="mfd-fuel">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">GEAR</span><span class="mfd-v" id="mfd-gear">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">VTOL</span><span class="mfd-v" id="mfd-vtol">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="mfd-landed">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">COUPLED</span><span class="mfd-v" id="mfd-coupled">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">SPD LIMITER</span><span class="mfd-v" id="mfd-limiter">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">BOOST</span><span class="mfd-v" id="mfd-boost">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">BOOST OUT</span><span class="mfd-v" id="mfd-boostout">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">BOOST RES</span><span class="mfd-v" id="mfd-boostres">&mdash;</span></div>
-    </div>
-    <div class="mfd-block">
-      <div class="mfd-head">QUANTUM</div>
-      <div class="mfd-row"><span class="mfd-k">STATE</span><span class="mfd-v" id="mfd-qstate">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">MODE SPOOLED</span><span class="mfd-v" id="mfd-spooled">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">SPOOL</span><span class="mfd-v" id="mfd-spool">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">CALIB</span><span class="mfd-v" id="mfd-calib">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">QT FUEL</span><span class="mfd-v" id="mfd-qfuel">&mdash;</span></div>
-    </div>
-    <div class="mfd-block">
-      <div class="mfd-head">DEFENSE</div>
-      <div class="mfd-row"><span class="mfd-k">SHIELDS</span><span class="mfd-v" id="mfd-shields">&mdash;</span></div>
-      <div id="mfd-faces"></div>
-      <div class="mfd-row"><span class="mfd-k">HULL</span><span class="mfd-v" id="mfd-hull">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">CRIMESTAT</span><span class="mfd-v" id="mfd-crime">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">DECOY</span><span class="mfd-v" id="mfd-decoy">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">NOISE</span><span class="mfd-v" id="mfd-noise">&mdash;</span></div>
-    </div>
-    <div class="mfd-block">
-      <div class="mfd-head">POWER</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-powerplants"></span>POWERPLANT</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-engines"></span>ENGINES</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-weapons"></span>WEAPONS</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-shieldgen"></span>SHIELDS</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-coolers"></span>COOLERS</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-sensors"></span>SENSORS</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-lifesupport"></span>LIFE SUPP</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-gravgen"></span>GRAV GEN</div>
-      <div class="mfd-lamp-row"><span class="mfd-lamp" id="mfd-pw-emitters"></span>EMITTERS</div>
-    </div>
-    <div class="mfd-block">
-      <div class="mfd-head">SHIP SYSTEMS</div>
-      <div class="mfd-row"><span class="mfd-k">LIGHTS</span><span class="mfd-v" id="mfd-lights">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">DOORS</span><span class="mfd-v" id="mfd-doors">&mdash;</span></div>
-      <div class="mfd-row"><span class="mfd-k">DOOR LOCK</span><span class="mfd-v" id="mfd-doorlock">&mdash;</span></div>
-    </div>
-  </div>
-  <div class="hint" id="mfd-scale" style="display:none;"><b>%?</b> means unverified: the game doesn&rsquo;t say what scale it uses, so the number and its colour could be wrong. Check it in the cockpit.</div>
-  <div class="hint">Read-only displays fed by the telemetry stream &mdash; nothing here fires an action. Close to return to the button panel.</div>
 </div>
 
 <div id="picker" class="modal">
@@ -2532,50 +2416,13 @@ if (!fsAvailable()) {
   updateFsBtn();
 }
 
-/* ================= MFD slide-over (read-only displays) =================
-   Kevin asked for the ship's MFD-style readouts NOT as a replacement
-   view but as a slide-over, same pattern as the settings drawer: a
-   top-bar button slides it in over the button panel, and closing it
-   returns to the buttons underneath, untouched. Nothing in here
-   fires an action — it only renders the latest SSE frame. Fields
-   are exactly what bridge/server.py emits in both modes (frame
-   scalars + the states dict; see _convert and MockState). Missing
-   keys render as dashes. It is a transient per-screen display: no
-   layout.json changes, no server state, nothing persisted.
-   Freshness: the bridge streams ~5 frames/sec — live data, or mock
-   data while the game is not connected (the header line below and
-   the top bar both say which). If frames stop arriving for >2.5s
-   (bridge unreachable, stream stalled) the displays blank to
-   dashes rather than sit on stale numbers. */
-var mfdOpen = false;
+/* ================= tabs ================= */
 var lastFrameAt = 0;
-var MFD_VALUE_IDS = [
-  "mfd-ship", "mfd-class", "mfd-mode", "mfd-fps", "mfd-ping",
-  "mfd-speed", "mfd-gear", "mfd-vtol", "mfd-landed", "mfd-coupled",
-  "mfd-limiter", "mfd-boost", "mfd-boostout", "mfd-boostres",
-  "mfd-qstate", "mfd-spooled", "mfd-spool", "mfd-calib",
-  "mfd-fuel", "mfd-qfuel", "mfd-shields", "mfd-hull", "mfd-crime", "mfd-decoy",
-  "mfd-noise", "mfd-lights", "mfd-doors", "mfd-doorlock"
-];
-/* [lamp element id, power bool key, annunciator key or null]. The
-   annunciator mapping is by system: engines report through THR,
-   sensors through RADR, both shield lamps through SHLD; life support
-   and the gravity generator have no annunciator in the schema. */
-var MFD_LAMPS = [
-  ["mfd-pw-powerplants", "vehicle.power.powerplants", "vehicle.annunciators.pwr"],
-  ["mfd-pw-engines", "vehicle.power.engines", "vehicle.annunciators.thr"],
-  ["mfd-pw-weapons", "vehicle.power.weapons", "vehicle.annunciators.wpn"],
-  ["mfd-pw-shieldgen", "vehicle.power.shield_generators", "vehicle.annunciators.shld"],
-  ["mfd-pw-coolers", "vehicle.power.coolers", "vehicle.annunciators.cool"],
-  ["mfd-pw-sensors", "vehicle.power.sensors", "vehicle.annunciators.radr"],
-  ["mfd-pw-lifesupport", "vehicle.power.life_support", null],
-  ["mfd-pw-gravgen", "vehicle.power.gravity_generators", null],
-  ["mfd-pw-emitters", "vehicle.power.shield_emitters", "vehicle.annunciators.shld"]
-];
 var currentTab = "controls";
-var TABS = ["controls", "hud", "mining", "mfd"];
+var TABS = ["controls", "hud", "mining"];
 function tabFromHash() {
   var h = String(window.location.hash || "").replace(/^#\/?/, "");
+  if (h === "mfd") h = "hud";   // a removed tab; old bookmarks
   return TABS.indexOf(h) >= 0 ? h : null;
 }
 window.addEventListener("hashchange", function () {
@@ -2590,8 +2437,7 @@ window.addEventListener("load", function () {
 });
 function renderPage() {
   if (docHidden) return;
-  if (currentTab === "mfd") renderMfd();
-  else if (currentTab === "hud") renderHud();
+  if (currentTab === "hud") renderHud();
   else if (currentTab === "mining") renderMining();
   else applyStates();
 }
@@ -2615,19 +2461,16 @@ function switchTab(name) {
       document.getElementById(TABS[i]).className = here ? "open" : "";
   }
   positionTabHighlight();
-  mfdOpen = (name === "mfd");
   /* The address keeps the tab, so a window can be bookmarked or
      reloaded straight into it. */
   try { history.replaceState(null, "", "#" + name); } catch (e) {}
   renderPage();
 }
-function closeMfd() { switchTab("controls"); }
-document.getElementById("mfdClose").onclick = closeMfd;
-/* Tapping the MFD location asks the star map page (Chrome on the
+/* Tapping the HUD location asks the star map page (Chrome on the
    gaming PC) to fly to the ship's current place. The bridge puts
    the request in the SSE payload as map_focus; the map page acts
    on it within a frame or two. */
-document.getElementById("mfd-loc").onclick = function () {
+document.getElementById("hud-loc").onclick = function () {
   if (!lastFrame || !lastFrame.nav || !lastFrame.nav.location)
     return;
   var h = lastFrame.nav.location.hierarchy || [];
@@ -2647,9 +2490,6 @@ document.getElementById("tab-hud").onclick = function () {
 document.getElementById("tab-mining").onclick = function () {
   switchTab("mining");
 };
-document.getElementById("tab-mfd").onclick = function () {
-  switchTab("mfd");
-};
 
 /* Arrow keys move between tabs (and take focus with them). */
 document.getElementById("tabbar").onkeydown = function (ev) {
@@ -2665,232 +2505,6 @@ document.getElementById("tabbar").onkeydown = function (ev) {
   if (ev.preventDefault) ev.preventDefault();
 };
 
-function mfdVal(id, txt, cls, base) {
-  var el = document.getElementById(id);
-  if (!el) return;
-  el.innerHTML = txt;
-  el.className = (base || "mfd-v") + (cls ? " " + cls : "");
-}
-function mfdEnum(id, v) {
-  if (!v) { mfdVal(id, "&mdash;"); return; }
-  mfdVal(id, esc(v), TRANSITION_STATES[v] ? "warn" : "");
-}
-function mfdPct(ratio) {
-  if (ratio === undefined || ratio === null) return "&mdash;";
-  return Math.round(ratio * 100) + "%";
-}
-function mfdCount(n) {
-  if (n === undefined || n === null) return "&mdash;";
-  return String(n);
-}
-function mfdDash() {
-  for (var i = 0; i < MFD_VALUE_IDS.length; i++) {
-    var base = (MFD_VALUE_IDS[i] === "mfd-ship" ||
-                MFD_VALUE_IDS[i] === "mfd-class") ? "mfd-v sm" : "mfd-v";
-    mfdVal(MFD_VALUE_IDS[i], "&mdash;", "", base);
-  }
-  for (var j = 0; j < MFD_LAMPS.length; j++) {
-    var el = document.getElementById(MFD_LAMPS[j][0]);
-    if (el) el.className = "mfd-lamp";
-  }
-  var facesEl = document.getElementById("mfd-faces");
-  if (facesEl) facesEl.innerHTML = "";
-}
-function renderMfd() {
-  if (docHidden) return;
-  var conn = document.getElementById("mfd-conn");
-  var stale = !lastFrame || !lastFrameAt ||
-    (new Date().getTime() - lastFrameAt > 2500);
-  if (stale) {
-    if (conn) {
-      conn.innerHTML = "&#9679; NO DATA &mdash; STREAM STALE";
-      conn.className = "stale";
-    }
-    var g0 = document.getElementById("mfd-grid");
-    var n0 = document.getElementById("mfd-noship");
-    if (g0) g0.style.display = "";
-    if (n0) n0.style.display = "none";
-    show("mfd-scale", false);
-    mfdDash();
-    return;
-  }
-  var t = lastFrame, s = t.states || {};
-  if (conn) {
-    if (t.live) {
-      conn.innerHTML = "&#9679; LIVE &mdash; GAME TELEMETRY";
-      conn.className = "live";
-    } else {
-      conn.innerHTML = "&#9679; MOCK DATA &mdash; GAME NOT CONNECTED";
-      conn.className = "mock";
-    }
-  }
-  /* No-ship state: the game is connected and streaming, but no vehicle is
-     being sent (on foot, in a hangar, in menus). Show one plain message
-     instead of a wall of dashes and alarming red 0% readouts. Mock frames
-     always carry a ship, so this only triggers on live data. */
-  var grid = document.getElementById("mfd-grid");
-  var noship = document.getElementById("mfd-noship");
-  var hasStates = false;
-  for (var k in s) { if (s.hasOwnProperty(k)) { hasStates = true; break; } }
-  /* has_vehicle is the bridge's own answer; the older guess covers a
-     bridge that has not been updated yet. */
-  var noShip = !!t.live && (typeof t.has_vehicle === "boolean"
-    ? !t.has_vehicle : (!t.class_name && !hasStates));
-  if (grid) grid.style.display = noShip ? "none" : "";
-  if (noship) noship.style.display = noShip ? "block" : "none";
-  show("mfd-scale", !noShip &&
-    !!(t.scale_unverified && t.scale_unverified.length));
-  if (noShip) return;
-  /* SHIP */
-  mfdVal("mfd-ship", esc(t.ship || "—"), "", "mfd-v sm");
-  mfdVal("mfd-class", esc(t.class_name || "—"), "", "mfd-v sm");
-  var mm = s["vehicle.master_mode"];
-  mfdVal("mfd-mode", mm ? esc(mm) : "&mdash;",
-         mm === "NAVIGATION" ? "info" : "");
-  mfdVal("mfd-fps", (t.fps === undefined || t.fps === null)
-    ? "&mdash;" : String(t.fps));
-  mfdVal("mfd-ping", (t.ping_ms === undefined || t.ping_ms === null)
-    ? "&mdash;" : t.ping_ms + " ms");
-  /* FLIGHT */
-  mfdVal("mfd-speed", typeof t.speed_ms === "number"
-    ? Math.round(t.speed_ms) + " m/s" : "&mdash;");
-  var qfuel = t.flight ? t.flight.quantum_fuel_pct : null;
-  mfdVal("mfd-qfuel", typeof qfuel === "number"
-    ? qfuel + pctUnit(t, "quantum_fuel_pct", qfuel) : "&mdash;",
-    typeof qfuel !== "number" ? ""
-      : (qfuel < 10 ? "bad" : (qfuel < 25 ? "warn" : "")));
-  mfdEnum("mfd-gear", s["vehicle.flight.gear"]);
-  mfdEnum("mfd-vtol", s["vehicle.flight.vtol"]);
-  var landed = s["vehicle.flight.landed"];
-  mfdVal("mfd-landed", landed === undefined ? "&mdash;"
-    : (landed ? "LANDED" : "IN FLIGHT"), landed ? "dim" : "");
-  var cpl = s["vehicle.ifcs.coupled"];
-  if (!cpl || typeof cpl !== "object") mfdVal("mfd-coupled", "&mdash;");
-  else if (!cpl.enabled) mfdVal("mfd-coupled", "N/A", "dim");
-  else mfdVal("mfd-coupled", cpl.active ? "COUPLED" : "DECOUPLED",
-              cpl.active ? "" : "warn");
-  var lim = s["vehicle.ifcs.speed_limiter"];
-  if (!lim || typeof lim !== "object") mfdVal("mfd-limiter", "&mdash;");
-  else if (!lim.enabled) mfdVal("mfd-limiter", "N/A", "dim");
-  else mfdVal("mfd-limiter", lim.active ? "ON" : "OFF",
-              lim.active ? "good" : "");
-  var beng = s["vehicle.boost.engaged"];
-  var bcrit = s["vehicle.boost.critical"] === true;
-  if (beng === undefined || beng === null) mfdVal("mfd-boost", "&mdash;");
-  else if (bcrit) mfdVal("mfd-boost", "CRITICAL", "bad");
-  else mfdVal("mfd-boost", beng ? "ENGAGED" : "OFF", beng ? "good" : "dim");
-  var bout = s["vehicle.boost.output"];
-  mfdVal("mfd-boostout", (bout === undefined || bout === null)
-    ? "&mdash;" : Math.round(bout) +
-      pctUnit(t, "vehicle.boost.output", bout));
-  var bres = s["vehicle.boost.reserves"];
-  mfdVal("mfd-boostres", mfdPct(bres) +
-    (isScaleGuess(t, "vehicle.boost.reserves") ? "?" : ""),
-    (bres === undefined || bres === null) ? ""
-      : (bcrit || bres < 0.2 ? "bad" : (bres < 0.4 ? "warn" : "")));
-  /* QUANTUM */
-  var qs = s["vehicle.quantum.state"];
-  mfdVal("mfd-qstate", qs ? esc(qs) : "&mdash;",
-         qs === "TRAVELING" ? "info" : (qs && qs !== "IDLE" ? "warn" : ""));
-  var spooled = s["vehicle.master_mode.spooled"];
-  mfdVal("mfd-spooled", spooled === undefined ? "&mdash;"
-    : (spooled ? "YES" : "NO"), spooled ? "info" : "");
-  mfdVal("mfd-spool", mfdPct(s["vehicle.quantum.spool_ratio"]));
-  mfdVal("mfd-calib", mfdPct(s["vehicle.quantum.calibration_ratio"]));
-  var fuel = t.fuel_pct;
-  mfdVal("mfd-fuel", (fuel === undefined || fuel === null)
-    ? "&mdash;" : fuel + pctUnit(t, "fuel_pct", fuel),
-    (fuel === undefined || fuel === null) ? ""
-      : (fuel < 10 ? "bad" : (fuel < 25 ? "warn" : "")));
-  /* DEFENSE */
-  var sh = t.shield_pct;
-  mfdVal("mfd-shields", (sh === undefined || sh === null)
-    ? "&mdash;" : sh + pctUnit(t, "shield_pct", sh),
-    (sh === undefined || sh === null) ? ""
-      : (sh < 25 ? "bad" : (sh < 50 ? "warn" : "good")));
-  /* Per-face shield bars (states list, percent ints from the bridge).
-     Six faces get positional labels; any other count is Face 1..N. */
-  var facesEl = document.getElementById("mfd-faces");
-  var faces = s["vehicle.shields.faces"];
-  if (facesEl) {
-    if (!faces || typeof faces.length !== "number" || !faces.length) {
-      facesEl.innerHTML = "";
-    } else {
-      var labels6 = ["FWD", "AFT", "LEFT", "RIGHT", "TOP", "BTM"];
-      var fh = "";
-      for (var fi = 0; fi < faces.length; fi++) {
-        if (typeof faces[fi] !== "number") continue;
-        var fv = Math.max(0, Math.min(100, Math.round(faces[fi])));
-        var flab = faces.length === 6 ? labels6[fi]
-          : ("FACE " + (fi + 1));
-        var fcls = fv < 25 ? " bad" : (fv < 50 ? " warn" : "");
-        fh += '<div class="mfd-face"><span class="fl">' + flab +
-          '</span><span class="fv">' + fv +
-          pctUnit(t, "vehicle.shields.faces", fv) + '</span>' +
-          '<div class="track"><div class="fill' + fcls +
-          '" style="width:' + fv + '%"></div></div></div>';
-      }
-      facesEl.innerHTML = fh;
-    }
-  }
-  var hull = t.hull_pct;
-  mfdVal("mfd-hull", (hull === undefined || hull === null)
-    ? "&mdash;" : hull + pctUnit(t, "hull_pct", hull),
-    (hull === undefined || hull === null) ? ""
-      : (hull < 25 ? "bad" : (hull < 50 ? "warn" : "good")));
-  var crime = t.crimestat;
-  mfdVal("mfd-crime", (crime === undefined || crime === null)
-    ? "&mdash;" : String(crime), crime > 0 ? "bad" : "");
-  mfdVal("mfd-decoy", mfdCount(s["weapons.countermeasures.decoy"]));
-  mfdVal("mfd-noise", mfdCount(s["weapons.countermeasures.noise"]));
-  /* POWER lamps: the power bool is the base (green when on); a
-     mapped annunciator overrides the colour — MINOR amber, MAJOR
-     red, OFF dark even if the bool says on — so a warning shows
-     even on a system that is currently powered down. NOMINAL and
-     UNSPECIFIED leave the bool behaviour untouched. */
-  for (var i = 0; i < MFD_LAMPS.length; i++) {
-    var lamp = document.getElementById(MFD_LAMPS[i][0]);
-    if (!lamp) continue;
-    var ann = MFD_LAMPS[i][2] ? s[MFD_LAMPS[i][2]] : null;
-    var lampCls = "mfd-lamp";
-    if (ann === "MAJOR_ON" || ann === "MAJOR_FLASHING") {
-      lampCls += " major";
-      if (ann === "MAJOR_FLASHING") lampCls += " flash";
-    } else if (ann === "MINOR_ON" || ann === "MINOR_FLASHING") {
-      lampCls += " minor";
-      if (ann === "MINOR_FLASHING") lampCls += " flash";
-    } else if (ann === "OFF") {
-      /* dark regardless of the power bool */
-    } else if (s[MFD_LAMPS[i][1]] === true) {
-      lampCls += " on";
-    }
-    lamp.className = lampCls;
-  }
-  /* SHIP SYSTEMS */
-  var li = s["vehicle.lights_enabled"];
-  mfdVal("mfd-lights", li === undefined ? "&mdash;"
-    : (li ? "ON" : "OFF"), li ? "good" : "");
-  var dopen = s["vehicle.doors.open"];
-  mfdVal("mfd-doors", dopen ? esc(dopen) : "&mdash;",
-         dopen === "OPENED" ? "warn" : "");
-  var dlock = s["vehicle.doors.lock"];
-  mfdVal("mfd-doorlock", dlock ? esc(dlock) : "&mdash;",
-         dlock === "LOCKED" ? "good" : "");
-  /* NAVIGATION — the location row is tappable: it asks the star
-     map page (on the gaming PC) to fly here via /api/map-focus. */
-  var nav = t.nav || {};
-  var nloc = nav.location || null;
-  var nnames = [];
-  if (nloc && nloc.hierarchy)
-    for (var ni = 0; ni < nloc.hierarchy.length; ni++)
-      nnames.push(nloc.hierarchy[ni].name || "");
-  mfdVal("mfd-loc", nnames.length ? esc(nnames.join(" › "))
-    : "&mdash;", "", "mfd-v sm");
-  mfdVal("mfd-navdest", nav.quantum && nav.quantum.destination
-    ? esc(nav.quantum.destination) : "&mdash;",
-    nav.quantum && nav.quantum.destination ? "info" : "",
-    "mfd-v sm");
-}
 /* Once a second: notice a stream that stopped, and blank every page
    that would otherwise sit on old numbers. */
 setInterval(function () {
@@ -2945,7 +2559,7 @@ function isScaleGuess(frame, key) {
 function fmtPct(pct, guess) {
   return isNum(pct) ? Math.round(pct) + "%" + (guess ? "?" : "") : DASH;
 }
-/* Just the sign, for the MFD and status strip, which format their own
+/* Just the sign, for the status strip, which formats its own
    numbers: "%", "%?" for unverified, nothing beside a missing value. */
 function pctUnit(frame, key, pct) {
   if (!isNum(pct)) return "";
@@ -3047,13 +2661,13 @@ function autoMiningTab(prevMode, mode, tab, back) {
    is a lot of layout work for an old iPad. */
 var shown = {};
 function put(id, txt, cls, base) {
-  var key = txt + "|" + (cls || "");
+  var key = txt + "|" + (cls || "") + "|" + (base || "");
   if (shown[id] === key) return;
   shown[id] = key;
   var el = document.getElementById(id);
   if (!el) return;
   el.textContent = txt;
-  el.className = (base || "mfd-v") + (cls ? " " + cls : "");
+  el.className = (base || "pg-v") + (cls ? " " + cls : "");
 }
 function show(id, on) {
   var v = on ? "" : "none", el = document.getElementById(id);
@@ -3227,7 +2841,7 @@ function renderHud() {
   var qbox = "hud-box" + (qs === "ALIGNING" || qs === "TRAVELING" ? " hot" : "");
   var qel = document.getElementById("hud-qbox");
   if (qel.className !== qbox) qel.className = qbox;
-  put("hud-qdest", q.destination || DASH, "", "mfd-v sm");
+  put("hud-qdest", q.destination || DASH, "", "pg-v sm");
   put("hud-qeta", fmtSeconds(q.eta_s));
   put("hud-qdist", fmtMetres(q.remaining_m));
   var spool = s["vehicle.quantum.spool_ratio"];
@@ -3243,7 +2857,8 @@ function renderHud() {
       u("vertical_speed_ms"));
   put("hud-atmo", fmtNum(f.atmo_density, 2), u("atmo_density"));
   var here = placeFromNav(nav);
-  put("hud-loc", here ? here.label : DASH, "", "mfd-v sm");
+  put("hud-loc", here ? here.label : DASH, "",
+      here ? "pg-v sm loc-tap" : "pg-v sm");
   /* levels */
   /* reserves is the game's raw number: same scale rule as the bridge */
   var res = s["vehicle.boost.reserves"];
@@ -3269,7 +2884,7 @@ function renderHud() {
   put("hud-faces", ft.length ? "Faces  " + ft.join("  ") : "", "", "hint");
   /* weapons */
   var wc = weaponCounts(t.weapons);
-  put("hud-preset", (t.weapons && t.weapons.preset) || DASH, "", "mfd-v sm");
+  put("hud-preset", (t.weapons && t.weapons.preset) || DASH, "", "pg-v sm");
   put("hud-ready", wc ? wc.ready + " of " + wc.total : DASH);
   put("hud-decoy", fmtNum(s["weapons.countermeasures.decoy"]));
   put("hud-noise", fmtNum(s["weapons.countermeasures.noise"]));
@@ -3307,10 +2922,10 @@ function renderMining() {
   var wp = s["vehicle.power.weapons"];
   put("mn-wpow", typeof wp !== "boolean" ? DASH : (wp ? "ON" : "OFF"),
       wp ? "good" : "");
-  put("mn-preset", (t.weapons && t.weapons.preset) || DASH, "", "mfd-v sm");
+  put("mn-preset", (t.weapons && t.weapons.preset) || DASH, "", "pg-v sm");
   renderHeads(t.weapons);
   var here = placeFromNav(nav);
-  put("mn-loc", here ? here.label : DASH, "", "mfd-v sm");
+  put("mn-loc", here ? here.label : DASH, "", "pg-v sm");
   put("mn-arm", nav.location ? (nav.location.armistice ? "YES" : "NO") : DASH);
   put("mn-radar", fmtMetres(f.radar_altitude_m), u("radar_altitude_m"));
   put("mn-vs", fmtSigned(f.vertical_speed_ms, 0, " m/s"),
@@ -3338,9 +2953,9 @@ function renderHeads(weapons) {
   headsKey = key;
   var h = "";
   for (var i = 0; i < items.length; i++)
-    h += '<div class="mfd-row"><span class="mfd-k">' +
+    h += '<div class="pg-row"><span class="pg-k">' +
       esc(items[i].name || "HARDPOINT " + (i + 1)) +
-      '</span><span class="mfd-v sm' + (items[i].ready ? " good" : "") +
+      '</span><span class="pg-v sm' + (items[i].ready ? " good" : "") +
       '">' + (items[i].powered ? "POWERED" : "NO POWER") + " &middot; " +
       (items[i].ready ? "READY" : "NOT READY") + "</span></div>";
   document.getElementById("mn-heads").innerHTML = h

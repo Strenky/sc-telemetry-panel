@@ -23,7 +23,7 @@ bridge/proto/        the game's telemetry .proto files (vendored; extracted
                      the schema is CIG's and may change with any patch)
 bridge/gen/          Python stubs generated from bridge/proto (do not edit)
 panel/index.html     single-file panel UI (no build step, old-Safari friendly):
-                     Controls, HUD, Mining and MFD tabs
+                     Controls, HUD and Mining tabs
 panel/map.html       star map
 bridge/test_*.py, panel/tests/  tests (never served, not in the image)
 TODO.md              remaining work, known gaps, how to resume
@@ -82,7 +82,7 @@ gaming PC                                Mac mini
 | The bridge: pages, telemetry stream, map data, saved settings | The game, the browsers, and `log_agent.py` (it reads a file in the game's folder) |
 
 Open one browser window per screen on the gaming PC:
-`http://<mac-ip>:8420/#hud`, `/#mining`, `/#mfd`, `/#controls` and `/map`.
+`http://<mac-ip>:8420/#hud`, `/#mining`, `/#controls` and `/map`.
 
 - **About five windows per browser.** Each holds a connection open, and
   browsers allow about six to one address. A sixth window can leave
@@ -119,8 +119,7 @@ What the readings mean:
   2.5 seconds without data the badge says NO DATA.
 - **%?** unverified. The game doesn't document the scale of its fuel,
   hull, shield and boost readings, so the number could be wrong. Check
-  the cockpit. The MFD tab and the Controls status strip use the same
-  mark.
+  the cockpit. The Controls status strip uses the same mark.
 - **0 with a dotted line** the game may have sent 0 or nothing at all. Its format
   can't tell those apart for some numbers (the bridge lists them in
   `zero_or_unset`).

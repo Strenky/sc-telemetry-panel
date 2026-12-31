@@ -117,11 +117,10 @@ Behaviour worth knowing:
      cockpit, at high and low levels. The schema documents no scale;
      `_pct` treats readings up to 1.5 as fractions, so a true 1% would
      show as 100%. That rule is older than this work and is unchanged.
-     HUD, Mining, MFD and the Controls status strip mark all these live
+     HUD, Mining and the Controls status strip mark all these live
      percentages `%?`; mock values show a plain `%` and missing ones a
-     dash. Boost reserve is sent raw, and the MFD always multiplies it by
-     100 while the HUD uses the `_pct` rule, so the two would disagree if
-     the game sends percents. Once the scale is known, fix `_pct` and
+     dash. Boost reserve is sent raw and the HUD applies the `_pct` rule to
+     it. Once the scale is known, fix `_pct` and
      boost reserve together and remove `scale_unverified`.
      Compared with the cockpit at 96% hydrogen and full boost: they
      match. Quantum fuel read 86 there and 87 here (86.7, rounded).

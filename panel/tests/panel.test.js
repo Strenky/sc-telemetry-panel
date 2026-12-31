@@ -62,7 +62,7 @@ test("a percentage of unverified scale never reads as certain", () => {
   assert.equal(h.isScaleGuess({}, "fuel_pct"), false);
 });
 
-test("the MFD and strip sign: unverified, mock and missing differ", () => {
+test("the status strip sign: unverified, mock and missing differ", () => {
   const live = { scale_unverified: ["fuel_pct"] };
   const mock = { scale_unverified: [] };
   assert.equal(h.pctUnit(live, "fuel_pct", 100), "%?");
@@ -121,11 +121,11 @@ test("finds: filtering, order, totals", () => {
 test("auto-open Mining goes there and back, and leaves a manual move alone", () => {
   let s = h.autoMiningTab(null, "MINING", "hud", null);
   assert.deepEqual(s, { tab: "mining", back: "hud" });
-  assert.equal(h.autoMiningTab("MINING", "MINING", "mfd", "hud").tab, "mfd");
+  assert.equal(h.autoMiningTab("MINING", "MINING", "controls", "hud").tab, "controls");
   assert.deepEqual(h.autoMiningTab("MINING", "FLIGHT", "mining", "hud"),
     { tab: "hud", back: null });
-  assert.equal(h.autoMiningTab("MINING", "FLIGHT", "mfd", "hud").tab, "mfd");
-  assert.equal(h.autoMiningTab("FLIGHT", "FLIGHT", "mfd", null).tab, "mfd");
+  assert.equal(h.autoMiningTab("MINING", "FLIGHT", "controls", "hud").tab, "controls");
+  assert.equal(h.autoMiningTab("FLIGHT", "FLIGHT", "controls", null).tab, "controls");
 });
 
 let acorn = null;

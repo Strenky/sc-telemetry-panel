@@ -534,7 +534,7 @@ class MockState:
             if self.speed > 5:
                 s["vehicle.flight.landed"] = False
             # Shield faces hover around the overall shield level, each
-            # with its own offset, so the MFD face bars move plausibly.
+            # with its own offset, so the shield faces move plausibly.
             s["vehicle.shields.faces"] = [
                 int(round(max(0.0, min(
                     100.0, self.shields + off + random.uniform(-2, 2)))))
