@@ -3,8 +3,8 @@
 For whoever picks this up next, person or Claude. Written 2026-12-31.
 
 HUD, Mining and map features plus a local reliability pass are done and
-tested in mock mode on Linux. Nothing here has been validated on a Mac,
-on the old iPad, or with the game.
+tested in mock mode on Linux and on the Mac mini, where the bridge now
+runs. Nothing here has been validated on the old iPad or with the game.
 
 ## Scope
 
@@ -22,12 +22,13 @@ Systems: **HUD, mining and map**. Function matters more than looks.
 - `panel/index.html` must run on old iPad Safari: ES5, no build step, no
   flex `gap`, and a plain value before every CSS `var()`.
 
-**Current authorization:** the owner approved finishing the local work and
-pushing it to the public repository (2026-12-31). The owner runs the Mac
-rollout, using next step 2.
+**Owner decisions, 2026-12-31:** pushing this work to the public
+repository; running it on the Mac; sending telemetry and the passphrase
+unencrypted over the home network; and sharing the game's whole `LIVE`
+folder read-only with the Mac.
 
-**Not authorized:** connecting to the live game, changing security or
-system settings, and installing anything beyond the approved
+**Still ask first:** triggering actions in the live game, changing
+security or system settings, and installing anything beyond the approved
 `python:3.12-slim` image and the packages pinned in
 `bridge/requirements.txt`. Never open or print `.env`
 or `connection.json`: they can hold the passphrase.
@@ -59,8 +60,9 @@ git diff --check
 | `test_server.py` without protobuf | 42 run, 2 wire-presence tests skipped |
 | Page helpers and ES5 parse | 19 passed |
 | Headless Chromium, mock-only bridge laid out as in the Dockerfile | 34 checks passed: every tab at 1024 and 768 px, `/map`, a button press, a find saved, kept across a restart and deleted, NO DATA after a stop, recovery |
-| Pinned packages for Apple Silicon | Prebuilt Linux arm64 wheels exist; not run |
-| Docker build and Compose | **Not run on this code.** Docker was unavailable. An earlier amd64 image built and ran |
+| Compose file and image build on the Mac (arm64) | Valid; built |
+| Python suite inside that image | 49 passed, none skipped |
+| Mac service in mock-only mode, Chromium on the gaming PC | 14 checks passed: pages, a button press, a find kept across a container recreation, open pages recovering. Saved settings unchanged |
 
 The Chromium check is a throwaway script outside the repo; repeat it after
 page changes.
@@ -79,11 +81,11 @@ Behaviour worth knowing:
 
 ## Next steps, in order
 
-1. **Docker on this code.** Run the Compose check above and a build. The
-   Mac rollout below does both.
-2. **Mac mini, mock mode first.** Run these in the existing clone on the
-   Mac. The volume's name comes from the folder's name, so a clone in a
-   different folder would start with empty data.
+1. **Done: Docker on this code.** Built and run on the Mac.
+2. **Done: Mac mini.** Mock-only checks passed, then the guard was turned
+   off, so the bridge connects when the game runs. For later updates, use
+   the existing clone: the volume's name comes from the folder's name, so
+   a clone in a different folder would start with empty data.
 
    ```bash
    git status --short && git rev-parse HEAD    # note the commit
@@ -105,12 +107,12 @@ Behaviour worth knowing:
    `git switch --detach <noted commit>` and
    `docker compose up -d --build`; that older code ignores the guard.
    Never use `docker compose down -v`: it deletes the saved data.
-3. **Gaming PC.** Open `/#hud`, `/#mining`, `/#mfd` and `/map` from the
+3. **Gaming PC.** Headless Chromium there passed; the everyday browser is
+   still to try. Open `/#hud`, `/#mining`, `/#mfd` and `/map` from the
    Mac's address. Keep to about five windows per browser.
 4. **Old iPad.** Open each tab in mock mode. Check layout, scrolling,
    number inputs and speed. An ES5 parse covers none of these.
-5. **With the game.** Only once the owner has decided on the transfer
-   described under "Setup and open questions". Work through this list:
+5. **With the game.** Work through this list:
    - **Percent scale.** Compare fuel, shield, hull and boost with the
      cockpit, at high and low levels. The schema documents no scale;
      `_pct` treats readings up to 1.5 as fractions, so a true 1% would
@@ -179,23 +181,14 @@ shared, mounted or configured during this pass.
 ### Proposed SMB setup outline — review before any configuration
 
 These are unverified setup steps, not a record of a working Mac deployment.
-Sharing/permission changes and live-log testing need separate authorization;
-the mock rollout does not authorize them. Do not put credentials into Git,
+The owner approved sharing all of `LIVE` read-only (2026-12-31); creating
+the share and mounting it need the owner at each machine. Do not put credentials into Git,
 commands, screenshots or test fixtures.
 
-1. **Resolve the exposure first.** The README shares the game's entire
-   `LIVE` directory (usually
-   `C:\Program Files\Roberts Space Industries\StarCitizen\LIVE`). Read-only
-   access still exposes that folder's contents, not just `Game.log`.
-   Investigate whether a share rooted there can restrict the selected SMB
-   identity to directory traversal and reading `Game.log`, with other files
-   denied by effective filesystem permissions. Check that replacement logs
-   inherit the intended access without changing the game's own access.
-   Do not assume a file-only share, symlink/hardlink, or separate directory
-   will track log replacement. A copy agent would conflict with the current
-   no-auxiliary-service preference. If a narrower scope cannot be verified,
-   stop for an explicit scope decision before exposing all of `LIVE`.
-2. **Prepare the Windows share, only after scope approval.** For the chosen
+1. **Exposure: decided.** Read-only access to `LIVE` exposes that folder's
+   contents, not just `Game.log`. The owner accepts this. Use one named
+   account, never Everyone or a guest.
+2. **Prepare the Windows share.** For the chosen
    directory, use Properties → Sharing → Advanced Sharing, choose a share
    name, then review Permissions. Limit SMB access to the intended account
    with Read only, without Change/Full Control or broad guest/Everyone
