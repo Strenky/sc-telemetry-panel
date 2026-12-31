@@ -10,3 +10,6 @@ __pycache__/
 *.bak-*
 # Places the map learned from the feed (runtime state).
 learned_places.json
+# Map markers and quantum-target names (runtime state, without Docker).
+markers.json
+qtnames.json

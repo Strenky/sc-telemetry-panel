@@ -32,7 +32,7 @@ TODO.md              remaining work, known gaps, how to resume
 ## Run it
 
 ```bash
-cd star-citizen-telemetry-panel
+cd sc-telemetry-panel
 docker compose up --build
 ```
 
@@ -137,9 +137,9 @@ manual connection requests and live action transport. Connection-setting
 requests return an error without changing saved settings; mock actions
 still work. The guard is off by default. `MOCK_MODE=true` alone is only a
 startup default and can be overridden by saved connection intent.
-For Compose, the guard must be passed into the service's `environment`
-(for example, through a temporary rollout override); setting a shell
-variable alone does not add it to the container.
+For Compose, set `BRIDGE_MOCK_ONLY=true` in `.env`, or for one run:
+`BRIDGE_MOCK_ONLY=true docker compose up -d --build`. Running plain
+`docker compose up -d` afterwards turns the guard off again.
 
 `MOCK_MODE=true` is set in `docker-compose.yml`. In mock mode the bridge:
 
@@ -254,11 +254,11 @@ the file itself.
    `BRIDGE_GAMELOG_PATH=/gamelog/Game.log` in `.env`, and restart
    (`docker compose up -d`).
 
-The bridge checks the file's size every 500ms and reads only new
-bytes; a replaced file (game restart) is read again from the top,
-and the file is never written to. If the share is unreachable, the
-EVENTS card shows "Game log: not found" and the bridge retries
-every 10 seconds.
+The bridge checks the file every 500ms and reads only new bytes. A
+new log (game restart) is read from the top, and the file is never
+written to or held open. If the share is unreachable, the EVENTS card
+shows "Game log: not found" and the bridge retries every 10 seconds;
+when it comes back, reading resumes where it stopped.
 
 With neither option configured, mock mode invents plausible events
 on a loose timer so the card can be tested without the game.

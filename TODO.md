@@ -2,11 +2,9 @@
 
 For whoever picks this up next, person or Claude. Written 2026-12-31.
 
-This change set adds HUD, Mining and map features plus a local reliability
-pass. The earlier feature version worked in local mock mode and an amd64
-container; that container validation predates the reliability edits.
-Nothing in this change set has been deployed or validated with the game,
-on a Mac, or on the old iPad.
+HUD, Mining and map features plus a local reliability pass are done and
+tested in mock mode on Linux. Nothing here has been validated on a Mac,
+on the old iPad, or with the game.
 
 ## Scope
 
@@ -24,15 +22,14 @@ Systems: **HUD, mining and map**. Function matters more than looks.
 - `panel/index.html` must run on old iPad Safari: ES5, no build step, no
   flex `gap`, and a plain value before every CSS `var()`.
 
-**Current authorization:** review and commit intended files locally, then
-inspect the Mac read-only and propose a rollout. The previously authorized
-Mac Compose rollout remains on hold until its plan is reviewed; preserve
-its current state before any later replacement (see next step 3).
+**Current authorization:** the owner approved finishing the local work and
+pushing it to the public repository (2026-12-31). The owner runs the Mac
+rollout, using next step 2.
 
-**Not authorized:** pushing (the repository is public), publishing,
-connecting to the live game, changing security or system settings, and
-installing anything beyond the approved `python:3.12-slim` image and the
-packages pinned in `bridge/requirements.txt`. Never open or print `.env`
+**Not authorized:** connecting to the live game, changing security or
+system settings, and installing anything beyond the approved
+`python:3.12-slim` image and the packages pinned in
+`bridge/requirements.txt`. Never open or print `.env`
 or `connection.json`: they can hold the passphrase.
 
 ## Where things are
@@ -47,111 +44,72 @@ or `connection.json`: they can hold the passphrase.
 | `Dockerfile`, `docker-compose.yml`, `.dockerignore` | Container setup |
 | `README.md` | Setup, topology, how to use the pages |
 
-## Tests — validation snapshot, 2026-12-31
-
-The first table records the earlier local validation reported at handoff,
-before the reliability pass below. These results are not Mac or live-game
-validation, and do not validate the later reliability edits.
+## Tests — results on 2026-12-31
 
 ```bash
-python3 -B -m unittest bridge/test_server.py
+python3 -B -m unittest bridge/test_server.py bridge/test_gamelog.py
 node --expose-internals --test panel/tests/panel.test.js
 docker compose --env-file /dev/null config --quiet
 git diff --check
 ```
 
-The Python command above is synthetic-only. The older combined run also
-included `bridge/test_gamelog.py`, whose sample tests read a historical game
-log; those sample tests were not rerun during this reliability/review pass.
-The Compose command is a future check, not an instruction to start Docker
-during the current read-only Mac inspection.
-
-| Check | Last result |
+| Check | Result |
 | --- | --- |
-| Python, on the host | 30 run: 28 passed, 2 skipped (protobuf not installed) |
-| Python, in the amd64 image with protobuf 7.37.1 and grpcio 1.86.1 | 30 passed, none skipped; real protobuf wire-presence tests ran |
-| Page helpers and ES5 parse | 11 passed |
-| Headless Chromium on every page, mock bridge on loopback | 52 checks passed, no script errors. "Live" cases used made-up test frames, not the game |
-| Image build (amd64, Docker 29.10.2) | Built from `python:3.12-slim`; no `.env` file inside |
-| Mock container on `127.0.0.1:18421` with fresh data | Pages, map data, telemetry, a button press and a saved find all worked; the find survived a new container |
-| Compose file | Valid, but the container test used `docker run`, not compose |
+| Python with the pinned protobuf and grpcio, x86-64 Linux | 49 passed, none skipped |
+| `test_server.py` without protobuf | 42 run, 2 wire-presence tests skipped |
+| Page helpers and ES5 parse | 19 passed |
+| Headless Chromium, mock-only bridge laid out as in the Dockerfile | 34 checks passed: every tab at 1024 and 768 px, `/map`, a button press, a find saved, kept across a restart and deleted, NO DATA after a stop, recovery |
+| Pinned packages for Apple Silicon | Prebuilt Linux arm64 wheels exist; not run |
+| Docker build and Compose | **Not run on this code.** Docker was unavailable. An earlier amd64 image built and ran |
 
-The Chromium check was a throwaway script outside the repo. Repeat it
-after page changes: open each tab and `/map`, press buttons, save and
-delete a find, then stop the bridge and look for NO DATA.
+The Chromium check is a throwaway script outside the repo; repeat it after
+page changes.
 
-Local reliability pass, also 2026-12-31:
+Behaviour worth knowing:
 
-- Added opt-in `BRIDGE_MOCK_ONLY=true`: prevents live TCP/gRPC startup,
-  saved auto-connect, manual connect and live actions. Connection-setting
-  requests are rejected without rewriting saved settings. The default is
-  off, so ordinary behavior is unchanged. Pass it explicitly into the
-  Compose service environment for a later mock rollout; a shell variable
-  alone is insufficient. No Compose file was changed in this pass.
-- Map timeout clears telemetry-derived location, jump origin/progress,
-  contract progress, search ordering and controls. Returning from a hidden
-  tab cannot replay an expired frame. Manual selections, planned routes
-  and deliberately selected danger-flag targets remain available.
-- Marker changes become visible only after a successful atomic write;
-  failed writes return an error and retain memory/revision/disk state.
-  New IDs are collision-checked under the store lock. Old IDs/files remain
-  readable; ambiguous duplicate IDs return a conflict without deletion.
-  Only a missing file starts empty. Unreadable, malformed or non-list files
-  block reads/mutations with a visible error; repair or restore them and
-  restart before retrying. They are never silently replaced with an empty
-  list. Map and Mining show marker-load failures explicitly.
-- Tests use synthetic files, frames, DOM and clock only. No user state was
-  copied, and no network, installation, container, commit or rollout ran.
-
-| Reliability-pass check | Result on 2026-12-31 |
-| --- | --- |
-| `python3 -B -m unittest bridge/test_server.py` | 35 run: 33 passed, 2 wire-presence tests skipped because protobuf is unavailable on this host |
-| Node 22.20.0, `--expose-internals --test panel/tests/panel.test.js` | Passed; direct invocation confirmed all 19 tests passed, none skipped, including both pages' ES5 parse |
-| Focused `git diff --check` | Passed for changed tracked source/documentation |
-| Browser/container/Compose/Mac checks after these edits | Not run; the earlier 52 Chromium checks and amd64 image pass predate this pass |
-
-Node is installed outside PATH at
-`/home/us/.nvm/versions/node/v22.20.0/bin/node`. Use that executable with
-`--expose-internals`; no installation was needed. The JS tests exercise
-actual map functions with a synthetic DOM/clock, not a real browser.
-
-Remaining validation: rerun the changed Python suite with real protobuf
-in an approved environment and repeat browser checks against these edits.
-Actual Compose execution, Mac architecture and
-runtime behavior, gaming-PC access, old-iPad layout/performance and all
-live-game behavior remain unvalidated. Live-game testing is not authorized.
+- `BRIDGE_MOCK_ONLY=true` blocks every live connection, whatever is saved
+  or pressed. It is off by default and Compose now passes it through.
+- Marker changes show only after a successful atomic write. An unreadable
+  marker file blocks changes with an error until it is repaired and the
+  bridge restarted; it is never replaced with an empty list.
+- The Game.log tailer recognises a log by its opening bytes, not its
+  inode. After an outage it resumes where it stopped; a new session's log
+  is read from the top. Restarting the bridge still starts at the end of
+  the log, so lines written while it was down are not shown.
 
 ## Next steps, in order
 
-1. **Local review and commit.** The owner authorized committing the reviewed
-   source, tests and handoff documentation only. No public push. Leave the
-   local licence draft uncommitted and without legal effect.
-2. **Real protobuf.** The earlier amd64 image run passed all 30 tests,
-   including wire presence. The changed suite still needs a new run with
-   real protobuf. The current local pass permits no installations or
-   containers; do not treat the earlier image pass as a pass of new code.
-3. **Docker/Compose, mock only.** Deferred during the local reliability
-   pass. Later, preserve the old image and privately verify a quiesced
-   volume backup before replacing the existing service. Transfer reviewed
-   commits with a local Git bundle, never a public push. Explicitly pass
-   `BRIDGE_MOCK_ONLY=true` in a temporary service environment override,
-   retaining ignored configuration and the existing named data volume.
-   First test Compose using fresh synthetic data, never a user-state copy.
-   Check pages, mock buttons, find persistence across recreation, timeout
-   and recovery. Keep the old image and original commit for rollback.
-   **Connection intent:** mock-only is for isolated validation, not a
-   permanent production setting. The owner clarified that production
-   rollout or rollback may restore the prior saved connection intent;
-   normal startup can therefore auto-connect. Preserve the original `.env`
-   and volume. The old image ignores `BRIDGE_MOCK_ONLY`; do not describe it
-   as mock-only. Restoring intent is not evidence of a live-game test.
-   Do not use `down -v`, cleanup/prune, or overwrite existing backups.
+1. **Docker on this code.** Run the Compose check above and a build. The
+   Mac rollout below does both.
+2. **Mac mini, mock mode first.** Run these in the existing clone on the
+   Mac. The volume's name comes from the folder's name, so a clone in a
+   different folder would start with empty data.
+
+   ```bash
+   git status --short && git rev-parse HEAD    # note the commit
+   mkdir -p -m 700 ~/sc-bridge-backup
+   docker compose stop
+   docker run --rm --volumes-from sc-telemetry-bridge \
+     -v ~/sc-bridge-backup:/backup python:3.12-slim \
+     tar czf /backup/data-before.tgz -C /data .
+   tar tzf ~/sc-bridge-backup/data-before.tgz  # lists the saved files
+   git pull --ff-only
+   BRIDGE_MOCK_ONLY=true docker compose up -d --build
+   ```
+
+   The backup can contain the passphrase: keep it private and don't
+   overwrite it. Check the pages, a button, and a find that survives
+   `BRIDGE_MOCK_ONLY=true docker compose up -d --force-recreate`.
+   Afterwards plain `docker compose up -d` turns the guard off, and the
+   bridge then auto-connects if that was the saved setting. To roll back:
+   `git switch --detach <noted commit>` and
+   `docker compose up -d --build`; that older code ignores the guard.
+   Never use `docker compose down -v`: it deletes the saved data.
+3. **Gaming PC.** Open `/#hud`, `/#mining`, `/#mfd` and `/map` from the
+   Mac's address. Keep to about five windows per browser.
 4. **Old iPad.** Open each tab in mock mode. Check layout, scrolling,
    number inputs and speed. An ES5 parse covers none of these.
-5. **Mac mini, mock mode.** Repeat step 3 there, then open `/#hud`,
-   `/#mining`, `/#mfd` and `/map` in the gaming PC's browser. Keep to
-   about five windows per browser.
-6. **With the game.** Only once the owner has decided on the transfer
+5. **With the game.** Only once the owner has decided on the transfer
    described under "Setup and open questions". Work through this list:
    - **Percent scale.** Compare fuel, shield, hull and boost with the
      cockpit, at high and low levels. The schema documents no scale;
@@ -259,7 +217,8 @@ commands, screenshots or test fixtures.
    mount cannot silently become an empty local directory, and that the
    container mount is read-only. A directory bind is preferable to assuming
    a file bind follows replacement of `Game.log`; that behavior is untested.
-5. **Verify rotation and recovery with synthetic logs.** Exercise append,
+5. **Verify rotation and recovery with synthetic logs.** Unit tests cover
+   these on local files; the real share and mount are untested. Exercise append,
    truncation and replacement/rename, including a replacement of the same
    size; then SMB disconnect/reconnect, PC/Mac sleep and wake, and container
    recreation. Confirm the bridge follows the current file, resumes without
@@ -287,7 +246,5 @@ commands, screenshots or test fixtures.
 - **Licence.** The local, uncommitted `docs/license-draft.md` is for review
   and has no effect.
   Leaflet and CIG materials keep their own terms.
-- **Runtime files.** Without Docker, the bridge writes `markers.json` and
-  `qtnames.json` into `bridge/`, and `.gitignore` doesn't list them.
 - **UEX prices** are out of scope for now: they need an account token and
   have quotas.

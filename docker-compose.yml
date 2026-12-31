@@ -27,6 +27,9 @@ services:
       # can also start/stop the connection at any time. Mock data is
       # served whenever no live stream is flowing, whatever this says.
       MOCK_MODE: "${MOCK_MODE:-true}"
+      # Strict guard for test runs: "true" blocks every live connection,
+      # whatever is saved in the volume or pressed on the panel.
+      BRIDGE_MOCK_ONLY: "${BRIDGE_MOCK_ONLY:-false}"
       BRIDGE_PORT: "8420"
       # Persisted panel connection settings (host/port/connect intent and
       # a panel-saved passphrase — runtime state only, never in git).
