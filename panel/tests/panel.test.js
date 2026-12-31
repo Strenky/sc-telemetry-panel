@@ -188,7 +188,10 @@ function mapHarness() {
     document: { hidden: false, getElementById: node, createElement: element,
       addEventListener(type, fn) { docEvents[type] = fn; } },
     lastFrameAt: 0, lastFrame: null, lastInfo: null, lastBody: null,
-    telemetryExpired: false, dataReady: true, jumpTrack: {},
+    telemetryExpired: false, dataReady: true, jumpTrack: {}, jumpStop: null,
+    JUMP_START: 0.02, JUMP_END: 0.97, evBusy: false, builtSystemId: "s", ROUTE_KEY: "r", PLACE_LL: {},
+    L: { latLng: (lat, lng) => ({ lat, lng }) },
+    localStorage: { setItem() {}, removeItem() { calls.push("route-removed"); } },
     prevShipSystemId: null, lastRouteKey: "", lastContractKey: null,
     lastDoneIdx: -2, dynKey: "", galaxyDynKey: "",
     dynLayer: { clearLayers() { calls.push("clear-ship"); } },
@@ -230,7 +233,9 @@ function mapHarness() {
     "resumeMapTelemetry", "processFrame", "setPill", "renderCards", "renderSpoolState",
     "renderSelCard", "routeDoneIndex", "findPlaces", "placeFits", "placeHasFind",
     "renderFind", "buildContracts", "contractProgress", "openDangerForm",
-    "markerWriteOK", "deleteMarker", "loadMarkers"])
+    "markerWriteOK", "deleteMarker", "loadMarkers", "trackJump", "trackProgress",
+    "endJump", "jumpOrigin", "originLL", "originNote", "spaceNoteFor", "shipPos", "setRoute",
+    "renderRouteChip"])
     vm.runInContext(mapFunction(name), c);
   for (const id of ["marker-add", "nav-danger", "dg-save", "sel-danger",
     "sel-spool", "recenterBtn", "q-dest", "sel-mark"]) {
@@ -398,4 +403,90 @@ test("mining marker load failures are visible and clear after recovery", () => {
   context.getJSON = (url, callback) => callback(200, { markers: [] });
   vm.runInContext("loadFinds();", context);
   assert.equal(messages["find-error"], "");
+});
+
+/* ---- quantum stops, routes and events on the map ---- */
+function jumpFrames(h) {
+  h.c.view = { level: "system", systemId: "s" };
+  h.c.PLACE_LL = { a: { lat: 0, lng: 0 }, b: { lat: 100, lng: 200 } };
+  h.c.hereLatLng = (info) => h.c.PLACE_LL[info.herePlace.id];
+  h.c.streamStale = () => false;
+  return (here, dest, left) => {
+    const f = h.frame();
+    f.info.herePlace = here;
+    f.info.destPlace = dest;
+    f.info.quantum = dest ? { eta_s: 1, remaining_m: left } : null;
+    h.receive(f);
+    const pos = h.c.shipPos(h.c.lastInfo);
+    return pos && pos.ll && [pos.ll.lat, pos.ll.lng];
+  };
+}
+
+test("stopping quantum half way leaves the ship half way, not at the origin", () => {
+  const h = mapHarness(), send = jumpFrames(h);
+  const { a, b } = h.c.PLACE_BY_ID;
+  h.c.route = null;
+  send(a, null);
+  send(a, b, 1000);
+  assert.deepEqual(send(null, b, 1000), [0, 0]);
+  assert.deepEqual(send(null, b, 500), [50, 100]);
+  send(null, b, 0); // an unset distance is not an arrival
+  assert.deepEqual(send(null, null), [50, 100]);
+  assert.match(h.c.originNote(h.c.jumpOrigin("s")), /Stopped on the way to Beta/);
+  assert.equal(h.node("nav-danger").disabled, true); // no place to flag
+  // a new jump starts from the stop
+  assert.deepEqual(send(null, b, 400), [50, 100]);
+  assert.deepEqual(send(null, b, 200), [75, 150]);
+  assert.deepEqual(send(null, null), [75, 150]);
+  // a named place always wins
+  assert.deepEqual(send(a, null), [0, 0]);
+  assert.deepEqual(send(null, null), [0, 0]);
+  assert.equal(h.c.jumpStop, null);
+});
+
+test("clearing a destination before jumping does not move the ship", () => {
+  const h = mapHarness(), send = jumpFrames(h);
+  const { a, b } = h.c.PLACE_BY_ID;
+  send(a, b, 1000);
+  send(null, b, 999);
+  assert.deepEqual(send(null, null), [0, 0]);
+  assert.equal(h.c.jumpStop, null);
+});
+
+test("a route ends on arrival, named by the feed or by the finished jump", () => {
+  let h = mapHarness(), send = jumpFrames(h);
+  let { a, b } = h.c.PLACE_BY_ID;
+  send(a, b, 1000);
+  assert.ok(h.c.route);
+  send(b, null);
+  assert.equal(h.c.route, null);
+  assert.equal(h.node("routeChip").style.display, "none");
+
+  h = mapHarness(); send = jumpFrames(h);
+  ({ a, b } = h.c.PLACE_BY_ID);
+  send(a, b, 1000);
+  send(null, b, 10);
+  assert.ok(h.c.route);
+  assert.deepEqual(send(null, null), [100, 200]);
+  assert.equal(h.c.route, null);
+  assert.ok(h.calls.includes("route-removed"));
+});
+
+test("overlapping event fetches add nothing twice; a bridge restart starts over", () => {
+  const h = mapHarness(), replies = [];
+  h.c.xhrJSON = (m, url, body, cb) => replies.push({ url, cb });
+  vm.runInContext(mapFunction("fetchEvents"), h.c);
+  const ev = (...ids) => ids.map((id) => ({ id, type: "location" }));
+  h.c.fetchEvents(); h.c.fetchEvents(); h.c.fetchEvents();
+  assert.equal(replies.length, 1);
+  replies[0].cb(200, { events: ev(1, 2, 2), latest: 2 });
+  assert.deepEqual(h.c.evItems.map((e) => e.id), [1, 2]);
+  h.c.fetchEvents();
+  replies[1].cb(0, null); // a failed request must not block the next
+  h.c.fetchEvents();
+  replies[2].cb(200, { events: [], latest: 1 });
+  assert.equal(replies[3].url, "/api/events?since=0");
+  replies[3].cb(200, { events: ev(1), latest: 1 });
+  assert.deepEqual(h.c.evItems.map((e) => e.id), [1]);
+  assert.equal(h.c.evSeen, 1);
 });

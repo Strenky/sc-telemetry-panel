@@ -59,7 +59,7 @@ git diff --check
 | --- | --- |
 | Python with the pinned protobuf and grpcio, x86-64 Linux | 55 passed, none skipped |
 | `test_server.py` without protobuf | 48 run, 2 wire-presence tests skipped |
-| Page helpers and ES5 parse | 20 passed |
+| Page helpers, map jumps, routes and events, ES5 parse | 24 passed |
 | Headless Chromium, mock-only bridge laid out as in the Dockerfile | 34 checks passed: every tab at 1024 and 768 px, `/map`, a button press, a find saved, kept across a restart and deleted, NO DATA after a stop, recovery |
 | Compose file and image build on the Mac (arm64) | Valid; built |
 | Python suite inside that image | 49 passed, none skipped |
@@ -128,9 +128,19 @@ Behaviour worth knowing:
      like a fraction. Low readings are still needed.
    - Units of altitude and vertical speed away from the ground. Speed,
      heading, G and a 9 m radar altitude matched the cockpit.
-   - The new ATC Request quick button, and the Spool Quantum light: it
-     follows the drive's state, because `master_mode.spooled` is true in
-     SCM with the drive idle.
+   - ATC Request returned `OK`, and the Spool Quantum light matched the
+     drive in a MOLE. It follows the drive's state, because
+     `master_mode.spooled` is true in SCM with the drive idle.
+   - The map after a jump is stopped half way. The feed has no
+     coordinates and drops the destination, so the ship is drawn at the
+     share of the distance covered and marked as an estimate until the
+     feed names a place. Reloading the map in open space forgets it.
+     Tested with made-up frames; still to be seen in the game.
+   - **The Nyx chart does not match the game.** The in-game map shows
+     Nyx I, the Glaciem ring with Levski, transit points, gateways,
+     People's Service Stations Theta, Lambda and Alpha, and QV Breaker
+     stations. `places.json` has Nyx III and Delamar, and Theta sits
+     where the panel guessed.
    - Whether operator mode reads `MINING` in a mining ship.
    - Contract lines in `Game.log`. The sample has none, so those
      patterns in `bridge/gamelog.py` are guesses.

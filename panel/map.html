@@ -125,6 +125,15 @@
     color: #aee6ff; color: var(--accent-strong);
     border: 1px solid #7fd4ff; border: 1px solid var(--accent);
   }
+  #routeChip {
+    margin-left: 10px; flex: 0 1 auto; min-width: 44px;
+    font: inherit; cursor: pointer; padding: 4px 14px;
+    border-radius: 999px; font-size: 12px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: #0c1a26; background: var(--surface-2);
+    color: #aee6ff; color: var(--accent-strong);
+    border: 1px dashed #7fd4ff; border: 1px dashed var(--accent);
+  }
   #backBtn { margin-left: 8px; }
   #crumbs #recenterBtn[style*="none"] + #backBtn { margin-left: auto; }
 
@@ -441,8 +450,13 @@
     color: #b7d2e2; color: var(--text-secondary);
     font-size: 11px; white-space: nowrap;
     text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
-    transform: translate(12px, -50%);
     pointer-events: none;
+  }
+  /* Leaflet positions the icon itself with a transform, so the offset
+     goes on the text inside; it sits above the ship because place
+     names are drawn below their dots. */
+  .ship-note span {
+    position: absolute; left: 12px; bottom: 6px;
   }
   .spacenote {
     color: #b7d2e2; color: var(--text-secondary);
@@ -576,7 +590,7 @@
 
   /* full-size touch targets */
   #crumbs { flex: 0 0 50px; }
-  .crumb, #backBtn, #recenterBtn {
+  .crumb, #backBtn, #recenterBtn, #routeChip {
     min-height: 44px; box-sizing: border-box;
     display: inline-flex; align-items: center;
   }
@@ -636,7 +650,7 @@
   <span class="spacer"></span>
   <span class="hintline">Schematic chart — not to scale. Tap a system, then a planet, to drill in.</span>
 </header>
-<nav id="crumbs"><span id="crumbtrail"></span><button type="button" id="recenterBtn" style="display:none">◎ Recenter</button><button type="button" id="backBtn" disabled>‹ Back</button></nav>
+<nav id="crumbs"><span id="crumbtrail"></span><button type="button" id="routeChip" style="display:none" title="Clear this route"></button><button type="button" id="recenterBtn" style="display:none">◎ Recenter</button><button type="button" id="backBtn" disabled>‹ Back</button></nav>
 <div id="filterbar" role="group" aria-label="Filter places by service"></div>
 <main>
   <ul id="sr-places" class="visually-hidden" aria-label="Places in this view"></ul>
@@ -1599,13 +1613,76 @@ function refreshDyn() {
    reports only the system (deep space), the ship is drawn from
    here, never from the star. */
 var lastBody = null;
-var jumpTrack = { key: "", startRemaining: null };
-function jumpProgress(info) {
-  if (!info.quantum || info.quantum.remaining_m == null ||
-      !jumpTrack.startRemaining)
-    return 0;
-  var p = 1 - info.quantum.remaining_m / jumpTrack.startRemaining;
+var jumpTrack = { key: "", startRemaining: null, remaining: null };
+/* Where a jump ended in open space: {from, to, p}, "from" being a
+   place or an earlier stop. The feed has no coordinates, so this is
+   an estimate from the distance that was left, and it is forgotten
+   as soon as the feed names a place. */
+var jumpStop = null;
+var JUMP_START = 0.02, JUMP_END = 0.97;
+function trackProgress() {
+  if (!jumpTrack.startRemaining || jumpTrack.remaining == null) return 0;
+  var p = 1 - jumpTrack.remaining / jumpTrack.startRemaining;
   return p < 0 ? 0 : (p > 1 ? 1 : p);
+}
+/* What a jump starts from: the last stop, or the last known place. */
+function jumpOrigin(systemId) {
+  if (jumpStop && systemOfPlace(jumpStop.to) === systemId) return jumpStop;
+  return lastBody && systemOfPlace(lastBody) === systemId ? lastBody : null;
+}
+function originLL(o) {
+  if (!o) return null;
+  if (!o.to) return PLACE_LL[o.id] || null;
+  var a = originLL(o.from), b = PLACE_LL[o.to.id];
+  if (!a || !b) return null;
+  return L.latLng(a.lat + (b.lat - a.lat) * o.p,
+                  a.lng + (b.lng - a.lng) * o.p);
+}
+function originNote(o) {
+  if (!o) return "In space";
+  if (!o.to) return "In space near " + o.name;
+  return "Stopped on the way to " + o.to.name + " (estimate)";
+}
+function spaceNoteFor(info) {
+  return info.destPlace && trackProgress() >= JUMP_START
+    ? "On the way to " + info.destPlace.name
+    : originNote(jumpOrigin(info.systemId));
+}
+/* The destination went away or changed: keep how far the ship got. */
+function endJump() {
+  var to = PLACE_BY_ID[jumpTrack.key], p = trackProgress();
+  jumpTrack = { key: "", startRemaining: null, remaining: null };
+  if (!to || p < JUMP_START) return;
+  if (p >= JUMP_END) {
+    lastBody = to;
+    jumpStop = null;
+    if (route && route.targetId === to.id) setRoute(null);
+    return;
+  }
+  var from = jumpOrigin(systemOfPlace(to));
+  if (from) jumpStop = { from: from, to: to, p: p };
+}
+function trackJump(info) {
+  if (info.herePlace) { lastBody = info.herePlace; jumpStop = null; }
+  if (!info.quantum || !info.destPlace) {
+    /* standing at a known place: nothing to estimate */
+    if (info.herePlace)
+      jumpTrack = { key: "", startRemaining: null, remaining: null };
+    else endJump();
+    return;
+  }
+  var left = info.quantum.remaining_m;
+  if (jumpTrack.key !== info.destPlace.id) {
+    if (!info.herePlace) endJump();
+    jumpTrack = { key: info.destPlace.id, startRemaining: null,
+                  remaining: null };
+  }
+  /* 0 is also what an unset field reads as, so it proves nothing */
+  if (!left) return;
+  /* still at a known place: the jump has not begun */
+  if (jumpTrack.startRemaining == null || info.herePlace)
+    jumpTrack.startRemaining = left;
+  jumpTrack.remaining = left;
 }
 /* Where the ship is drawn: {ll, mode}. "place": the feed
    resolved a body or station. "ship": the feed knows only the
@@ -1621,13 +1698,12 @@ function shipPos(info) {
   }
   if (!info.systemId || info.systemId !== view.systemId)
     return null;
-  var origin = (lastBody &&
-    systemOfPlace(lastBody) === info.systemId) ? lastBody : null;
-  var oLL = origin ? PLACE_LL[origin.id] : null;
+  var origin = jumpOrigin(info.systemId);
+  var oLL = originLL(origin);
   if (info.destPlace && oLL) {
     var dLL = PLACE_LL[info.destPlace.id];
     if (dLL) {
-      var pr = jumpProgress(info);
+      var pr = trackProgress();
       return { ll: L.latLng(
         oLL.lat + (dLL.lat - oLL.lat) * pr,
         oLL.lng + (dLL.lng - oLL.lng) * pr), mode: "ship" };
@@ -1663,9 +1739,11 @@ function buildDyn(info) {
   var key = (pos ? pos.mode + "@" + (pos.ll ? pos.ll.lat.toFixed(0) +
              "," + pos.ll.lng.toFixed(0) : "-") : "-") + ">" +
             (info.destPlace ? info.destPlace.id : "-") + "|" +
-            (view.systemId || "");
+            (view.systemId || "") + "|" +
+            spaceNoteFor(info);
   if (key === dynKey) return;
   dynKey = key;
+  drawRoute();   // the route starts at the ship, so it moves with it
   dynLayer.clearLayers();
   var accent = themeColor("--accent", "#7fd4ff");
   if (dll && info.destPlace) {
@@ -1692,16 +1770,14 @@ function buildDyn(info) {
       })
     }));
   } else if (pos.mode === "ship") {
-    var origin = (lastBody &&
-      systemOfPlace(lastBody) === info.systemId) ? lastBody : null;
-    var oLL = origin ? PLACE_LL[origin.id] : null;
+    var origin = jumpOrigin(info.systemId);
+    var oLL = originLL(origin);
     if (dll && oLL)
       dynLayer.addLayer(L.polyline([oLL, dll], {
         color: accent, weight: 2, dashArray: "8 8",
         className: "route-line", interactive: false
       }));
-    addShipMarker(pos.ll, info, origin
-      ? "In space near " + origin.name : "In space");
+    addShipMarker(pos.ll, info, spaceNoteFor(info));
   } else if (pos.mode === "distance") {
     if (dll)
       dynLayer.addLayer(L.polyline([pos.ll, dll], {
@@ -1728,7 +1804,8 @@ function addShipMarker(ll, info, note) {
   if (note)
     dynLayer.addLayer(L.marker(ll, {
       interactive: false,
-      icon: L.divIcon({ className: "ship-note", html: esc(note),
+      icon: L.divIcon({ className: "ship-note",
+                        html: "<span>" + esc(note) + "</span>",
                         iconSize: [0, 0] })
     }));
 }
@@ -2616,8 +2693,9 @@ function buildFilterBar() {
    current place, cross systems through the jump points when the
    systems differ, quantum to the target's parent body, then
    travel to the target. No distances or times — the feed has
-   none. Steps tick off as the feed's location reaches them, and
-   the route persists in localStorage across reloads. */
+   none. Steps tick off as the feed's location reaches them. The
+   route persists in localStorage across reloads and ends when the
+   ship arrives or the button above the map is tapped. */
 var route = null;
 var lastDoneIdx = -1;
 var ROUTE_KEY = "sc-map-route-v1";
@@ -2740,7 +2818,14 @@ function setRoute(r) {
       localStorage.removeItem(ROUTE_KEY);
   } catch (e) {}
   drawRoute();
+  renderRouteChip();
   renderSelCard();
+}
+function renderRouteChip() {
+  var chip = document.getElementById("routeChip");
+  var target = route ? PLACE_BY_ID[route.targetId] : null;
+  chip.style.display = target ? "" : "none";
+  chip.textContent = target ? "✕ Route to " + target.name : "";
 }
 function loadRoute() {
   try {
@@ -2765,7 +2850,19 @@ function drawRoute() {
       var spos = shipPos(lastInfo);
       if (spos && spos.ll && spos.mode !== "space") pts.push(spos.ll);
     }
-    for (i = 0; i < route.steps.length; i++) {
+    /* Only what is left: not the place the ship has already left,
+       nor the steps it has passed. */
+    var first = routeDoneIndex() + 1;
+    if (pts.length && route.steps[first] && route.steps[first].start)
+      first++;
+    /* The jump line already covers the way to a set destination. */
+    if (lastInfo && lastInfo.destPlace)
+      for (i = first; i < route.steps.length; i++)
+        if (route.steps[i].placeId === lastInfo.destPlace.id) {
+          first = i;
+          pts = [];
+        }
+    for (i = first; i < route.steps.length; i++) {
       sp = PLACE_BY_ID[route.steps[i].placeId];
       if (!sp || systemOfPlace(sp) !== view.systemId) continue;
       ll = PLACE_LL[sp.id];
@@ -2788,6 +2885,8 @@ document.getElementById("sel-route").addEventListener("click",
     if (r) setRoute(r);
   });
 document.getElementById("route-clear").addEventListener("click",
+  function () { setRoute(null); });
+document.getElementById("routeChip").addEventListener("click",
   function () { setRoute(null); });
 
 /* ================= find a place ================================ */
@@ -3409,9 +3508,7 @@ function renderNavLoc(info) {
      place when we have one. */
   var spaceLabel = null;
   if (names.length === 1 && info.systemId && !info.herePlace) {
-    var near = (lastBody &&
-      systemOfPlace(lastBody) === info.systemId) ? lastBody : null;
-    spaceLabel = near ? "In space near " + near.name
+    spaceLabel = jumpOrigin(info.systemId) ? spaceNoteFor(info)
                       : "In space, " + (info.system || names[0]);
   }
   var sig = spaceLabel || names.join(">");
@@ -3491,7 +3588,8 @@ function expireMapTelemetry() {
   lastFrame = null;
   lastInfo = null;
   lastBody = null;
-  jumpTrack = { key: "", startRemaining: null };
+  jumpTrack = { key: "", startRemaining: null, remaining: null };
+  jumpStop = null;
   prevShipSystemId = null;
   lastRouteKey = "";
   lastContractKey = null;
@@ -3556,13 +3654,26 @@ var EV_ICONS = {
   contract_accepted: "✎", contract_objective: "➜",
   contract_completed: "★", contract_failed: "✖"
 };
+var evBusy = false;
 function fetchEvents() {
+  /* Frames arrive faster than replies: without this, several requests
+     ask for the same events and each one adds them again. */
+  if (evBusy) return;
+  evBusy = true;
   xhrJSON("GET", "/api/events?since=" + evSeen, null,
     function (status, data) {
+      evBusy = false;
       if (status !== 200 || !data || !data.events) return;
+      if (data.latest != null && data.latest < evSeen) {
+        /* The bridge restarted and counts from 1 again. */
+        evSeen = 0;
+        evItems = [];
+        if (data.latest) { fetchEvents(); return; }
+      }
       var i, ev;
       for (i = 0; i < data.events.length; i++) {
         ev = data.events[i];
+        if (ev.id <= evSeen) continue;
         evItems.push(ev);
         if (ev.id > evSeen) evSeen = ev.id;
       }
@@ -3806,16 +3917,7 @@ function processFrame(frame) {
   /* Ship-position bookkeeping: the last resolved place is the
      origin for deep-space drawing; the jump's starting
      remaining_m anchors the along-track progress. */
-  if (info.herePlace) lastBody = info.herePlace;
-  var dkey = info.destPlace ? info.destPlace.id : "";
-  if (info.quantum && info.destPlace &&
-      info.quantum.remaining_m != null) {
-    if (jumpTrack.key !== dkey)
-      jumpTrack = { key: dkey,
-                    startRemaining: info.quantum.remaining_m };
-  } else if (!info.quantum) {
-    jumpTrack = { key: "", startRemaining: null };
-  }
+  trackJump(info);
   if (info.quantum && info.quantum.destination_id &&
       info.quantum.destination)
     learnQtName(info.quantum.destination_id,
@@ -3852,7 +3954,8 @@ function processFrame(frame) {
       var jpIn = findJumpPlace(info.systemId, prev);
       if (jpIn) {
         lastBody = jpIn;
-        jumpTrack = { key: "", startRemaining: null };
+        jumpTrack = { key: "", startRemaining: null, remaining: null };
+        jumpStop = null;
       }
     }
     if (view.level === "galaxy") {
@@ -3873,8 +3976,11 @@ function processFrame(frame) {
     renderMarkerLayer();
   }
   var dIdx = route ? routeDoneIndex() : -1;
-  if (route && dIdx !== lastDoneIdx) {
+  if (route && route.steps.length && dIdx === route.steps.length - 1) {
+    setRoute(null);   // arrived
+  } else if (route && dIdx !== lastDoneIdx) {
     lastDoneIdx = dIdx;
+    drawRoute();
     renderSelCard();
   }
   var rKey = (info.herePlace ? info.herePlace.id : "-") + ">" +
@@ -3898,7 +4004,8 @@ function processFrame(frame) {
   setText("spaceNote", spNote);
   var navDg = document.getElementById("nav-danger");
   if (navDg) navDg.disabled = !(info.herePlace ||
-    (lastBody && systemOfPlace(lastBody) === info.systemId));
+    (lastBody && !jumpStop &&
+     systemOfPlace(lastBody) === info.systemId));
   document.getElementById("marker-add").disabled = !(info.loc &&
     info.loc.hierarchy && info.loc.hierarchy.length);
   document.getElementById("recenterBtn").disabled = !info.systemId;
@@ -3932,6 +4039,7 @@ function bootMap() {
   buildSysSeg();
   buildFilterBar();
   loadRoute();
+  renderRouteChip();
   instantNav = true;
   if (!applyHash() && !restoreLocal()) {
     applyLayers();
