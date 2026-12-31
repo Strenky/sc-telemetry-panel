@@ -1683,6 +1683,10 @@ function trackJump(info) {
   if (jumpTrack.startRemaining == null || info.herePlace)
     jumpTrack.startRemaining = left;
   jumpTrack.remaining = left;
+  /* Under way to somewhere else: the old route no longer applies. */
+  if (route && !info.herePlace && trackProgress() >= JUMP_START &&
+      offRoute(info.destPlace))
+    setRoute(null);
 }
 /* Where the ship is drawn: {ll, mode}. "place": the feed
    resolved a body or station. "ship": the feed knows only the
@@ -2695,7 +2699,8 @@ function buildFilterBar() {
    travel to the target. No distances or times — the feed has
    none. Steps tick off as the feed's location reaches them. The
    route persists in localStorage across reloads and ends when the
-   ship arrives or the button above the map is tapped. */
+   ship arrives, when it jumps somewhere off the route, or when the
+   button above the map is tapped. */
 var route = null;
 var lastDoneIdx = -1;
 var ROUTE_KEY = "sc-map-route-v1";
@@ -2808,6 +2813,23 @@ function routeDoneIndex() {
   }
   return done;
 }
+/* Is the destination set in the game somewhere other than this
+   route? The bodies around a step count as on it, and so does any
+   gateway while the route still crosses systems: the game's gateway
+   names differ from the chart's jump points. */
+function offRoute(dest) {
+  if (!route || !dest || !route.steps.length) return false;
+  if (route.sysPath && route.sysPath.length > 1 &&
+      (dest.type === "jump point" || /gateway/i.test(dest.name)))
+    return false;
+  for (var i = 0; i < route.steps.length; i++) {
+    if (route.steps[i].start) continue;
+    var sp = PLACE_BY_ID[route.steps[i].placeId];
+    if (sp && (isAncestorPlace(sp, dest) || isAncestorPlace(dest, sp)))
+      return false;
+  }
+  return true;
+}
 function setRoute(r) {
   route = r;
   lastDoneIdx = -2;
@@ -2839,6 +2861,7 @@ function loadRoute() {
 function drawRoute() {
   routeLayer.clearLayers();
   if (!route || !route.steps.length) return;
+  if (lastInfo && offRoute(lastInfo.destPlace)) return;
   var pts = [], i, sp, ll;
   if (view.level === "galaxy") {
     for (i = 0; i < route.sysPath.length; i++) {

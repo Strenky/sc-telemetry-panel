@@ -235,7 +235,7 @@ function mapHarness() {
     "renderFind", "buildContracts", "contractProgress", "openDangerForm",
     "markerWriteOK", "deleteMarker", "loadMarkers", "trackJump", "trackProgress",
     "endJump", "jumpOrigin", "originLL", "originNote", "spaceNoteFor", "shipPos", "setRoute",
-    "renderRouteChip"])
+    "renderRouteChip", "offRoute"])
     vm.runInContext(mapFunction(name), c);
   for (const id of ["marker-add", "nav-danger", "dg-save", "sel-danger",
     "sel-spool", "recenterBtn", "q-dest", "sel-mark"]) {
@@ -510,4 +510,31 @@ test("a route is drawn only from a known ship position", () => {
   h.c.lastInfo = null; // no data
   h.c.drawRoute();
   assert.deepEqual(lines, []);
+});
+
+test("a destination off the route hides its line; jumping there ends it", () => {
+  const h = mapHarness(), send = jumpFrames(h), lines = [];
+  const { a, b } = h.c.PLACE_BY_ID;
+  const other = { id: "o", name: "Other", type: "station", parentId: "s" };
+  h.c.PLACE_BY_ID.o = other;
+  h.c.PLACE_LL.o = { lat: 9, lng: 9 };
+  h.c.routeLayer = { clearLayers() { lines.length = 0; }, addLayer(l) { lines.push(l); } };
+  h.c.L.polyline = (pts) => pts.length;
+  h.c.themeColor = () => "";
+  vm.runInContext(mapFunction("drawRoute"), h.c);
+  send(a, null); h.c.drawRoute();
+  assert.deepEqual(lines, [2]);
+  send(null, other, 1000); h.c.drawRoute();
+  assert.deepEqual(lines, []);
+  assert.ok(h.c.route);              // only chosen, not under way
+  send(null, null); h.c.drawRoute();
+  assert.deepEqual(lines, [2]);      // cancelled: the route is back
+  send(null, other, 1000);
+  send(null, other, 900);
+  assert.equal(h.c.route, null);
+  // a jump along the route, or to a gateway on the way out, keeps it
+  h.c.route = { targetId: "b", sysPath: ["s", "t"], steps: [{ placeId: "b" }] };
+  assert.equal(h.c.offRoute(b), false);
+  assert.equal(h.c.offRoute({ id: "g", name: "Pyro Gateway", type: "station" }), false);
+  assert.equal(h.c.offRoute(other), true);
 });
