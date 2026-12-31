@@ -139,14 +139,12 @@ live-game behavior remain unvalidated. Live-game testing is not authorized.
    First test Compose using fresh synthetic data, never a user-state copy.
    Check pages, mock buttons, find persistence across recreation, timeout
    and recovery. Keep the old image and original commit for rollback.
-   **Rollback gate:** the old image predates `BRIDGE_MOCK_ONLY` and ignores
-   that variable. Before rollout, validate an old-image launch that disables
-   live transport without rewriting saved connection settings. One candidate
-   to test with synthetic storage is isolated Python without site packages
-   (`-I -S`, explicitly adding `/app` before running the server), so grpcio
-   cannot load, plus a temporary connection-state path. Confirm both saved
-   auto-connect and manual connect cannot reach the game. Do not assume this
-   works without the old-image test; if unavailable, stop before rollout.
+   **Connection intent:** mock-only is for isolated validation, not a
+   permanent production setting. The owner clarified that production
+   rollout or rollback may restore the prior saved connection intent;
+   normal startup can therefore auto-connect. Preserve the original `.env`
+   and volume. The old image ignores `BRIDGE_MOCK_ONLY`; do not describe it
+   as mock-only. Restoring intent is not evidence of a live-game test.
    Do not use `down -v`, cleanup/prune, or overwrite existing backups.
 4. **Old iPad.** Open each tab in mock mode. Check layout, scrolling,
    number inputs and speed. An ES5 parse covers none of these.
