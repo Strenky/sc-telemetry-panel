@@ -1595,6 +1595,8 @@ class LiveClient:
                     if self._stop.is_set():
                         break
                     payload = self._convert(frame)
+                    QTARGET.on_feed((payload["nav"]["quantum"] or {})
+                                    .get("destination"))
                     with self.lock:
                         self.latest = payload
                         self.latest_at = time.time()
@@ -2153,6 +2155,75 @@ class LearnedPlaceStore:
 LEARNED = LearnedPlaceStore()
 
 
+class QuantumTarget:
+    """The target picked in the game's map, before the drive starts.
+
+    The feed names a destination only once the drive is working on it;
+    until then only Game.log knows, and it gives a bare point id. The
+    two are paired on arrival at the final destination: the last place
+    the feed named is then the one that was picked, also when the route
+    had several stops."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.point_id = None
+        self.shown = False
+        self.fed = None         # last destination the feed named
+        self.aborted_at = None  # log time of a jump stopped in flight
+
+    def abort(self, line):
+        with self.lock:
+            self.aborted_at = gamelog.line_time(line)
+
+    def on_event(self, event, line=""):
+        """May relabel the event: the game logs an arrival also for a
+        jump that was stopped half way."""
+        with self.lock:
+            if event["type"] == "quantum_arrived":
+                gap = gamelog.seconds_between(self.aborted_at,
+                                              event["time"])
+                self.aborted_at = None
+                if gap is not None and 0 <= gap <= 5:
+                    event["type"] = "quantum_stopped"
+                    self._clear()
+            kind = event["type"]
+            if kind == "quantum_target":
+                self.point_id = event.get("point_id")
+                self.shown = bool(self.point_id)
+                self.fed = None
+            elif kind == "quantum_arrived" and \
+                    "Final Destination" in line:
+                if self.point_id and self.fed:
+                    QTNAMES.put(self.point_id, self.fed)
+                self._clear()
+
+    def cancel(self):
+        with self.lock:
+            self._clear()
+
+    def _clear(self):
+        self.point_id = self.fed = None
+        self.shown = False
+
+    def on_feed(self, destination):
+        """The live feed's destination name, or None."""
+        with self.lock:
+            if destination:
+                self.fed = destination
+            elif self.fed:
+                self.shown = False      # the jump ended or was stopped
+
+    def view(self):
+        with self.lock:
+            if not self.shown:
+                return None
+            return {"point_id": self.point_id,
+                    "name": QTNAMES.all().get(self.point_id)}
+
+
+QTARGET = QuantumTarget()
+
+
 def ingest_lines(lines):
     """Parse raw Game.log lines into the event store (and the
     orbital-marker counts). Returns how many events the lines
@@ -2163,8 +2234,15 @@ def ingest_lines(lines):
         if om:
             OMS.add(om["parent_id"], om["om_id"])
             continue
+        if gamelog.is_jump_abort(line):
+            QTARGET.abort(line)
+            continue
+        if gamelog.is_route_cancel(line):
+            QTARGET.cancel()
+            continue
         event = gamelog.parse_line(line)
         if event:
+            QTARGET.on_event(event, line)
             EVENTS.add(event)
             count += 1
     return count
@@ -2286,6 +2364,7 @@ class GameLogTailer(threading.Thread):
                 offset, buf = 0, b""
                 data = self._read_from(fd, 0)
                 print("[bridge] game log replaced; reading from the top")
+                QTARGET.cancel()
         finally:
             os.close(fd)
         # Only now, so a failed read is retried from the same place.
@@ -2481,6 +2560,8 @@ class Handler(BaseHTTPRequestHandler):
                     payload = STATE.frame()
                 else:
                     payload = dict(payload)
+                    # Picked in the game's map, drive not started yet.
+                    payload["quantum_target"] = QTARGET.view()
                 st = LIVE.status()
                 payload["conn_state"] = st["state"]
                 payload["conn_error"] = st["error"]

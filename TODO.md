@@ -57,7 +57,7 @@ git diff --check
 
 | Check | Result |
 | --- | --- |
-| Python with the pinned protobuf and grpcio, x86-64 Linux | 55 passed, none skipped |
+| Python with the pinned protobuf and grpcio, x86-64 Linux | 58 passed, none skipped |
 | `test_server.py` without protobuf | 48 run, 2 wire-presence tests skipped |
 | Page helpers, map jumps, routes and events, ES5 parse | 26 passed |
 | Headless Chromium, mock-only bridge laid out as in the Dockerfile | 34 checks passed: every tab at 1024 and 768 px, `/map`, a button press, a find saved, kept across a restart and deleted, NO DATA after a stop, recovery |
@@ -136,6 +136,13 @@ Behaviour worth knowing:
      share of the distance covered and marked as an estimate until the
      feed names a place. Reloading the map in open space forgets it.
      Tested with made-up frames; still to be seen in the game.
+   - A target picked in the game's map. The feed has no destination until
+     the drive starts, so the bridge takes the point id from `Game.log`
+     and learns its name on arrival at the final destination
+     (`qtnames.json`). Until a place has been jumped to once, the panel
+     says only that a target is set. Jumps started by aiming, without
+     picking on the game's map, are not logged. Levski's id was the same in two
+     sessions on 2026-12-31; not known to survive a game patch.
    - **The Nyx chart does not match the game.** The in-game map shows
      Nyx I, the Glaciem ring with Levski, transit points, gateways,
      People's Service Stations Theta, Lambda and Alpha, and QV Breaker

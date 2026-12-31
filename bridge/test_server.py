@@ -533,6 +533,72 @@ class PackagingTests(unittest.TestCase):
             self.assertIn("/app/" + name.replace(os.sep, "/"), targets)
 
 
+class QuantumTargetTests(unittest.TestCase):
+    """A target picked in the game's map, before the feed names it."""
+
+    PICK = ("<2026-12-31T21:09:07.000Z> [Notice] <Player Selected Quantum "
+            "Target - Local> [ItemNavigation][CL][1] | NOT AUTH | "
+            "ARGO_MOLE_1[1]|CSCItemNavigation::OnPlayerSelectedQuantumTarget|"
+            "Player has selected point %s as their destination, routing "
+            "locally [Team_CGP4][QuantumTravel]")
+    ARRIVE = ("<2026-12-31T21:12:40.000Z> [Notice] <Quantum Drive Arrived - "
+              "Arrived at Final Destination> [ItemNavigation][CL][1] | NOT "
+              "AUTH | ARGO_MOLE_1[1]|CSCItemNavigation::OnQuantumDriveArrived|"
+              "Quantum Drive has arrived at final destination "
+              "[Team_CGP4][QuantumTravel]")
+    CANCEL = ("<2026-12-31T21:09:03.683Z> [Notice] "
+              "<CMapDisplayStarMap::CancelQuantumRoute> We are requesting a "
+              "cancellation of the quantum route [Team_CGP5][UI]")
+
+    def setUp(self):
+        server.QTARGET.cancel()
+
+    def test_the_name_is_learned_on_arrival_and_used_next_time(self):
+        q = server.QTARGET
+        server.ingest_lines([self.PICK % "501"])
+        q.on_feed(None)
+        self.assertEqual(q.view(), {"point_id": "501", "name": None})
+        q.on_feed("Halfway Stop")       # a route with two stops
+        q.on_feed(None)
+        self.assertIsNone(q.view())
+        q.on_feed("Synthetic Port")
+        q.on_feed(None)
+        server.ingest_lines([self.ARRIVE])
+        server.ingest_lines([self.PICK % "501"])
+        self.assertEqual(q.view(),
+                         {"point_id": "501", "name": "Synthetic Port"})
+
+    def test_a_jump_stopped_in_flight_is_not_an_arrival(self):
+        q = server.QTARGET
+        abort = ("<2026-12-31T21:12:39.900Z> [Notice] <QT Replica Abort In "
+                 "Flight> [QuantumDrive][AbortNotice] From state: "
+                 "Flight_In_Progress [Team_CGP4][QuantumTravel]")
+        server.ingest_lines([self.PICK % "504"])
+        q.on_feed("Halfway Stop")
+        server.ingest_lines([abort, self.ARRIVE])
+        self.assertEqual(server.EVENTS.since(0)[-1]["type"],
+                         "quantum_stopped")
+        self.assertNotIn("504", server.QTNAMES.all())
+        self.assertIsNone(q.view())
+        # an old stop does not turn a later, real arrival into one
+        server.ingest_lines([abort.replace("21:12:39", "21:02:39"),
+                             self.ARRIVE])
+        self.assertEqual(server.EVENTS.since(0)[-1]["type"],
+                         "quantum_arrived")
+
+    def test_cancelling_or_stopping_clears_it_and_teaches_nothing(self):
+        q = server.QTARGET
+        server.ingest_lines([self.PICK % "502", self.CANCEL])
+        self.assertIsNone(q.view())
+        server.ingest_lines([self.PICK % "502"])
+        q.on_feed("Synthetic Port")
+        q.on_feed(None)
+        self.assertIsNone(q.view())
+        server.ingest_lines([self.PICK % "503", self.ARRIVE])
+        self.assertNotIn("502", server.QTNAMES.all())
+        self.assertNotIn("503", server.QTNAMES.all())
+
+
 class GameLogTailerTests(unittest.TestCase):
     """Rotation and recovery on synthetic local files. This does not
     exercise a real SMB share or a Docker Desktop mount."""

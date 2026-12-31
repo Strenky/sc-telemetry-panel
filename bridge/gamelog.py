@@ -18,6 +18,7 @@ pattern extracts. Unknown lines parse to None.
 """
 
 import re
+from datetime import datetime
 
 _TIME_RX = re.compile(
     r"^<(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)>")
@@ -26,7 +27,7 @@ _NOTIFICATION = (r'<SHUDEvent_OnNotification> Added notification '
                  r'"([^"]*)" \[\d+\] to queue\.')
 
 
-def _timestamp(line):
+def line_time(line):
     m = _TIME_RX.match(line)
     return m.group(1) if m else None
 
@@ -129,7 +130,7 @@ def parse_line(line):
     """Parse one Game.log line into an event dict, or None."""
     if not line:
         return None
-    when = _timestamp(line)
+    when = line_time(line)
     for name, rx, build in PATTERNS:
         m = rx.search(line)
         if not m:
@@ -151,6 +152,28 @@ def parse_lines(lines):
         if event:
             events.append(event)
     return events
+
+
+def is_jump_abort(line):
+    """A jump was stopped in flight. The game then logs "Arrived at
+    Final Destination" as well, a fraction of a second later."""
+    return "<QT Replica Abort In Flight>" in line
+
+
+def seconds_between(earlier, later):
+    """Seconds between two event times, or None."""
+    try:
+        a, b = [datetime.strptime(t.split(".")[0].rstrip("Z"),
+                                  "%Y-%m-%dT%H:%M:%S")
+                for t in (earlier, later)]
+    except (AttributeError, ValueError):
+        return None
+    return (b - a).total_seconds()
+
+
+def is_route_cancel(line):
+    """The player cancelled the quantum route in the game's map."""
+    return "<CMapDisplayStarMap::CancelQuantumRoute>" in line
 
 
 # Orbital markers are not events (a body registers six of them at

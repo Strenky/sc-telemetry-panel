@@ -2841,7 +2841,10 @@ function renderHud() {
   var qbox = "hud-box" + (qs === "ALIGNING" || qs === "TRAVELING" ? " hot" : "");
   var qel = document.getElementById("hud-qbox");
   if (qel.className !== qbox) qel.className = qbox;
-  put("hud-qdest", q.destination || DASH, "", "pg-v sm");
+  /* picked in the game's map, drive not started: known from the log */
+  var picked = t.quantum_target;
+  put("hud-qdest", q.destination || (picked && (picked.name || "SET")) || DASH,
+      "", "pg-v sm");
   put("hud-qeta", fmtSeconds(q.eta_s));
   put("hud-qdist", fmtMetres(q.remaining_m));
   var spool = s["vehicle.quantum.spool_ratio"];

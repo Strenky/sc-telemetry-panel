@@ -1180,6 +1180,13 @@ function navInfo(frame) {
         out.system = SYSTEM_BY_ID[out.systemId].name;
     }
   }
+  /* Picked in the game's map, drive not started: the feed is still
+     silent, but the bridge knows it from Game.log. */
+  if (!out.destName && frame.quantum_target) {
+    var picked = frame.quantum_target.name;
+    out.destName = picked || "Set in the game — named once it's known";
+    if (picked) out.destPlace = mapResolve(out.system, picked);
+  }
   if (!out.systemId) {
     out.systemId = "stanton";
     out.system = "Stanton";
@@ -3678,6 +3685,7 @@ var evItems = [];
 var lastGamelog = "";
 var EV_ICONS = {
   location: "⌖", quantum_target: "➤", quantum_arrived: "✔",
+  quantum_stopped: "■",
   contract_accepted: "✎", contract_objective: "➜",
   contract_completed: "★", contract_failed: "✖"
 };
@@ -3702,6 +3710,8 @@ function fetchEvents() {
         ev = data.events[i];
         if (ev.id <= evSeen) continue;
         evItems.push(ev);
+        /* an arrival can teach the bridge its target's name */
+        if (ev.type === "quantum_arrived") loadQtNames();
         if (ev.id > evSeen) evSeen = ev.id;
       }
       if (evItems.length > 300)
@@ -3752,6 +3762,8 @@ function evText(ev) {
     case "quantum_arrived":
       return ev.place ? ("Arrived at " + ev.place)
                       : "Arrived at destination";
+    case "quantum_stopped":
+      return "Quantum travel stopped";
     case "contract_accepted":
       return "Contract accepted: " + (ev.title || "");
     case "contract_objective":
