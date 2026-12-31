@@ -2846,9 +2846,13 @@ function drawRoute() {
       if (sys) pts.push(galaxyLL(sys));
     }
   } else if (view.systemId) {
-    if (lastInfo && lastInfo.systemId === view.systemId) {
+    /* Without a ship to start from, the line would be a loose piece
+       between two places. The steps stay listed on the card. */
+    if (!lastInfo) return;
+    if (lastInfo.systemId === view.systemId) {
       var spos = shipPos(lastInfo);
-      if (spos && spos.ll && spos.mode !== "space") pts.push(spos.ll);
+      if (!spos || !spos.ll) return;
+      pts.push(spos.ll);
     }
     /* Only what is left: not the place the ship has already left,
        nor the steps it has passed. */
@@ -2856,7 +2860,7 @@ function drawRoute() {
     if (pts.length && route.steps[first] && route.steps[first].start)
       first++;
     /* The jump line already covers the way to a set destination. */
-    if (lastInfo && lastInfo.destPlace)
+    if (lastInfo.destPlace)
       for (i = first; i < route.steps.length; i++)
         if (route.steps[i].placeId === lastInfo.destPlace.id) {
           first = i;

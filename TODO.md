@@ -59,7 +59,7 @@ git diff --check
 | --- | --- |
 | Python with the pinned protobuf and grpcio, x86-64 Linux | 55 passed, none skipped |
 | `test_server.py` without protobuf | 48 run, 2 wire-presence tests skipped |
-| Page helpers, map jumps, routes and events, ES5 parse | 24 passed |
+| Page helpers, map jumps, routes and events, ES5 parse | 25 passed |
 | Headless Chromium, mock-only bridge laid out as in the Dockerfile | 34 checks passed: every tab at 1024 and 768 px, `/map`, a button press, a find saved, kept across a restart and deleted, NO DATA after a stop, recovery |
 | Compose file and image build on the Mac (arm64) | Valid; built |
 | Python suite inside that image | 49 passed, none skipped |

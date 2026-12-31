@@ -490,3 +490,24 @@ test("overlapping event fetches add nothing twice; a bridge restart starts over"
   assert.deepEqual(h.c.evItems.map((e) => e.id), [1]);
   assert.equal(h.c.evSeen, 1);
 });
+
+test("a route is drawn only from a known ship position", () => {
+  const h = mapHarness(), send = jumpFrames(h), lines = [];
+  const { a, b } = h.c.PLACE_BY_ID;
+  h.c.PLACE_BY_ID.m = { id: "m", name: "Middle", parentId: "s" };
+  h.c.PLACE_LL.m = { lat: 9, lng: 9 };
+  h.c.routeLayer = { clearLayers() { lines.length = 0; }, addLayer(l) { lines.push(l); } };
+  h.c.L.polyline = (pts) => pts.length;
+  h.c.themeColor = () => "";
+  h.c.route = { targetId: "b", steps: [{ placeId: "m" }, { placeId: "b" }] };
+  vm.runInContext(mapFunction("drawRoute"), h.c);
+  send(null, null); // open space after a reload
+  h.c.drawRoute();
+  assert.deepEqual(lines, []);
+  send(a, null);
+  h.c.drawRoute();
+  assert.deepEqual(lines, [3]);
+  h.c.lastInfo = null; // no data
+  h.c.drawRoute();
+  assert.deepEqual(lines, []);
+});
